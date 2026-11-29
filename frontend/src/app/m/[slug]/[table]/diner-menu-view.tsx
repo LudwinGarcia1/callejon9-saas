@@ -1502,21 +1502,24 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         </div>
       )}
 
-      {/* MODAL DE QR MERCADO PAGO */}
-      <MercadoPagoQrModal
-        orderId={tableOrderData?.id || ""}
-        tipPercent={billTipPercent}
-        isOpen={isMpModalOpen}
-        onClose={() => setIsMpModalOpen(false)}
-        onPaid={() => {
-          setActiveOrder(null);
-          setTableOrderData(null);
-          setIsBillOpen(false);
-          toast.success("¡Tu comanda fue cobrada con Mercado Pago con éxito!");
-        }}
-        publicSlug={slug}
-        publicTableNumber={tableNumber}
-      />
+      {/* MODAL DE QR MERCADO PAGO: usa los tokens del tema; el menú tiene su propio
+          modo claro/oscuro, así que lo publica para la ventana con la clase `dark`. */}
+      <div className={isLight ? undefined : "dark"}>
+        <MercadoPagoQrModal
+          orderId={tableOrderData?.id || ""}
+          tipPercent={billTipPercent}
+          isOpen={isMpModalOpen}
+          onClose={() => setIsMpModalOpen(false)}
+          onPaid={() => {
+            setActiveOrder(null);
+            setTableOrderData(null);
+            setIsBillOpen(false);
+            toast.success("¡Tu comanda fue cobrada con Mercado Pago con éxito!");
+          }}
+          publicSlug={slug}
+          publicTableNumber={tableNumber}
+        />
+      </div>
 
       {/* MODAL / SHEET DE DETALLE DE PLATILLO (QUICK VIEW CULINARIO) */}
       {selectedDetailItem && (() => {

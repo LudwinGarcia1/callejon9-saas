@@ -174,10 +174,10 @@ export function MercadoPagoQrModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-6 max-w-sm w-full shadow-2xl relative flex flex-col items-center text-center">
+      <div className="bg-popover text-popover-foreground border border-border rounded-3xl p-6 max-w-sm w-full shadow-2xl relative flex flex-col items-center text-center">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-neutral-800 flex items-center justify-center text-neutral-400 hover:text-neutral-100"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground"
         >
           <XIcon className="w-4 h-4" />
         </button>
@@ -185,13 +185,13 @@ export function MercadoPagoQrModal({
         {loading ? (
           <div className="py-12 flex flex-col items-center gap-3">
             <Loader2Icon className="w-10 h-10 animate-spin text-[#009ee3]" />
-            <p className="text-sm text-neutral-300">Generando QR de Mercado Pago...</p>
+            <p className="text-sm text-muted-foreground">Generando QR de Mercado Pago...</p>
           </div>
         ) : paid ? (
           <div className="py-8 flex flex-col items-center gap-3">
-            <CheckCircle2Icon className="w-16 h-16 text-emerald-400 animate-bounce" />
-            <h3 className="text-xl font-bold text-neutral-100">¡Pago Confirmado!</h3>
-            <p className="text-xs text-neutral-400">
+            <CheckCircle2Icon className="w-16 h-16 text-[var(--tone-green)] animate-bounce" />
+            <h3 className="text-xl font-bold text-foreground">¡Pago Confirmado!</h3>
+            <p className="text-xs text-muted-foreground">
               La orden ha sido pagada y la cuenta ha quedado cerrada.
             </p>
           </div>
@@ -200,12 +200,12 @@ export function MercadoPagoQrModal({
             <>
               <div className="flex items-center gap-2 mb-2">
                 <span className="w-3 h-3 rounded-full bg-[#009ee3] animate-pulse" />
-                <h3 className="text-base font-bold text-neutral-100">
+                <h3 className="text-base font-bold text-foreground">
                   Cobro con Mercado Pago
                 </h3>
               </div>
 
-              <p className="text-xs text-neutral-400 mb-4">
+              <p className="text-xs text-muted-foreground mb-4">
                 Escanea este código QR con la app de Mercado Pago o tu cámara
               </p>
 
@@ -220,10 +220,10 @@ export function MercadoPagoQrModal({
                 </div>
               )}
 
-              <div className="w-full bg-neutral-950/60 border border-neutral-800 rounded-xl p-3 mb-4">
-                <span className="text-xs text-neutral-400 block mb-1">Total a cobrar</span>
+              <div className="w-full bg-surface-alt border border-border rounded-xl p-3 mb-4">
+                <span className="text-xs text-muted-foreground block mb-1">Total a cobrar</span>
                 <Money amount={preference.total} className="text-2xl font-black text-[#009ee3]" />
-                <span className="text-[11px] text-neutral-500 block mt-0.5">
+                <span className="text-[11px] text-muted-foreground block mt-0.5">
                   Comanda {preference.folio}
                 </span>
               </div>
@@ -258,7 +258,7 @@ export function MercadoPagoQrModal({
                     onClick={handleManualCheck}
                     disabled={checking || paid}
                     variant="outline"
-                    className="w-full border-neutral-700 text-neutral-200 hover:bg-neutral-800 h-10 text-xs font-semibold gap-1.5"
+                    className="w-full border-border text-foreground hover:bg-muted h-10 text-xs font-semibold gap-1.5"
                   >
                     <RefreshCwIcon className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
                     {checking ? "Verificando en Mercado Pago..." : "Ya pagué / Verificar ahora"}
@@ -266,7 +266,7 @@ export function MercadoPagoQrModal({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 mt-4 text-[11px] text-neutral-400">
+              <div className="flex items-center gap-1.5 mt-4 text-[11px] text-muted-foreground">
                 <Loader2Icon className="w-3 h-3 animate-spin text-[#009ee3]" />
                 <span>Esperando confirmación del pago en vivo...</span>
               </div>

@@ -290,7 +290,7 @@ export function CashSessionsView() {
                     >
                       <span className="flex w-full justify-between gap-2 text-sm font-medium">
                         <span className="truncate">{item.cashierName}</span>
-                        <span className={active ? "text-emerald-700" : "text-muted-foreground"}>{active ? "Abierto" : "Cerrado"}</span>
+                        <span className={active ? "text-[var(--tone-green-text)]" : "text-muted-foreground"}>{active ? "Abierto" : "Cerrado"}</span>
                       </span>
                       <span className="flex w-full justify-between gap-2 text-xs text-muted-foreground">
                         <span>{new Date(item.openedAt).toLocaleDateString("es-MX")} · {formatShortTime(item.openedAt)}</span>
@@ -362,7 +362,7 @@ function SessionDetails({ session }: { session: CashSessionResponse }) {
                     <span className="block font-medium">{movement.type === "DEPOSIT" ? "Depósito" : "Retiro"} · {movement.reason}</span>
                     <span className="text-xs text-muted-foreground">{formatShortTime(movement.createdAt)}</span>
                   </span>
-                  <Money amount={movement.amount} className={movement.type === "DEPOSIT" ? "text-emerald-700" : "text-destructive"} />
+                  <Money amount={movement.amount} className={movement.type === "DEPOSIT" ? "text-[var(--tone-green-text)]" : "text-destructive"} />
                 </li>
               ))}
             </ul>

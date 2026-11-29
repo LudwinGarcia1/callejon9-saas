@@ -125,30 +125,35 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                 align-items: center !important;
                 justify-content: space-between !important;
               }
+              /* En pantalla la tarjeta sigue el tema; en papel siempre tinta oscura. */
+              .table-qr-card * {
+                color: #111 !important;
+                border-color: #cbd5e1 !important;
+              }
               .no-print {
                 display: none !important;
               }
             }
           `}</style>
 
-          <div className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+          <div className="bg-popover text-popover-foreground border border-border rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
             {/* CABECERA MODAL */}
-            <div className="p-5 border-b border-neutral-800 flex items-center justify-between no-print">
+            <div className="p-5 border-b border-border flex items-center justify-between no-print">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-amber-500 uppercase tracking-wider">
                     Salón & Servicio
                   </span>
-                  <span className="text-neutral-600 text-xs">•</span>
-                  <span className="text-xs text-neutral-400">
+                  <span className="text-muted-foreground text-xs">•</span>
+                  <span className="text-xs text-muted-foreground">
                     {qrList.length} mesas activas
                   </span>
                 </div>
-                <h2 className="text-lg font-bold text-neutral-100 flex items-center gap-2 mt-0.5">
+                <h2 className="text-lg font-bold text-foreground flex items-center gap-2 mt-0.5">
                   <QrCodeIcon className="w-5 h-5 text-amber-400" />
                   Tarjetas QR para Mesas de {restaurantName}
                 </h2>
-                <p className="text-xs text-neutral-400 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Imprime y recorta estas tarjetas para colocarlas en los acrílicos de tu restaurante.
                 </p>
               </div>
@@ -164,7 +169,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                 </Button>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="w-8 h-8 rounded-full bg-neutral-800 text-neutral-400 hover:text-neutral-100 flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-full bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
                 >
                   <XIcon className="w-4 h-4" />
                 </button>
@@ -172,14 +177,14 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
             </div>
 
             {/* VISTA PREVIA DE TARJETAS */}
-            <div className="flex-1 overflow-y-auto p-6 bg-neutral-950/60">
+            <div className="flex-1 overflow-y-auto p-6 bg-surface-alt">
               {isGenerating ? (
-                <div className="text-center py-16 text-neutral-400">
+                <div className="text-center py-16 text-muted-foreground">
                   <SparklesIcon className="w-8 h-8 mx-auto text-amber-400 animate-spin mb-3" />
                   <p className="text-sm font-semibold">Generando códigos QR de alta resolución...</p>
                 </div>
               ) : qrList.length === 0 ? (
-                <div className="text-center py-16 text-neutral-500">
+                <div className="text-center py-16 text-muted-foreground">
                   <p className="text-sm">No hay mesas activas registradas para generar códigos QR.</p>
                 </div>
               ) : (
@@ -187,17 +192,17 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                   {qrList.map((item) => (
                     <div
                       key={item.tableNumber}
-                      className="table-qr-card bg-neutral-900 border-2 border-dashed border-neutral-700/80 rounded-2xl p-6 text-center flex flex-col items-center justify-between shadow-md"
+                      className="table-qr-card bg-popover border-2 border-dashed border-border-strong rounded-2xl p-6 text-center flex flex-col items-center justify-between shadow-md"
                     >
                       {/* HEADER TARJETA */}
-                      <div className="w-full pb-3 border-b border-neutral-800/80">
-                        <span className="text-[10px] tracking-widest uppercase font-extrabold text-amber-500 block">
+                      <div className="w-full pb-3 border-b border-border">
+                        <span className="text-[10px] tracking-widest uppercase font-extrabold text-brand block">
                           {restaurantName}
                         </span>
-                        <h3 className="text-2xl font-black text-neutral-100 tracking-tight mt-0.5">
+                        <h3 className="text-2xl font-black text-foreground tracking-tight mt-0.5">
                           MESA {item.tableNumber}
                         </h3>
-                        <span className="text-[11px] text-neutral-400">
+                        <span className="text-[11px] text-muted-foreground">
                           Capacidad: {item.capacity} personas
                         </span>
                       </div>
@@ -213,14 +218,14 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                       </div>
 
                       {/* INSTRUCCIONES COMENSAL */}
-                      <div className="w-full pt-3 border-t border-neutral-800/80 space-y-1 text-center">
-                        <p className="text-xs font-bold text-neutral-200">
+                      <div className="w-full pt-3 border-t border-border space-y-1 text-center">
+                        <p className="text-xs font-bold text-foreground">
                           📱 Escanea con tu celular para ordenar
                         </p>
-                        <p className="text-[10px] text-neutral-400 leading-tight">
+                        <p className="text-[10px] text-muted-foreground leading-tight">
                           Elige tus platillos y envíalos directo a preparación en cocina.
                         </p>
-                        <p className="text-[9px] font-mono text-neutral-500 pt-1 truncate max-w-[240px] mx-auto">
+                        <p className="text-[9px] font-mono text-muted-foreground pt-1 truncate max-w-[240px] mx-auto">
                           {item.url}
                         </p>
                       </div>
@@ -231,13 +236,13 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
             </div>
 
             {/* FOOTER MODAL */}
-            <div className="p-4 border-t border-neutral-800 bg-neutral-900 flex items-center justify-between text-xs text-neutral-500 no-print">
+            <div className="p-4 border-t border-border bg-popover flex items-center justify-between text-xs text-muted-foreground no-print">
               <span>Consejo: Imprime en hoja opalina o cartulina gruesa de 200g para mayor durabilidad.</span>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsOpen(false)}
-                className="text-xs border-neutral-700 text-neutral-300"
+                className="text-xs border-border text-foreground"
               >
                 Cerrar
               </Button>
