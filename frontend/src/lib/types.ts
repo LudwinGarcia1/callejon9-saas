@@ -290,6 +290,14 @@ export interface KitchenItemResponse {
   notes: string | null;
 }
 
+/** GET /api/v1/public/{slug}/tables — verificado contra PublicRestaurantTablesResponse. */
+export interface PublicRestaurantTablesResponse {
+  restaurantName: string;
+  slug: string;
+  /** Mesas activas, de menor a mayor. */
+  tableNumbers: number[];
+}
+
 /** Por qué la mesa necesita al mesero — verificado contra WaiterCallReason. */
 export type WaiterCallReason = "WAITER" | "BILL";
 

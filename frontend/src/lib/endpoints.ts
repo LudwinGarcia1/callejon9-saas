@@ -110,6 +110,8 @@ export const endpoints = {
   },
   publicMenu: {
     catalog: (slug: string) => `/api/v1/public/${slug}/catalog`,
+    /** GET: nombre del restaurante y números de sus mesas activas, para `/m/{slug}`. */
+    tables: (slug: string) => `/api/v1/public/${slug}/tables`,
     sendOrder: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/orders`,
     callWaiter: (slug: string, tableNumber: string | number) =>

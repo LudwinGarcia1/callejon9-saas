@@ -69,6 +69,7 @@ final class AuthorizationContractVerifier {
             // Menu QR del comensal (#72): el slug elige el restaurante y RLS
             // acota cada consulta a ese tenant.
             Map.entry(new Route("GET", "/api/v1/public/{slug}/catalog"), "Ver el menú del restaurante desde el QR de la mesa"),
+            Map.entry(new Route("GET", "/api/v1/public/{slug}/tables"), "Elegir la mesa en la portada del QR del restaurante"),
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/orders"), "Enviar a cocina el pedido del comensal desde el QR de la mesa"),
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/call-waiter"), "Llamar al mesero desde el QR de la mesa"),
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/request-bill"), "Pedir la cuenta desde el QR de la mesa"),

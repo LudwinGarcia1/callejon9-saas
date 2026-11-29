@@ -997,6 +997,24 @@
         },
         "type" : "object"
       },
+      "PublicRestaurantTablesResponse" : {
+        "properties" : {
+          "restaurantName" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "tableNumbers" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "RegisterMovementRequest" : {
         "properties" : {
           "countedStock" : {
@@ -2774,6 +2792,32 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PublicCatalogResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-menu-controller" ]
+      }
+    },
+    "/api/v1/public/{slug}/tables" : {
+      "get" : {
+        "operationId" : "getTables",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicRestaurantTablesResponse"
                 }
               }
             },
