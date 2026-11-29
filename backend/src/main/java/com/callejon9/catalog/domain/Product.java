@@ -35,4 +35,12 @@ public class Product extends TenantScopedEntity {
 
     @Column(nullable = false)
     private boolean active;
+
+    /** Marca «Vegetariano» del menu QR; la pone el administrador. */
+    @Column(nullable = false)
+    private boolean vegetarian;
+
+    /** Marca «Picante» del menu QR; la pone el administrador. */
+    @Column(nullable = false)
+    private boolean spicy;
 }

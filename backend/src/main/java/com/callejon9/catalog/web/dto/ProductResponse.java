@@ -10,10 +10,13 @@ public record ProductResponse(
         String description,
         BigDecimal price,
         UUID categoryId,
-        boolean active) {
+        boolean active,
+        boolean vegetarian,
+        boolean spicy) {
 
     public static ProductResponse from(Product product) {
         return new ProductResponse(product.getId(), product.getName(), product.getDescription(),
-                product.getPrice(), product.getCategoryId(), product.isActive());
+                product.getPrice(), product.getCategoryId(), product.isActive(),
+                product.isVegetarian(), product.isSpicy());
     }
 }

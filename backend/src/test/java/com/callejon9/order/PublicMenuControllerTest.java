@@ -133,6 +133,32 @@ class PublicMenuControllerTest {
     }
 
     @Test
+    @DisplayName("getCatalog marca como populares solo productos activos, hasta el limite")
+    void getCatalog_PopularAreActiveAndLimited() {
+        Tenant tenant = Tenant.builder().slug(slug).name("Los Taquitos").build();
+        tenant.setId(tenantId);
+        when(tenantRepository.findBySlug(slug)).thenReturn(Optional.of(tenant));
+        List<Product> active = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            Product p = Product.builder().name("Producto " + i).price(BigDecimal.TEN).active(true).build();
+            p.setId(UUID.randomUUID());
+            active.add(p);
+        }
+        when(productRepository.findByActiveTrueOrderByName()).thenReturn(active);
+        UUID inactive = UUID.randomUUID();
+        List<UUID> bestSelling = new java.util.ArrayList<>();
+        bestSelling.add(inactive);
+        active.forEach(p -> bestSelling.add(p.getId()));
+        when(orderItemRepository.bestSellingProductIds(any(), any())).thenReturn(bestSelling);
+
+        PublicCatalogResponse response = controller.getCatalog(slug);
+
+        assertThat(response.popularProductIds())
+                .doesNotContain(inactive)
+                .containsExactlyElementsOf(bestSelling.subList(1, 6));
+    }
+
+    @Test
     @DisplayName("getCatalog lanza ResourceNotFoundException cuando el slug no existe")
     void getCatalog_NotFound() {
         when(tenantRepository.findBySlug("no-existe")).thenReturn(Optional.empty());

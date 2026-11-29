@@ -105,6 +105,10 @@ export interface ProductResponse {
   price: number;
   categoryId: string | null;
   active: boolean;
+  /** Marca «Vegetariano» del menú QR. */
+  vegetarian: boolean;
+  /** Marca «Picante» del menú QR. */
+  spicy: boolean;
 }
 
 export interface OrderItemResponse {
@@ -165,6 +169,8 @@ export interface CreateProductRequest {
   description?: string;
   price: number;
   categoryId?: string;
+  vegetarian?: boolean;
+  spicy?: boolean;
 }
 
 /** PUT /api/v1/products/{id} — verificado contra UpdateProductRequest. El
@@ -175,6 +181,9 @@ export interface UpdateProductRequest {
   description?: string;
   price: number;
   categoryId?: string;
+  /** Sin valor, el backend conserva la marca actual. */
+  vegetarian?: boolean;
+  spicy?: boolean;
 }
 
 /** PATCH /api/v1/products/{id} — verificado contra UpdateProductStatusRequest. */

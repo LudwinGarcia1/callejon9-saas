@@ -11,5 +11,9 @@ public record CreateProductRequest(
         @NotBlank @Size(max = 160) String name,
         String description,
         @NotNull @DecimalMin(value = "0.00") BigDecimal price,
-        UUID categoryId) {
+        UUID categoryId,
+        /** Marca «Vegetariano». Sin valor, el producto queda sin marcar. */
+        Boolean vegetarian,
+        /** Marca «Picante». Sin valor, el producto queda sin marcar. */
+        Boolean spicy) {
 }

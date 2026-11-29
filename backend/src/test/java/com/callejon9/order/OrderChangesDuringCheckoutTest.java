@@ -99,8 +99,8 @@ class OrderChangesDuringCheckoutTest {
 
         inTenant(() -> {
             tableId = tableService.createTable(1, 4).getId();
-            tacosId = productService.createProduct("Tacos al pastor", null, TACOS_PRICE, null).getId();
-            sodaId = productService.createProduct("Refresco", null, SODA_PRICE, null).getId();
+            tacosId = productService.createProduct("Tacos al pastor", null, TACOS_PRICE, null, null, null).getId();
+            sodaId = productService.createProduct("Refresco", null, SODA_PRICE, null, null, null).getId();
             return null;
         });
     }

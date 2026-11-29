@@ -32,12 +32,17 @@ import com.callejon9.table.repository.RestaurantTableRepository;
 import com.callejon9.tenancy.TenantContext;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -64,6 +69,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicMenuController {
 
     private static final Logger log = LoggerFactory.getLogger(PublicMenuController.class);
+
+    /** Ventana de ventas con que se calcula «Popular» en el menu QR. */
+    static final Duration POPULAR_WINDOW = Duration.ofDays(30);
+
+    /** Cuantos productos marca el menu QR como «Popular». */
+    static final int POPULAR_LIMIT = 5;
 
     /** Una comanda en estos estados sigue sin cobrar: la mesa tiene cuenta abierta. */
     private static final List<OrderStatus> OPEN_ORDER_STATUSES =
@@ -106,6 +117,11 @@ public class PublicMenuController {
         this.waiterCallRegistry = waiterCallRegistry;
     }
 
+    /**
+     * Menu del QR. Marca como «Popular» los {@link #POPULAR_LIMIT} productos
+     * activos con mas unidades cobradas en los ultimos {@link #POPULAR_WINDOW}:
+     * sale de las ventas reales, no de una marca que alguien tenga que poner.
+     */
     @GetMapping("/{slug}/catalog")
     public PublicCatalogResponse getCatalog(@PathVariable String slug) {
         Tenant tenant = tenantRepository.findBySlug(slug)
@@ -118,8 +134,16 @@ public class PublicMenuController {
             List<ProductResponse> products = productRepository.findByActiveTrueOrderByName().stream()
                     .map(ProductResponse::from)
                     .toList();
+            Set<UUID> activeIds = products.stream().map(ProductResponse::id).collect(Collectors.toSet());
+            // Se piden de mas porque algunos de los mas vendidos pueden estar dados de baja.
+            List<UUID> popular = orderItemRepository
+                    .bestSellingProductIds(Instant.now().minus(POPULAR_WINDOW), PageRequest.of(0, POPULAR_LIMIT * 4))
+                    .stream()
+                    .filter(activeIds::contains)
+                    .limit(POPULAR_LIMIT)
+                    .toList();
 
-            return new PublicCatalogResponse(tenant.getName(), tenant.getSlug(), categories, products);
+            return new PublicCatalogResponse(tenant.getName(), tenant.getSlug(), categories, products, popular);
         }));
     }
 

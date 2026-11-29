@@ -30,6 +30,8 @@ import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { CategoryResponse, ProductResponse, UpdateProductRequest } from "@/lib/types";
 
+import { ProductMenuFlags, readProductMenuFlags } from "./product-menu-flags";
+
 /** Valor centinela para "sin categoria": Radix Select no admite value="". */
 const NO_CATEGORY = "none";
 
@@ -41,8 +43,8 @@ interface EditProductDialogProps {
 }
 
 /**
- * Dialogo para corregir nombre, descripcion, precio o categoria de un
- * producto ya existente. El precio nuevo solo aplica hacia adelante: cada
+ * Dialogo para corregir nombre, descripcion, precio, categoria o las marcas
+ * del menu QR de un producto ya existente. El precio nuevo solo aplica hacia adelante: cada
  * linea de orden ya guarda su propia copia del precio al momento de
  * agregarse, asi que editar aqui nunca altera una orden pasada.
  */
@@ -79,6 +81,7 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
       description: description === "" ? undefined : description,
       price: Number(formData.get("price")),
       categoryId: categoryId === NO_CATEGORY ? undefined : categoryId,
+      ...readProductMenuFlags(formData),
     });
   }
 
@@ -172,6 +175,13 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
                 </SelectContent>
               </Select>
             </div>
+
+            <ProductMenuFlags
+              idPrefix="edit-product"
+              defaultVegetarian={product.vegetarian}
+              defaultSpicy={product.spicy}
+              disabled={updateMutation.isPending}
+            />
 
             <DialogFooter>
               <Button type="submit" size="lg" disabled={updateMutation.isPending}>

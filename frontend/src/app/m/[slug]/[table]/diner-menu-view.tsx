@@ -59,7 +59,32 @@ interface PublicCatalogApiResponse {
   restaurantName: string;
   slug: string;
   categories: { id: string; name: string }[];
-  products: { id: string; name: string; description: string; price: number; categoryId: string }[];
+  products: {
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    categoryId: string;
+    vegetarian?: boolean;
+    spicy?: boolean;
+  }[];
+  /** Los más vendidos de los últimos días; el menú los marca como «Popular». */
+  popularProductIds?: string[];
+}
+
+type DietaryFilter = "ALL" | "POPULAR" | "VEGETARIAN" | "SPICY";
+
+function matchesDietary(item: MenuItem, filter: DietaryFilter): boolean {
+  switch (filter) {
+    case "POPULAR":
+      return Boolean(item.popular);
+    case "VEGETARIAN":
+      return Boolean(item.vegetarian);
+    case "SPICY":
+      return Boolean(item.spicy);
+    default:
+      return true;
+  }
 }
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = [
@@ -203,7 +228,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
   const [detailQty, setDetailQty] = useState<number>(1);
   const [detailNotes, setDetailNotes] = useState<string>("");
-  const [dietaryFilter, setDietaryFilter] = useState<"ALL" | "POPULAR" | "VEGETARIAN" | "SPICY">("ALL");
+  const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>("ALL");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
@@ -241,6 +266,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         if (active && data) {
           if (data.restaurantName) setRestaurantTitle(data.restaurantName);
           const catMap = new Map((data.categories || []).map((c) => [c.id, c.name]));
+          // Las marcas salen del catálogo: «Popular» de las ventas reales y
+          // «Vegetariano» y «Picante» de lo que marcó el administrador.
+          const popularIds = new Set(data.popularProductIds ?? []);
           const mapped: MenuItem[] = (data.products || []).map((p) => ({
             id: p.id,
             categoryId: p.categoryId,
@@ -248,6 +276,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             name: p.name,
             description: p.description || "",
             price: Number(p.price),
+            popular: popularIds.has(p.id),
+            vegetarian: Boolean(p.vegetarian),
+            spicy: Boolean(p.spicy),
           }));
           setMenuItems(mapped);
         }
@@ -328,21 +359,32 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [menuItems]);
 
+  // Solo se ofrecen los filtros que tienen platillos: un filtro que siempre
+  // responde «No encontramos platillos» no le sirve al comensal.
+  const dietaryOptions = useMemo(() => {
+    const options: { id: DietaryFilter; label: string; icon: string }[] = [
+      { id: "POPULAR", label: "Populares", icon: "🔥" },
+      { id: "VEGETARIAN", label: "Vegetarianos", icon: "🌱" },
+      { id: "SPICY", label: "Picantes", icon: "🌶️" },
+    ];
+    return options.filter((option) => menuItems.some((item) => matchesDietary(item, option.id)));
+  }, [menuItems]);
+
+  // Si el catálogo se recarga y el filtro elegido se queda sin platillos, vuelve a «Todos».
+  const activeDietaryFilter: DietaryFilter = dietaryOptions.some((option) => option.id === dietaryFilter)
+    ? dietaryFilter
+    : "ALL";
+
   const filteredItems = useMemo(() => {
     return menuItems.filter((item) => {
       const matchesCategory =
         selectedCategory === "ALL" || item.categoryId === selectedCategory;
-      const matchesDietary =
-        dietaryFilter === "ALL" ||
-        (dietaryFilter === "POPULAR" && item.popular) ||
-        (dietaryFilter === "VEGETARIAN" && item.vegetarian) ||
-        (dietaryFilter === "SPICY" && item.spicy);
       const matchesQuery =
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.description.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesDietary && matchesQuery;
+      return matchesCategory && matchesDietary(item, activeDietaryFilter) && matchesQuery;
     });
-  }, [menuItems, selectedCategory, dietaryFilter, searchQuery]);
+  }, [menuItems, selectedCategory, activeDietaryFilter, searchQuery]);
 
   const cartTotalAmount = useMemo(() => {
     return cart.reduce((acc, line) => acc + line.item.price * line.quantity, 0);
@@ -354,9 +396,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
   // Platillo destacado ("Especial de la Casa")
   const featuredItem = useMemo(() => {
-    if (searchQuery.trim().length > 0 || selectedCategory !== "ALL" || dietaryFilter !== "ALL") return null;
+    if (searchQuery.trim().length > 0 || selectedCategory !== "ALL" || activeDietaryFilter !== "ALL") return null;
     return filteredItems.find((it) => it.popular) || filteredItems[0] || null;
-  }, [filteredItems, searchQuery, selectedCategory, dietaryFilter]);
+  }, [filteredItems, searchQuery, selectedCategory, activeDietaryFilter]);
 
   const handleOpenDetail = (item: MenuItem) => {
     const existing = cart.find((l) => l.item.id === item.id);
@@ -697,39 +739,37 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           })}
         </div>
 
-        {/* FILTROS RÁPIDOS GASTRONÓMICOS */}
-        <div
-          className={cn(
-            "mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t",
-            isLight ? "border-stone-200" : "border-neutral-800/50"
-          )}
-        >
-          <span className={cn("text-[10px] font-black uppercase tracking-wider pl-0.5", isLight ? "text-stone-500" : "text-neutral-500")}>
-            Filtro rápido:
-          </span>
-          {[
-            { id: "ALL", label: "Todos", icon: "✨" },
-            { id: "POPULAR", label: "Populares", icon: "🔥" },
-            { id: "VEGETARIAN", label: "Vegetarianos", icon: "🌱" },
-            { id: "SPICY", label: "Picantes", icon: "🌶️" },
-          ].map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setDietaryFilter(f.id as typeof dietaryFilter)}
-              className={cn(
-                "px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1",
-                dietaryFilter === f.id
-                  ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/50 shadow-xs font-black"
-                  : isLight
-                  ? "bg-white text-stone-600 border border-stone-200 hover:text-stone-900"
-                  : "bg-neutral-900/60 text-neutral-400 border border-neutral-800 hover:text-neutral-200"
-              )}
-            >
-              <span>{f.icon}</span>
-              <span>{f.label}</span>
-            </button>
-          ))}
-        </div>
+        {/* FILTROS RÁPIDOS GASTRONÓMICOS: solo los que tienen platillos */}
+        {dietaryOptions.length > 0 && (
+          <div
+            className={cn(
+              "mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 border-t",
+              isLight ? "border-stone-200" : "border-neutral-800/50"
+            )}
+          >
+            <span className={cn("text-[10px] font-black uppercase tracking-wider pl-0.5", isLight ? "text-stone-500" : "text-neutral-500")}>
+              Filtro rápido:
+            </span>
+            {[{ id: "ALL" as const, label: "Todos", icon: "✨" }, ...dietaryOptions].map((f) => (
+              <button
+                key={f.id}
+                aria-pressed={activeDietaryFilter === f.id}
+                onClick={() => setDietaryFilter(f.id)}
+                className={cn(
+                  "px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1",
+                  activeDietaryFilter === f.id
+                    ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/50 shadow-xs font-black"
+                    : isLight
+                    ? "bg-white text-stone-600 border border-stone-200 hover:text-stone-900"
+                    : "bg-neutral-900/60 text-neutral-400 border border-neutral-800 hover:text-neutral-200"
+                )}
+              >
+                <span>{f.icon}</span>
+                <span>{f.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {/* ESTADO DE ORDEN ACTIVA EN COCINA */}
@@ -1012,6 +1052,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         {item.spicy && (
                           <Badge className="bg-red-500/20 text-red-500 border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
                             <FlameIcon className="w-2.5 h-2.5" /> Picante
+                          </Badge>
+                        )}
+                        {item.vegetarian && (
+                          <Badge className="bg-emerald-500/20 text-emerald-600 border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
+                            <span aria-hidden>🌱</span> Vegetariano
                           </Badge>
                         )}
                         {visual.badge && !item.popular && (
@@ -1544,6 +1589,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     {selectedDetailItem.spicy && (
                       <span className="text-xs font-bold text-red-500 bg-red-500/15 border border-red-500/30 px-2 py-0.5 rounded-lg flex items-center gap-1">
                         <FlameIcon className="w-3 h-3" /> Picante
+                      </span>
+                    )}
+                    {selectedDetailItem.vegetarian && (
+                      <span className="text-xs font-bold text-emerald-600 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                        <span aria-hidden>🌱</span> Vegetariano
                       </span>
                     )}
                   </div>

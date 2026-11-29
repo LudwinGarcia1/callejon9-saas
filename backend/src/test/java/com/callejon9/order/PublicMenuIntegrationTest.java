@@ -94,6 +94,44 @@ class PublicMenuIntegrationTest {
     }
 
     @Test
+    @DisplayName("el catalogo publica las marcas vegetariano y picante, y marca como popular lo vendido")
+    void catalogCarriesDietaryFlagsAndPopularProducts() throws Exception {
+        String chile = createAndReadId("/api/v1/products", adminA,
+                "{\"name\":\"Chile relleno\",\"price\":80.00,\"vegetarian\":true,\"spicy\":true}");
+
+        mockMvc.perform(get("/api/v1/public/" + SLUG_A + "/catalog"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.popularProductIds", hasSize(0)))
+                .andExpect(jsonPath("$.products[?(@.id == '" + chile + "')].vegetarian").value(true))
+                .andExpect(jsonPath("$.products[?(@.id == '" + chile + "')].spicy").value(true))
+                .andExpect(jsonPath("$.products[?(@.id == '" + productA + "')].spicy").value(false));
+
+        String order = mockMvc.perform(post("/api/v1/public/" + SLUG_A + "/tables/1/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"productId\":\"" + productA + "\",\"quantity\":3}]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String orderId = order.replaceAll(".*?\"id\":\"([0-9a-fA-F-]+)\".*", "$1");
+        // Cobrar exige caja abierta para quien cobra.
+        mockMvc.perform(post("/api/v1/cash-sessions")
+                        .cookie(adminA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"openingFund\":0}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/orders/" + orderId + "/checkout")
+                        .cookie(adminA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentMethod\":\"CARD\",\"tipPercent\":0}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/public/" + SLUG_A + "/catalog"))
+                .andExpect(jsonPath("$.popularProductIds", hasSize(1)))
+                .andExpect(jsonPath("$.popularProductIds[0]").value(productA));
+        mockMvc.perform(get("/api/v1/public/" + SLUG_B + "/catalog"))
+                .andExpect(jsonPath("$.popularProductIds", hasSize(0)));
+    }
+
+    @Test
     @DisplayName("el auto-pedido desde la mesa crea la comanda enviada a cocina")
     void tableOrderIsSentToKitchen() throws Exception {
         mockMvc.perform(post("/api/v1/public/" + SLUG_A + "/tables/1/orders")

@@ -183,4 +183,71 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     get.mockRestore();
     post.mockRestore();
   });
+
+  const catalog = (overrides: Record<string, unknown> = {}) => ({
+    restaurantName: "Los Taquitos",
+    slug: "los-taquitos",
+    categories: [{ id: "c1", name: "Platos" }],
+    products: [
+      { id: "p-chile", name: "Chile relleno", description: "", price: 80, categoryId: "c1", vegetarian: true, spicy: true },
+      { id: "p-taco", name: "Taco al pastor", description: "", price: 25, categoryId: "c1", vegetarian: false, spicy: false },
+      { id: "p-sopa", name: "Sopa de tortilla", description: "", price: 60, categoryId: "c1", vegetarian: true, spicy: false },
+    ],
+    popularProductIds: ["p-taco"],
+    ...overrides,
+  });
+
+  async function renderWithCatalog(data: ReturnType<typeof catalog>) {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockImplementation(async (path: string) => {
+      if (path.endsWith("/catalog")) return data;
+      throw new Error("sin comanda");
+    });
+    render(<DinerMenuView slug="los-taquitos" tableNumber="4" />);
+    await screen.findAllByText("Chile relleno");
+    return get;
+  }
+
+  it("filtra con las marcas reales del catálogo: picante, vegetariano y popular por ventas", async () => {
+    const get = await renderWithCatalog(catalog());
+
+    fireEvent.click(screen.getByRole("button", { name: /Picantes/ }));
+    await waitFor(() => expect(screen.queryByText("Taco al pastor")).toBeNull());
+    expect(screen.getAllByText("Chile relleno").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Sopa de tortilla")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Vegetarianos/ }));
+    expect(await screen.findByText("Sopa de tortilla")).toBeDefined();
+    expect(screen.queryByText("Taco al pastor")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Populares/ }));
+    expect((await screen.findAllByText("Taco al pastor")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Sopa de tortilla")).toBeNull();
+    expect(screen.queryByText(/No encontramos platillos/)).toBeNull();
+    get.mockRestore();
+  });
+
+  it("no ofrece filtros sin platillos que los cumplan", async () => {
+    const get = await renderWithCatalog(catalog({
+      products: [
+        { id: "p-chile", name: "Chile relleno", description: "", price: 80, categoryId: "c1", vegetarian: false, spicy: true },
+      ],
+      popularProductIds: [],
+    }));
+
+    expect(screen.getByRole("button", { name: /Picantes/ })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Vegetarianos/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Populares/ })).toBeNull();
+    get.mockRestore();
+  });
+
+  it("sin marcas en el catálogo no muestra la barra de filtros", async () => {
+    const get = await renderWithCatalog(catalog({
+      products: [{ id: "p-chile", name: "Chile relleno", description: "", price: 80, categoryId: "c1" }],
+      popularProductIds: undefined,
+    }));
+
+    expect(screen.queryByText("Filtro rápido:")).toBeNull();
+    get.mockRestore();
+  });
 });
