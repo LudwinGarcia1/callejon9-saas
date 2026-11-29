@@ -250,4 +250,33 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     expect(screen.queryByText("Filtro rápido:")).toBeNull();
     get.mockRestore();
   });
+
+  it("no inventa etiquetas, tiempos ni descripciones a partir del nombre del platillo", async () => {
+    const get = await renderWithCatalog(catalog({
+      products: [
+        { id: "p-chile", name: "Chile relleno", description: "", price: 80, categoryId: "c1" },
+        { id: "p-cafe", name: "Café americano", description: "", price: 35, categoryId: "c1" },
+        { id: "p-pan", name: "Pan de elote horneado", description: "", price: 40, categoryId: "c1" },
+      ],
+      popularProductIds: [],
+    }));
+
+    expect(screen.queryByText(/min/)).toBeNull();
+    expect(screen.queryByText(/Recién hecho|Horneado hoy|Fresco del día|Al momento|Especialidad/i)).toBeNull();
+    expect(screen.queryByText(/ingredientes frescos|preparado al momento|receta artesanal/i)).toBeNull();
+    expect(screen.queryByText("El más pedido")).toBeNull();
+
+    fireEvent.click(screen.getAllByText("Café americano")[0]);
+    expect(screen.queryByText(/min/)).toBeNull();
+    expect(screen.queryByText(/ingredientes frescos|preparado al momento/i)).toBeNull();
+    get.mockRestore();
+  });
+
+  it("destaca como «El más pedido» solo un platillo con ventas reales", async () => {
+    const get = await renderWithCatalog(catalog());
+
+    expect(await screen.findByText("El más pedido")).toBeDefined();
+    expect(screen.getAllByText("Taco al pastor").length).toBeGreaterThan(1);
+    get.mockRestore();
+  });
 });
