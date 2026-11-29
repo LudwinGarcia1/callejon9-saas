@@ -44,7 +44,7 @@ Precios de lista en `mexicocentral` según la API pública de precios de Azure (
 
 Las 750 horas gratuitas alcanzan para **un** servidor B1ms encendido todo el mes. Un segundo servidor encendido en la misma suscripción consume el mismo beneficio.
 
-El plan B1 se cobra mientras exista, aunque la Web App esté detenida. Para dejar de pagar hay que destruirlo (`terraform destroy`) o bajarlo a `F1`. Un servidor PostgreSQL detenido deja de cobrar cómputo, pero Azure lo vuelve a encender solo a los 7 días. `scripts/azure-backend-power.ps1` hace ambas cosas sin borrar nada; ver [Apagar y encender el backend](#apagar-y-encender-el-backend).
+El plan B1 se cobra mientras exista, aunque la Web App esté detenida. Para dejar de pagar hay que destruirlo (`terraform destroy`) o bajarlo a `F1`, pero en Azure for Students la cuota de App Service es 0 y Azure rechaza el cambio de SKU (ver [Apagar y encender el backend](#apagar-y-encender-el-backend)). Un servidor PostgreSQL detenido deja de cobrar cómputo, pero Azure lo vuelve a encender solo a los 7 días.
 
 ## Requisitos
 
@@ -236,16 +236,18 @@ Se corre desde la raíz del repositorio, con `az login` hecho y la suscripción 
 
 | Recurso | `Stop` | `Start` |
 |---|---|---|
-| Web App | La detiene | La arranca y espera a que `/actuator/health` responda `UP`, unos 2 minutos |
-| Plan de App Service | Desactiva Always On, que F1 no admite, y lo baja a `F1` (gratuito) | Lo sube a `B1` (parámetro `-Sku`) y reactiva Always On |
+| Web App | La detiene | Reactiva Always On si quedó desactivado, la arranca y espera a que `/actuator/health` responda `UP`, unos 2 minutos |
+| Plan de App Service | Sin cambios: sigue en `B1` y se sigue cobrando | Sin cambios |
 | PostgreSQL | Lo detiene | Lo enciende; tarda unos minutos |
 | Key Vault, Log Analytics, estado de Terraform | Sin cambios: cuestan centavos al mes | Sin cambios |
 
 - **No borra nada.** La base, los secretos y la configuración se conservan.
-- **Lo que se ahorra.** Casi todo el ahorro viene del plan: unos 0.45 USD por día. Mientras dure el beneficio de 12 meses, PostgreSQL B1ms no cuesta, así que detenerlo solo evita consumir las 750 horas gratuitas.
-- **PostgreSQL se enciende solo.** Azure lo vuelve a encender a los 7 días. El plan sigue en F1 y la Web App detenida, así que el costo sigue bajo; si pasa una semana, basta con correr `Stop` otra vez.
+- **El plan no cambia de SKU.** Las suscripciones Azure for Students tienen cuota 0 de App Service. El plan `B1` que ya existe funciona, pero Azure rechaza cualquier cambio de SKU con «Operation cannot be completed without additional quota», incluso bajar a `F1`. Un plan que bajara a `F1` ya no podría volver a `B1`, y la API no puede correr en `F1`, porque no admite Always On. Por eso, con la Web App detenida, el plan sigue costando unos 0.45 USD por día.
+- **`-ScalePlan`, solo con cuota.** En una suscripción con cuota de App Service para `F1` y `B1`, `-ScalePlan` recupera el ahorro: `Stop` desactiva Always On y baja el plan a `F1`, y `Start` lo sube a `B1` (parámetro `-Sku`). Si `Start` encuentra el plan en `F1` sin `-ScalePlan`, se detiene y lo indica.
+- **Lo que se ahorra sin `-ScalePlan`.** Poco: mientras dure el beneficio de 12 meses, PostgreSQL B1ms no cuesta, así que detenerlo solo evita consumir las 750 horas gratuitas.
+- **PostgreSQL se enciende solo.** Azure lo vuelve a encender a los 7 días. Si pasa una semana, basta con correr `Stop` otra vez.
 - **Mientras está apagado, la API no responde.** Cualquier frontend apuntado a ella deja de funcionar.
-- **Terraform ve diferencias.** Un `terraform plan` muestra el plan en `F1` y Always On desactivado. Es esperado: corre `Start` antes de cualquier `terraform apply`. Si se aplica estando apagado, Terraform devuelve el plan a `B1` y reactiva Always On, pero la Web App y PostgreSQL siguen detenidos.
+- **Terraform.** Sin `-ScalePlan`, `terraform plan` no muestra diferencias por el apagado. Con `-ScalePlan` muestra el plan en `F1` y Always On desactivado: corre `Start` antes de cualquier `terraform apply`.
 
 ## Trabajar contra el backend de Azure
 
