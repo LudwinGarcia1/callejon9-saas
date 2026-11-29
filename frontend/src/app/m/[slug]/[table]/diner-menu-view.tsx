@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   BellRingIcon,
   CreditCardIcon,
@@ -70,6 +70,35 @@ interface PublicCatalogApiResponse {
   }[];
   /** Los más vendidos de los últimos días; el menú los marca como «Popular». */
   popularProductIds?: string[];
+}
+
+interface ActiveOrder {
+  folio: string;
+  items: CartItem[];
+  createdAt: Date;
+  status: OrderStatus;
+}
+
+/** Comanda de la mesa tal como la guarda el servidor, con todos sus platillos. */
+function toActiveOrder(order: OrderResponse): ActiveOrder {
+  return {
+    folio: order.folio,
+    items: order.items.map((it) => ({
+      item: {
+        id: it.productId ?? it.id,
+        name: it.productName,
+        price: it.unitPrice,
+        description: "",
+        categoryId: "",
+        categoryName: "",
+      },
+      quantity: it.quantity,
+      notes: it.notes ?? undefined,
+      kitchenStatus: it.kitchenStatus,
+    })),
+    createdAt: new Date(order.openedAt),
+    status: order.status,
+  };
 }
 
 type DietaryFilter = "ALL" | "POPULAR" | "VEGETARIAN" | "SPICY";
@@ -214,12 +243,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
-  const [activeOrder, setActiveOrder] = useState<{
-    folio: string;
-    items: CartItem[];
-    createdAt: Date;
-    status: OrderStatus;
-  } | null>(null);
+  const [activeOrder, setActiveOrder] = useState<ActiveOrder | null>(null);
+  /**
+   * Sube con cada pedido enviado. Una sincronización que empezó antes del
+   * pedido trae la comanda sin lo último y no debe pisar la respuesta del envío.
+   */
+  const orderRevision = useRef(0);
   const [isBillOpen, setIsBillOpen] = useState<boolean>(false);
   const [isMpModalOpen, setIsMpModalOpen] = useState<boolean>(false);
   const [billTipPercent, setBillTipPercent] = useState<number>(10);
@@ -303,9 +332,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   useEffect(() => {
     let active = true;
     async function syncActiveOrder() {
+      const revision = orderRevision.current;
       try {
         const order = await api.get<OrderResponse>(endpoints.publicMenu.tableOrder(slug, tableNumber));
-        if (!active) return;
+        if (!active || revision !== orderRevision.current) return;
         // Solo consideramos comanda activa si tiene platillos y ya fue enviada o está lista
         if (
           order &&
@@ -313,24 +343,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           order.items.length > 0 &&
           (order.status === "SENT" || order.status === "READY")
         ) {
-          setActiveOrder({
-            folio: order.folio,
-            items: order.items.map((it) => ({
-              item: {
-                id: it.productId ?? it.id,
-                name: it.productName,
-                price: it.unitPrice,
-                description: "",
-                categoryId: "",
-                categoryName: "",
-              },
-              quantity: it.quantity,
-              notes: it.notes ?? undefined,
-              kitchenStatus: it.kitchenStatus,
-            })),
-            createdAt: new Date(order.openedAt),
-            status: order.status,
-          });
+          setActiveOrder(toActiveOrder(order));
           setTableOrderData(order);
         } else if (!order || order.status === "PAID" || order.status === "CANCELED" || (order.items && order.items.length === 0)) {
           setActiveOrder(null);
@@ -486,19 +499,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           notes: line.notes || null,
         })),
       };
-      const response = await api.post<{ folio: string; status: OrderStatus }>(
+      // El servidor responde con la comanda completa de la mesa: lo que ya
+      // estaba en cocina más lo que se acaba de pedir. El aviso la muestra
+      // entera, no solo el último pedido.
+      const response = await api.post<OrderResponse>(
         endpoints.publicMenu.sendOrder(slug, tableNumber),
         payload
       );
-      setActiveOrder({
-        folio: response.folio,
-        items: cart.map((line) => ({
-          ...line,
-          kitchenStatus: "PENDING" as KitchenItemStatus,
-        })),
-        createdAt: new Date(),
-        status: response.status || "SENT",
-      });
+      orderRevision.current += 1;
+      setActiveOrder(toActiveOrder(response));
+      setTableOrderData(response);
       setCart([]);
       setIsCartOpen(false);
       toast.success("¡Tu comanda fue enviada a cocina con éxito!", {
