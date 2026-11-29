@@ -1039,6 +1039,23 @@
     "reason": "Acceso publico exacto: consultar estado de pago desde el QR de la mesa"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/public/{slug}/tables/{tableNumber}/request-bill",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: la mesa pide la cuenta desde el QR y avisa al mesero; exige comanda abierta, RLS acota al tenant del slug"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/sales",
     "params": [],

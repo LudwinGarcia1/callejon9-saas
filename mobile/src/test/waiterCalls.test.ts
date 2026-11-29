@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RestaurantTable, WaiterCall } from '../api/types';
-import { callingTableIds, newestFirst, takeNewCalls } from '../waiterCalls';
+import { callingTables, describeCall, newestFirst, takeNewCalls } from '../waiterCalls';
 
-const call = (tableId: string, tableNumber: number, calledAt: string): WaiterCall => ({ tableId, tableNumber, calledAt });
+const call = (tableId: string, tableNumber: number, calledAt: string, reason: WaiterCall['reason'] = 'WAITER'): WaiterCall =>
+  ({ tableId, tableNumber, calledAt, reason });
 
 describe('llamadas al mesero en la app', () => {
   it('avisa cada llamada una sola vez y de nuevo si la mesa vuelve a llamar', () => {
@@ -21,7 +22,19 @@ describe('llamadas al mesero en la app', () => {
 
   it('marca solo las mesas que existen en la cuadrícula', () => {
     const tables = [{ id: 't7', number: 7, capacity: 4, status: 'OCCUPIED', waiterId: null, active: true }] as RestaurantTable[];
-    const ids = callingTableIds([call('t7', 7, '2026-11-29T18:00:00Z'), call('tx', 9, '2026-11-29T18:00:00Z')], tables);
-    expect([...ids]).toEqual(['t7']);
+    const calling = callingTables([call('t7', 7, '2026-11-29T18:00:00Z', 'BILL'), call('tx', 9, '2026-11-29T18:00:00Z')], tables);
+    expect([...calling]).toEqual([['t7', 'BILL']]);
+  });
+
+  it('avisa otra vez si la mesa que llamó ahora pide la cuenta', () => {
+    const announced = new Set<string>();
+    takeNewCalls(announced, [call('t7', 7, '2026-11-29T18:00:00Z')]);
+
+    expect(takeNewCalls(announced, [call('t7', 7, '2026-11-29T18:00:00Z', 'BILL')])).toHaveLength(1);
+  });
+
+  it('dice si la mesa llama al mesero o pide la cuenta', () => {
+    expect(describeCall(call('t7', 7, '2026-11-29T18:00:00Z'))).toMatch(/^Mesa 7 · llamó a las /);
+    expect(describeCall(call('t7', 7, '2026-11-29T18:00:00Z', 'BILL'))).toMatch(/^Mesa 7 · pide la cuenta desde las /);
   });
 });

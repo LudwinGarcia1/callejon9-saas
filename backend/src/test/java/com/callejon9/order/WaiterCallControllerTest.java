@@ -1,5 +1,8 @@
 package com.callejon9.order;
 
+import com.callejon9.order.domain.Order;
+import com.callejon9.order.domain.OrderStatus;
+import com.callejon9.order.repository.OrderRepository;
 import com.callejon9.support.TestSessions;
 import com.callejon9.table.domain.RestaurantTable;
 import com.callejon9.table.domain.TableStatus;
@@ -8,6 +11,8 @@ import com.callejon9.tenancy.TenantContext;
 import com.callejon9.user.domain.User;
 import com.callejon9.user.domain.UserRole;
 import jakarta.servlet.http.Cookie;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,6 +48,7 @@ class WaiterCallControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private TestSessions testSessions;
     @Autowired private RestaurantTableRepository tableRepository;
+    @Autowired private OrderRepository orderRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -66,7 +72,8 @@ class WaiterCallControllerTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].tableId").value(tableId.toString()))
                 .andExpect(jsonPath("$[0].tableNumber").value(7))
-                .andExpect(jsonPath("$[0].calledAt").exists());
+                .andExpect(jsonPath("$[0].calledAt").exists())
+                .andExpect(jsonPath("$[0].reason").value("WAITER"));
 
         mockMvc.perform(delete("/api/v1/waiter-calls/" + tableId).cookie(sessionOf(admin)))
                 .andExpect(status().isNoContent());
@@ -110,6 +117,36 @@ class WaiterCallControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("la mesa con comanda abierta pide la cuenta y el mesero la ve como cuenta")
+    void billRequestReachesTheWaiter() throws Exception {
+        User waiter = testSessions.newUser(SLUG_PREFIX, UserRole.WAITER);
+        UUID tableId = createTable(waiter.getTenantId(), 8);
+        openOrder(waiter.getTenantId(), tableId);
+
+        mockMvc.perform(post("/api/v1/public/" + slugOf(waiter) + "/tables/8/request-bill"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/waiter-calls").cookie(sessionOf(waiter)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].tableNumber").value(8))
+                .andExpect(jsonPath("$[0].reason").value("BILL"));
+    }
+
+    @Test
+    @DisplayName("sin comanda abierta la cuenta se rechaza y no queda aviso")
+    void billRequestWithoutOrderIsRejected() throws Exception {
+        User waiter = testSessions.newUser(SLUG_PREFIX, UserRole.WAITER);
+        createTable(waiter.getTenantId(), 9);
+
+        mockMvc.perform(post("/api/v1/public/" + slugOf(waiter) + "/tables/9/request-bill"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/v1/waiter-calls").cookie(sessionOf(waiter)))
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
     private Cookie sessionOf(User user) {
         return new Cookie("access_token", testSessions.accessTokenFor(user));
     }
@@ -126,5 +163,17 @@ class WaiterCallControllerTest {
                         .status(TableStatus.FREE)
                         .active(true)
                         .build()).getId()));
+    }
+
+    private void openOrder(UUID tenantId, UUID tableId) {
+        TenantContext.callAs(tenantId, () -> transactionTemplate.execute(status ->
+                orderRepository.save(Order.builder()
+                        .folio("CUENTA-" + tableId.toString().substring(0, 8))
+                        .tableId(tableId)
+                        .guestCount(1)
+                        .status(OrderStatus.SENT)
+                        .total(BigDecimal.ZERO)
+                        .openedAt(Instant.now())
+                        .build())));
     }
 }

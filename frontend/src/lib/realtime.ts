@@ -56,7 +56,7 @@ export function parseWaiterCall(message: Pick<IMessage, "body">): WaiterCallResp
   try {
     const call = JSON.parse(message.body) as Partial<WaiterCallResponse> | null;
     return call && typeof call.tableId === "string" && typeof call.tableNumber === "number"
-      && typeof call.calledAt === "string"
+      && typeof call.calledAt === "string" && (call.reason === "WAITER" || call.reason === "BILL")
       ? (call as WaiterCallResponse)
       : null;
   } catch {

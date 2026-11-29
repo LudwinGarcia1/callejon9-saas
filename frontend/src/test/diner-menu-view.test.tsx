@@ -109,18 +109,78 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     expect(screen.getByText(/¿Algo refrescante para beber\?/i)).toBeDefined();
   });
 
-  it("permite pedir la cuenta y notifica a caja", async () => {
+  const openOrder = {
+    id: "o8",
+    folio: "FOL-8",
+    tableId: "t8",
+    waiterId: null,
+    guestCount: 2,
+    status: "SENT",
+    total: 120,
+    openedAt: "2026-11-29T18:00:00Z",
+    sentToKitchenAt: "2026-11-29T18:01:00Z",
+    closedAt: null,
+    items: [{
+      id: "i1",
+      productId: "p1",
+      productName: "Taco Pastor",
+      unitPrice: 60,
+      quantity: 2,
+      kitchenStatus: "PENDING",
+      notes: null,
+      orderedAt: "2026-11-29T18:00:00Z",
+    }],
+  };
+
+  it("al pedir la cuenta avisa al mesero y confirma cuando el servidor recibe el aviso", async () => {
     const { toast } = await import("sonner");
-    render(<DinerMenuView slug="los-taquitos" tableNumber="8" />);
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockResolvedValue(openOrder);
+    const post = vi.spyOn(api, "post").mockResolvedValue({ success: true, tableNumber: 8 });
+    render(<DinerMenuView slug="los-taquitos" tableNumber="8" initialMenuItems={DEFAULT_MENU_ITEMS} />);
 
-    const askBillBtn = screen.getByRole("button", { name: /cuenta/i });
-    fireEvent.click(askBillBtn);
+    fireEvent.click(screen.getByRole("button", { name: /cuenta/i }));
 
-    expect(toast.info).toHaveBeenCalledWith(
-      expect.stringContaining("Solicitud de cuenta enviada"),
-      expect.objectContaining({
-        description: expect.stringContaining("Mesa 8"),
-      })
-    );
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/api/v1/public/los-taquitos/tables/8/request-bill", {}));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(
+      expect.stringContaining("Pedimos tu cuenta"),
+      expect.objectContaining({ description: expect.stringContaining("Mesa 8") }),
+    ));
+    expect(await screen.findByText(/Taco Pastor/)).toBeDefined();
+    get.mockRestore();
+    post.mockRestore();
+  });
+
+  it("sin comanda abierta muestra la cuenta vacía y no avisa a nadie", async () => {
+    const { toast } = await import("sonner");
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockRejectedValue(new Error("sin comanda"));
+    const post = vi.spyOn(api, "post");
+    render(<DinerMenuView slug="los-taquitos" tableNumber="8" initialMenuItems={DEFAULT_MENU_ITEMS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /cuenta/i }));
+
+    expect(await screen.findByText("No hay comanda activa para esta mesa")).toBeDefined();
+    expect(post).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
+    get.mockRestore();
+    post.mockRestore();
+  });
+
+  it("avisa al comensal si el pedido de la cuenta no llega al servidor", async () => {
+    const { toast } = await import("sonner");
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockResolvedValue(openOrder);
+    const post = vi.spyOn(api, "post").mockRejectedValue(new Error("sin red"));
+    render(<DinerMenuView slug="los-taquitos" tableNumber="8" initialMenuItems={DEFAULT_MENU_ITEMS} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /cuenta/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("No se pudo avisar al mesero"),
+    ));
+    expect(toast.info).not.toHaveBeenCalledWith(expect.stringContaining("Pedimos tu cuenta"), expect.anything());
+    get.mockRestore();
+    post.mockRestore();
   });
 });

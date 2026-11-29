@@ -20,6 +20,7 @@ import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
 import com.callejon9.order.web.dto.OrderResponse;
 import com.callejon9.order.web.dto.PublicCatalogResponse;
+import com.callejon9.order.web.dto.WaiterCallReason;
 import com.callejon9.order.web.dto.WaiterCallResponse;
 import com.callejon9.platform.tenant.domain.Tenant;
 import com.callejon9.platform.tenant.repository.TenantRepository;
@@ -63,6 +64,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicMenuController {
 
     private static final Logger log = LoggerFactory.getLogger(PublicMenuController.class);
+
+    /** Una comanda en estos estados sigue sin cobrar: la mesa tiene cuenta abierta. */
+    private static final List<OrderStatus> OPEN_ORDER_STATUSES =
+            List.of(OrderStatus.NEW, OrderStatus.SENT, OrderStatus.READY);
 
     private final TenantRepository tenantRepository;
     private final CategoryRepository categoryRepository;
@@ -135,8 +140,7 @@ public class PublicMenuController {
                 throw new BusinessRuleException("La mesa " + tableNumber + " esta inactiva.");
             }
 
-            List<OrderStatus> openStatuses = List.of(OrderStatus.NEW, OrderStatus.SENT, OrderStatus.READY);
-            Order order = orderRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(table.getId(), openStatuses)
+            Order order = orderRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(table.getId(), OPEN_ORDER_STATUSES)
                     .orElseGet(() -> {
                         if (table.getStatus() == TableStatus.FREE) {
                             table.setStatus(TableStatus.OCCUPIED);
@@ -212,6 +216,24 @@ public class PublicMenuController {
     public Map<String, Object> callWaiter(
             @PathVariable String slug,
             @PathVariable int tableNumber) {
+        return notifyStaff(slug, tableNumber, WaiterCallReason.WAITER,
+                "Mesero notificado para la Mesa " + tableNumber);
+    }
+
+    /**
+     * «Cuenta» desde el menu QR: avisa al mesero que la mesa pide la cuenta,
+     * por la misma via que {@link #callWaiter}. Solo procede con una comanda
+     * abierta; sin ella no hay ticket que llevar y nadie recibe el aviso.
+     */
+    @PostMapping("/{slug}/tables/{tableNumber}/request-bill")
+    public Map<String, Object> requestBill(
+            @PathVariable String slug,
+            @PathVariable int tableNumber) {
+        return notifyStaff(slug, tableNumber, WaiterCallReason.BILL,
+                "El mesero llevara la cuenta a la Mesa " + tableNumber);
+    }
+
+    private Map<String, Object> notifyStaff(String slug, int tableNumber, WaiterCallReason reason, String message) {
         Tenant tenant = tenantRepository.findBySlug(slug)
                 .orElseThrow(() -> new ResourceNotFoundException("El restaurante '" + slug + "' no existe."));
 
@@ -221,17 +243,22 @@ public class PublicMenuController {
             if (!table.isActive()) {
                 throw new BusinessRuleException("La mesa " + tableNumber + " esta inactiva.");
             }
+            if (reason == WaiterCallReason.BILL && orderRepository
+                    .findFirstByTableIdAndStatusInOrderByOpenedAtDesc(table.getId(), OPEN_ORDER_STATUSES)
+                    .isEmpty()) {
+                throw new BusinessRuleException("La mesa " + tableNumber + " no tiene una cuenta abierta.");
+            }
 
             Instant now = Instant.now();
-            WaiterCallResponse call = new WaiterCallResponse(table.getId(), table.getNumber(), now);
-            waiterCallRegistry.register(tenant.getId(), call);
-            if (waiterCallThrottle.tryAcquire(tenant.getId(), table.getNumber(), now)) {
+            WaiterCallResponse call = waiterCallRegistry.register(tenant.getId(),
+                    new WaiterCallResponse(table.getId(), table.getNumber(), now, reason));
+            if (waiterCallThrottle.tryAcquire(tenant.getId(), table.getNumber(), reason, now)) {
                 eventPublisher.publishEvent(new WaiterCalledEvent(tenant.getId(), call));
             }
-            log.info("Llamada a mesero: tenant={} mesa={}", slug, table.getNumber());
+            log.info("Aviso al mesero: tenant={} mesa={} motivo={}", slug, table.getNumber(), reason);
             return Map.<String, Object>of(
                     "success", true,
-                    "message", "Mesero notificado para la Mesa " + tableNumber,
+                    "message", message,
                     "tableNumber", tableNumber
             );
         }));

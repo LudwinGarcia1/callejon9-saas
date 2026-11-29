@@ -38,6 +38,13 @@ const WaiterCallsContext = createContext<WaiterCallsValue>({
   dismiss: () => {},
 });
 
+/** Texto del aviso según el motivo: la cuenta pide llevar el ticket. */
+export function waiterCallTitle(call: WaiterCallResponse): string {
+  return call.reason === "BILL"
+    ? `Mesa ${call.tableNumber} pide la cuenta`
+    : `Mesa ${call.tableNumber} llama al mesero`;
+}
+
 function toastId(tableId: string): string {
   return `waiter-call-${tableId}`;
 }
@@ -66,7 +73,7 @@ export function WaiterCallsProvider({ children }: { children: ReactNode }) {
   const tenantId = user?.tenantId;
   const queryClient = useQueryClient();
   const [connected, setConnected] = useState(false);
-  /** Mesa -> hora de la llamada ya avisada, para no repetir el aviso en cada consulta. */
+  /** Mesa -> hora y motivo ya avisados, para no repetir el aviso en cada consulta. */
   const announced = useRef(new Map<string, string>());
 
   const pendingQuery = useQuery({
@@ -105,11 +112,14 @@ export function WaiterCallsProvider({ children }: { children: ReactNode }) {
     const seen = announced.current;
     const pendingTables = new Set(calls.map((call) => call.tableId));
     for (const call of calls) {
-      if (seen.get(call.tableId) !== call.calledAt) {
-        seen.set(call.tableId, call.calledAt);
-        toast.warning(`Mesa ${call.tableNumber} llama al mesero`, {
+      const stamp = `${call.calledAt}:${call.reason}`;
+      if (seen.get(call.tableId) !== stamp) {
+        seen.set(call.tableId, stamp);
+        toast.warning(waiterCallTitle(call), {
           id: toastId(call.tableId),
-          description: `Llamó a las ${formatShortTime(call.calledAt)}.`,
+          description: call.reason === "BILL"
+            ? `Lleva el ticket a la mesa. La pidió a las ${formatShortTime(call.calledAt)}.`
+            : `Llamó a las ${formatShortTime(call.calledAt)}.`,
           duration: WAITER_CALL_TOAST_MS,
         });
       }

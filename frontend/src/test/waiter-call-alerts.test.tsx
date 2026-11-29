@@ -74,8 +74,12 @@ async function poll() {
   await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.waiterCalls.pending() }); });
 }
 
-const call = (tableId: string, tableNumber: number, calledAt = "2026-11-28T20:00:00Z"): WaiterCallResponse =>
-  ({ tableId, tableNumber, calledAt });
+const call = (
+  tableId: string,
+  tableNumber: number,
+  calledAt = "2026-11-28T20:00:00Z",
+  reason: WaiterCallResponse["reason"] = "WAITER",
+): WaiterCallResponse => ({ tableId, tableNumber, calledAt, reason });
 
 it("listens on the waiter calls of the restaurant of the session", () => {
   mount();
@@ -162,4 +166,25 @@ it("keeps the call and says so when marking it attended fails", async () => {
 
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No se pudo marcar como atendida. Inténtalo de nuevo."));
   expect(await screen.findByText("Mesa 9")).toBeTruthy();
+});
+
+it("tells the waiter which table asks for the bill", async () => {
+  server.calls = [call("m8", 8, "2026-11-28T20:00:00Z", "BILL")];
+  mount();
+
+  expect(await screen.findByText("Mesa 8")).toBeTruthy();
+  expect(screen.getByText(/pide la cuenta/)).toBeTruthy();
+  expect(toast.warning).toHaveBeenCalledWith("Mesa 8 pide la cuenta", expect.objectContaining({ id: "waiter-call-m8" }));
+});
+
+it("announces again when a table that called the waiter now asks for the bill", async () => {
+  server.calls = [call("m3", 3)];
+  mount();
+  await screen.findByText("Mesa 3");
+
+  server.calls = [call("m3", 3, "2026-11-28T20:00:00Z", "BILL")];
+  await act(async () => channel.onEvent?.(call("m3", 3, "2026-11-28T20:00:00Z", "BILL")));
+
+  await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("Mesa 3 pide la cuenta", expect.anything()));
+  expect(toast.warning).toHaveBeenCalledTimes(2);
 });

@@ -5,7 +5,7 @@ import type { RestaurantTable, TableStatus, WaiterCall } from '../api/types';
 import { acknowledgeWaiterCall, fetchTables, fetchWaiterCalls } from '../api/waiter';
 import { Banner, Button } from '../ui/components';
 import { colors, radius } from '../ui/theme';
-import { WAITER_CALLS_POLL_MS, callingTableIds, formatCallTime, newestFirst, takeNewCalls } from '../waiterCalls';
+import { WAITER_CALLS_POLL_MS, callingTables, describeCall, newestFirst, takeNewCalls } from '../waiterCalls';
 
 const STATUS_LABEL: Record<TableStatus, string> = {
   FREE: 'Libre',
@@ -51,7 +51,7 @@ export function TablesScreen({ userName, restaurantName, welcome, onSelectTable,
   }, [load]);
 
   const { calls, attend, attendError } = useWaiterCalls();
-  const calling = callingTableIds(calls, tables ?? []);
+  const calling = callingTables(calls, tables ?? []);
 
   const freeCount = tables?.filter((table) => table.status === 'FREE').length ?? 0;
 
@@ -86,13 +86,11 @@ export function TablesScreen({ userName, restaurantName, welcome, onSelectTable,
         // Banner envuelve su contenido en <Text>; las filas con boton necesitan View.
         <View accessibilityLiveRegion="polite" style={styles.callsBox}>
           <Text style={styles.callsTitle}>
-            {calls.length === 1 ? 'Una mesa llama al mesero' : `${calls.length} mesas llaman al mesero`}
+            {calls.length === 1 ? 'Una mesa necesita al mesero' : `${calls.length} mesas necesitan al mesero`}
           </Text>
           {calls.map((call) => (
             <View key={call.tableId} style={styles.callRow}>
-              <Text style={styles.callText}>
-                Mesa {call.tableNumber} · llamó a las {formatCallTime(call.calledAt)}
-              </Text>
+              <Text style={styles.callText}>{describeCall(call)}</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Marcar como atendida la mesa ${call.tableNumber}`}
@@ -139,7 +137,7 @@ export function TablesScreen({ userName, restaurantName, welcome, onSelectTable,
           }
           ListEmptyComponent={<Text style={styles.meta}>El restaurante no tiene mesas activas.</Text>}
           renderItem={({ item }) => (
-            <TableCard table={item} calling={calling.has(item.id)} onPress={() => onSelectTable(item)} />
+            <TableCard table={item} calling={calling.get(item.id)} onPress={() => onSelectTable(item)} />
           )}
         />
       )}
@@ -193,7 +191,13 @@ function useWaiterCalls() {
   return { calls, attend, attendError };
 }
 
-function TableCard({ table, calling, onPress }: { table: RestaurantTable; calling: boolean; onPress: () => void }) {
+function TableCard({ table, calling, onPress }: {
+  table: RestaurantTable;
+  /** Motivo del aviso pendiente de la mesa, si lo hay. */
+  calling: WaiterCall['reason'] | undefined;
+  onPress: () => void;
+}) {
+  const callLabel = calling === 'BILL' ? 'Pide la cuenta' : 'Llama al mesero';
   const free = table.status === 'FREE';
   // Una mesa ocupada se abre para agregar productos a su orden.
   const actionable = free || table.status === 'OCCUPIED';
@@ -201,7 +205,7 @@ function TableCard({ table, calling, onPress }: { table: RestaurantTable; callin
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !actionable }}
-      accessibilityLabel={`Mesa ${table.number}, ${STATUS_LABEL[table.status]}${calling ? ', llama al mesero' : ''}`}
+      accessibilityLabel={`Mesa ${table.number}, ${STATUS_LABEL[table.status]}${calling ? `, ${callLabel.toLowerCase()}` : ''}`}
       disabled={!actionable}
       onPress={onPress}
       style={({ pressed }) => [styles.card, !free && styles.cardBusy, calling && styles.cardCalling, pressed && styles.cardPressed]}
@@ -215,7 +219,7 @@ function TableCard({ table, calling, onPress }: { table: RestaurantTable; callin
       </View>
       {calling ? (
         <View style={[styles.badge, styles.badgeCalling]}>
-          <Text style={[styles.badgeText, { color: colors.warning }]}>Llama al mesero</Text>
+          <Text style={[styles.badgeText, { color: colors.warning }]}>{callLabel}</Text>
         </View>
       ) : null}
     </Pressable>

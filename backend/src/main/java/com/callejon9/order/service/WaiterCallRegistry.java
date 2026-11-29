@@ -1,5 +1,6 @@
 package com.callejon9.order.service;
 
+import com.callejon9.order.web.dto.WaiterCallReason;
 import com.callejon9.order.web.dto.WaiterCallResponse;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,7 +26,8 @@ import org.springframework.stereotype.Component;
  * son avisos de minutos, no historial, y no justifican una tabla. El tenant
  * de cada consulta sale de la sesion firmada ({@code TenantContext}), nunca
  * del cliente. Una llamada por mesa: si la mesa vuelve a llamar, se actualiza
- * la hora.
+ * la hora. Una cuenta pedida no baja a simple llamada: si la mesa toca la
+ * campana despues de pedir la cuenta, sigue pendiente como cuenta.
  */
 @Component
 public class WaiterCallRegistry {
@@ -35,9 +37,16 @@ public class WaiterCallRegistry {
 
     private final Map<UUID, Map<UUID, WaiterCallResponse>> callsByTenant = new ConcurrentHashMap<>();
 
-    /** Registra la llamada de una mesa, o actualiza su hora si ya estaba pendiente. */
-    public void register(UUID tenantId, WaiterCallResponse call) {
-        callsByTenant.computeIfAbsent(tenantId, id -> new ConcurrentHashMap<>()).put(call.tableId(), call);
+    /**
+     * Registra la llamada de una mesa, o actualiza su hora si ya estaba
+     * pendiente, y devuelve la que queda: la que se debe avisar.
+     */
+    public WaiterCallResponse register(UUID tenantId, WaiterCallResponse call) {
+        return callsByTenant.computeIfAbsent(tenantId, id -> new ConcurrentHashMap<>())
+                .merge(call.tableId(), call, (pending, incoming) -> keepsBill(pending, incoming)
+                        ? new WaiterCallResponse(incoming.tableId(), incoming.tableNumber(),
+                                incoming.calledAt(), WaiterCallReason.BILL)
+                        : incoming);
     }
 
     /** Llamadas vigentes del restaurante, la mas reciente primero. */
@@ -58,6 +67,12 @@ public class WaiterCallRegistry {
         if (calls != null) {
             calls.remove(tableId);
         }
+    }
+
+    private static boolean keepsBill(WaiterCallResponse pending, WaiterCallResponse incoming) {
+        return pending.reason() == WaiterCallReason.BILL
+                && incoming.reason() != WaiterCallReason.BILL
+                && !isExpired(pending, incoming.calledAt());
     }
 
     private static boolean isExpired(WaiterCallResponse call, Instant now) {

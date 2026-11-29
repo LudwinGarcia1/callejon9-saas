@@ -55,6 +55,7 @@ La integración de **Mercado Pago** en RestoHub preserva estrictamente el aislam
 1. El comensal ingresa desde su teléfono escaneando el código QR de su mesa física.
 2. En la cabecera pulsa el botón **«Cuenta»**.
 3. Se despliega el detalle de su consumo en tiempo real, con desglose de platillos y selector interactivo de propina voluntaria (0%, 10%, 15%, 20%).
+   Si la mesa tiene comanda abierta, el mesero recibe en su panel y en la app el aviso «Mesa N pide la cuenta», por si el comensal prefiere pagar con él.
 4. Al pulsar **«Pagar con Mercado Pago»**, se abre el checkout seguro en su celular o se despliega el QR de pago.
 5. Al completarse el pago, la mesa se desocupa y el comensal recibe confirmación inmediata en pantalla.
 

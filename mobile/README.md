@@ -12,7 +12,7 @@ Cliente móvil del SaaS Callejón 9. Toma el flujo del mesero —ver mesas, capt
 | Agregar a una mesa ocupada | `OrderScreen`, `ResultScreen` | `GET /api/v1/orders`, `GET /api/v1/orders/{id}`, `POST /api/v1/orders/{id}/items` |
 | Consulta del catálogo | `ProductsScreen` | `GET /api/v1/products`, `GET /api/v1/categories` |
 | Registro de productos (solo ADMIN) | `ProductFormScreen` | `POST /api/v1/products` (nombre y precio obligatorios) |
-| Llamadas al mesero | `TablesScreen` | `GET /api/v1/waiter-calls` cada 5 s con vibración por llamada nueva; «Atendida» con `DELETE /api/v1/waiter-calls/{tableId}` |
+| Llamadas al mesero y cuentas pedidas | `TablesScreen` | `GET /api/v1/waiter-calls` cada 5 s con vibración por aviso nuevo; distingue «Llama al mesero» de «Pide la cuenta»; «Atendida» con `DELETE /api/v1/waiter-calls/{tableId}` |
 | Notificaciones push | `NotificationsScreen` (Avisos) | Expo Push Service: permiso, token y recepción; envío con `pnpm push:send` |
 | Edición de productos (solo ADMIN) | `ProductsScreen`, `ProductFormScreen` | `PUT /api/v1/products/{id}` (todos los campos), `PATCH /api/v1/products/{id}` (activar o desactivar), `GET /api/v1/products?includeInactive=true` |
 
