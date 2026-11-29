@@ -102,6 +102,12 @@ export const endpoints = {
     movements: () => "/api/v1/inventory/movements",
     registerMovement: () => "/api/v1/inventory/movements",
   },
+  waiterCalls: {
+    /** GET: llamadas al mesero sin atender del restaurante de la sesion. */
+    pending: () => "/api/v1/waiter-calls",
+    /** DELETE: marca como atendida la llamada de esa mesa para todos los meseros. */
+    acknowledge: (tableId: string) => `/api/v1/waiter-calls/${tableId}`,
+  },
   publicMenu: {
     catalog: (slug: string) => `/api/v1/public/${slug}/catalog`,
     sendOrder: (slug: string, tableNumber: string | number) =>

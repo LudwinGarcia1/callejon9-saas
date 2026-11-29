@@ -7,6 +7,7 @@ import type {
   Page,
   Product,
   RestaurantTable,
+  WaiterCall,
 } from './types';
 
 /**
@@ -17,6 +18,16 @@ import type {
 /** GET /api/v1/tables — mesas activas del restaurante. */
 export function fetchTables(): Promise<RestaurantTable[]> {
   return request<RestaurantTable[]>('GET', '/tables');
+}
+
+/** GET /api/v1/waiter-calls — mesas que llamaron al mesero y nadie ha atendido. */
+export function fetchWaiterCalls(): Promise<WaiterCall[]> {
+  return request<WaiterCall[]>('GET', '/waiter-calls');
+}
+
+/** DELETE /api/v1/waiter-calls/{tableId} — «Atendida»: la quita para todos los meseros. */
+export function acknowledgeWaiterCall(tableId: string): Promise<void> {
+  return request<void>('DELETE', `/waiter-calls/${encodeURIComponent(tableId)}`);
 }
 
 /** GET /api/v1/products — menú activo. */

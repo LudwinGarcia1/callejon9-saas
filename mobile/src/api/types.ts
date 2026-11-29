@@ -35,6 +35,14 @@ export interface RestaurantTable {
   active: boolean;
 }
 
+/** Una mesa que llamó al mesero desde el menú QR y nadie ha atendido. */
+export interface WaiterCall {
+  tableId: string;
+  tableNumber: number;
+  /** ISO-8601. */
+  calledAt: string;
+}
+
 export interface Product {
   id: string;
   name: string;

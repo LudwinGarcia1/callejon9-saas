@@ -46,6 +46,9 @@ export const queryKeys = {
   kitchen: {
     orders: () => ["kitchen", "orders"] as const,
   },
+  waiterCalls: {
+    pending: () => ["waiter-calls", "pending"] as const,
+  },
   tickets: {
     detail: (ticketId: string) => ["tickets", ticketId] as const,
   },
