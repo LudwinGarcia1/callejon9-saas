@@ -103,13 +103,13 @@ export function getSmartPairings(
 
   let targetType: "COFFEE" | "DRINK_COLD" | "ALCOHOL" | "MAIN" | "SNACK" | "DESSERT" = "DRINK_COLD";
   let title = "Acompaña tu orden";
-  let subtitle = "Recomendaciones ideales del chef para este platillo";
+  let subtitle = "Otros platillos del menú que van bien con este";
 
   switch (currentType) {
     case "COFFEE":
       targetType = "DESSERT";
-      title = "☕ Maridaje dulce recomendado";
-      subtitle = "Combina perfecto con un postre o pan horneado";
+      title = "☕ Maridaje dulce";
+      subtitle = "Un postre o un pan para acompañar";
       break;
 
     case "MAIN":
@@ -128,19 +128,19 @@ export function getSmartPairings(
     case "DESSERT":
       targetType = "COFFEE";
       title = "☕ El toque final perfecto";
-      subtitle = "Disfruta tu postre con un café recién preparado";
+      subtitle = "Acompaña tu postre con un café";
       break;
 
     case "ALCOHOL":
       targetType = "SNACK";
       title = "🍟 Para botanear con tu trago";
-      subtitle = "Alitas, papas crujientes o guacamole al momento";
+      subtitle = "Alitas, papas o guacamole para compartir";
       break;
 
     case "DRINK_COLD":
       targetType = "MAIN";
       title = "🌮 Para abrir el apetito";
-      subtitle = "Especialidades del chef para disfrutar con tu bebida";
+      subtitle = "Entradas para acompañar tu bebida";
       break;
   }
 

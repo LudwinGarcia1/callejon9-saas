@@ -865,7 +865,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         );
       })()}
 
-      {/* PLATILLO DESTACADO ("ESPECIAL DE LA CASA") */}
+      {/* PLATILLO DESTACADO: el más vendido según las ventas reales (popularProductIds) */}
       {featuredItem && !isLoadingCatalog && (
         <section className="mx-4 mt-4">
           <div
