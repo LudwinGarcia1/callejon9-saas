@@ -11,12 +11,14 @@ import com.callejon9.order.event.WaiterCalledEvent;
 import com.callejon9.order.repository.OrderItemRepository;
 import com.callejon9.order.repository.OrderRepository;
 import com.callejon9.order.service.FolioGenerator;
+import com.callejon9.order.service.WaiterCallRegistry;
 import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.PublicMenuController;
 import com.callejon9.order.web.dto.AddOrderItemRequest;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
 import com.callejon9.order.web.dto.OrderResponse;
 import com.callejon9.order.web.dto.PublicCatalogResponse;
+import com.callejon9.order.web.dto.WaiterCallResponse;
 import com.callejon9.platform.tenant.domain.Tenant;
 import com.callejon9.platform.tenant.repository.TenantRepository;
 import com.callejon9.shared.error.BusinessRuleException;
@@ -81,6 +83,8 @@ class PublicMenuControllerTest {
 
     private PublicMenuController controller;
 
+    private final WaiterCallRegistry waiterCallRegistry = new WaiterCallRegistry();
+
     private final UUID tenantId = UUID.randomUUID();
     private final String slug = "los-taquitos";
 
@@ -96,7 +100,8 @@ class PublicMenuControllerTest {
                 folioGenerator,
                 eventPublisher,
                 new TransactionTemplate(transactionManager),
-                new WaiterCallThrottle()
+                new WaiterCallThrottle(),
+                waiterCallRegistry
         );
     }
 
@@ -212,6 +217,10 @@ class PublicMenuControllerTest {
         assertThat(eventCaptor.getValue().call().tableId()).isEqualTo(table.getId());
         assertThat(eventCaptor.getValue().call().tableNumber()).isEqualTo(5);
         assertThat(eventCaptor.getValue().call().calledAt()).isNotNull();
+        assertThat(waiterCallRegistry.pending(tenantId, Instant.now()))
+                .as("la llamada queda pendiente para las pantallas que no estaban conectadas")
+                .extracting(WaiterCallResponse::tableNumber)
+                .containsExactly(5);
     }
 
     @Test
@@ -224,6 +233,7 @@ class PublicMenuControllerTest {
 
         assertThat(second.get("success")).isEqualTo(true);
         verify(eventPublisher, times(1)).publishEvent(any(WaiterCalledEvent.class));
+        assertThat(waiterCallRegistry.pending(tenantId, Instant.now())).hasSize(1);
     }
 
     @Test
@@ -234,6 +244,7 @@ class PublicMenuControllerTest {
         assertThatThrownBy(() -> controller.callWaiter(slug, 5))
                 .isInstanceOf(BusinessRuleException.class);
         verify(eventPublisher, never()).publishEvent(any());
+        assertThat(waiterCallRegistry.pending(tenantId, Instant.now())).isEmpty();
     }
 
     private RestaurantTable stubTable(int number, boolean active) {

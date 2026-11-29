@@ -1485,6 +1485,23 @@
           }
         },
         "type" : "object"
+      },
+      "WaiterCallResponse" : {
+        "properties" : {
+          "calledAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tableId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tableNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
       }
     },
     "securitySchemes" : {
@@ -3473,6 +3490,47 @@
           }
         },
         "tags" : [ "user-controller" ]
+      }
+    },
+    "/api/v1/waiter-calls" : {
+      "get" : {
+        "operationId" : "pending",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/WaiterCallResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "waiter-call-controller" ]
+      }
+    },
+    "/api/v1/waiter-calls/{tableId}" : {
+      "delete" : {
+        "operationId" : "acknowledge",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tableId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "waiter-call-controller" ]
       }
     },
     "/api/v1/webhooks/mercadopago" : {

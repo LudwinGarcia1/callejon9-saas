@@ -12,6 +12,7 @@ Cliente móvil del SaaS Callejón 9. Toma el flujo del mesero —ver mesas, capt
 | Agregar a una mesa ocupada | `OrderScreen`, `ResultScreen` | `GET /api/v1/orders`, `GET /api/v1/orders/{id}`, `POST /api/v1/orders/{id}/items` |
 | Consulta del catálogo | `ProductsScreen` | `GET /api/v1/products`, `GET /api/v1/categories` |
 | Registro de productos (solo ADMIN) | `ProductFormScreen` | `POST /api/v1/products` (nombre y precio obligatorios) |
+| Llamadas al mesero | `TablesScreen` | `GET /api/v1/waiter-calls` cada 5 s con vibración por llamada nueva; «Atendida» con `DELETE /api/v1/waiter-calls/{tableId}` |
 | Notificaciones push | `NotificationsScreen` (Avisos) | Expo Push Service: permiso, token y recepción; envío con `pnpm push:send` |
 | Edición de productos (solo ADMIN) | `ProductsScreen`, `ProductFormScreen` | `PUT /api/v1/products/{id}` (todos los campos), `PATCH /api/v1/products/{id}` (activar o desactivar), `GET /api/v1/products?includeInactive=true` |
 
@@ -20,7 +21,8 @@ Cliente móvil del SaaS Callejón 9. Toma el flujo del mesero —ver mesas, capt
 - `src/config.ts`: URL del servidor y regla de solo HTTPS.
 - `src/api/client.ts`: transporte único con tiempo límite, renovación de sesión y traducción de errores HTTP a mensajes.
 - `src/api/auth.ts`: login, sesión actual y logout.
-- `src/api/waiter.ts`: mesas, menú y pedidos.
+- `src/api/waiter.ts`: mesas, menú, pedidos y llamadas al mesero.
+- `src/waiterCalls.ts`: cuáles llamadas son nuevas y cómo se ordenan y muestran.
 - `src/api/catalog.ts`: categorías, consulta, registro y edición de productos.
 - `src/validation/product.ts`: validación del formulario de producto antes de enviarlo.
 - `src/notifications/`: contrato de los mensajes push (`messages.ts`) y registro, recepción y toque (`push.ts`).

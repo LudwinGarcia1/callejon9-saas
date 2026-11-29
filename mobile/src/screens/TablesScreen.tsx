@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, Vibration, View } from 'react-native';
 import { ApiError } from '../api/client';
-import type { RestaurantTable, TableStatus } from '../api/types';
-import { fetchTables } from '../api/waiter';
+import type { RestaurantTable, TableStatus, WaiterCall } from '../api/types';
+import { acknowledgeWaiterCall, fetchTables, fetchWaiterCalls } from '../api/waiter';
 import { Banner, Button } from '../ui/components';
 import { colors, radius } from '../ui/theme';
+import { WAITER_CALLS_POLL_MS, callingTableIds, formatCallTime, newestFirst, takeNewCalls } from '../waiterCalls';
 
 const STATUS_LABEL: Record<TableStatus, string> = {
   FREE: 'Libre',
@@ -49,6 +50,9 @@ export function TablesScreen({ userName, restaurantName, welcome, onSelectTable,
     void load('initial');
   }, [load]);
 
+  const { calls, attend, attendError } = useWaiterCalls();
+  const calling = callingTableIds(calls, tables ?? []);
+
   const freeCount = tables?.filter((table) => table.status === 'FREE').length ?? 0;
 
   return (
@@ -78,6 +82,36 @@ export function TablesScreen({ userName, restaurantName, welcome, onSelectTable,
         </Banner>
       ) : null}
 
+      {calls.length > 0 ? (
+        // Banner envuelve su contenido en <Text>; las filas con boton necesitan View.
+        <View accessibilityLiveRegion="polite" style={styles.callsBox}>
+          <Text style={styles.callsTitle}>
+            {calls.length === 1 ? 'Una mesa llama al mesero' : `${calls.length} mesas llaman al mesero`}
+          </Text>
+          {calls.map((call) => (
+            <View key={call.tableId} style={styles.callRow}>
+              <Text style={styles.callText}>
+                Mesa {call.tableNumber} · llamó a las {formatCallTime(call.calledAt)}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Marcar como atendida la mesa ${call.tableNumber}`}
+                onPress={() => void attend(call)}
+                hitSlop={8}
+                style={styles.callButton}
+              >
+                <Text style={styles.logoutLabel}>Atendida</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {attendError ? (
+        <Banner tone="error" title="No se pudo marcar como atendida">
+          {attendError}
+        </Banner>
+      ) : null}
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.foreground} />
@@ -104,14 +138,62 @@ export function TablesScreen({ userName, restaurantName, welcome, onSelectTable,
             </Text>
           }
           ListEmptyComponent={<Text style={styles.meta}>El restaurante no tiene mesas activas.</Text>}
-          renderItem={({ item }) => <TableCard table={item} onPress={() => onSelectTable(item)} />}
+          renderItem={({ item }) => (
+            <TableCard table={item} calling={calling.has(item.id)} onPress={() => onSelectTable(item)} />
+          )}
         />
       )}
     </View>
   );
 }
 
-function TableCard({ table, onPress }: { table: RestaurantTable; onPress: () => void }) {
+/**
+ * Llamadas al mesero pendientes del restaurante. Consulta cada
+ * {@link WAITER_CALLS_POLL_MS} y vibra con cada llamada nueva; «Atendida» la
+ * quita en el backend para todos los meseros, web incluida.
+ */
+function useWaiterCalls() {
+  const [calls, setCalls] = useState<WaiterCall[]>([]);
+  const [attendError, setAttendError] = useState<string | null>(null);
+  const announced = useRef(new Set<string>());
+
+  useEffect(() => {
+    let active = true;
+    async function poll() {
+      try {
+        const data = await fetchWaiterCalls();
+        if (!active) return;
+        if (takeNewCalls(announced.current, data).length > 0) {
+          Vibration.vibrate(400);
+        }
+        setCalls(newestFirst(data));
+      } catch {
+        // Sin red se conserva la lista anterior; la siguiente consulta reintenta.
+      }
+    }
+    void poll();
+    const timer = setInterval(() => void poll(), WAITER_CALLS_POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  const attend = useCallback(async (call: WaiterCall) => {
+    setAttendError(null);
+    setCalls((current) => current.filter((pending) => pending.tableId !== call.tableId));
+    try {
+      await acknowledgeWaiterCall(call.tableId);
+    } catch (cause) {
+      // La llamada sigue pendiente en el backend: la siguiente consulta la devuelve.
+      setAttendError(cause instanceof ApiError ? cause.message : 'Revisa la conexión e inténtalo de nuevo.');
+    }
+  }, []);
+
+  return { calls, attend, attendError };
+}
+
+function TableCard({ table, calling, onPress }: { table: RestaurantTable; calling: boolean; onPress: () => void }) {
   const free = table.status === 'FREE';
   // Una mesa ocupada se abre para agregar productos a su orden.
   const actionable = free || table.status === 'OCCUPIED';
@@ -119,10 +201,10 @@ function TableCard({ table, onPress }: { table: RestaurantTable; onPress: () => 
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !actionable }}
-      accessibilityLabel={`Mesa ${table.number}, ${STATUS_LABEL[table.status]}`}
+      accessibilityLabel={`Mesa ${table.number}, ${STATUS_LABEL[table.status]}${calling ? ', llama al mesero' : ''}`}
       disabled={!actionable}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, !free && styles.cardBusy, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, !free && styles.cardBusy, calling && styles.cardCalling, pressed && styles.cardPressed]}
     >
       <Text style={styles.cardNumber}>{table.number}</Text>
       <Text style={styles.cardMeta}>{table.capacity} personas</Text>
@@ -131,6 +213,11 @@ function TableCard({ table, onPress }: { table: RestaurantTable; onPress: () => 
           {STATUS_LABEL[table.status]}
         </Text>
       </View>
+      {calling ? (
+        <View style={[styles.badge, styles.badgeCalling]}>
+          <Text style={[styles.badgeText, { color: colors.warning }]}>Llama al mesero</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -164,4 +251,24 @@ const styles = StyleSheet.create({
   badgeFree: { backgroundColor: colors.successSoft },
   badgeBusy: { backgroundColor: colors.background },
   badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeCalling: { backgroundColor: colors.warningSoft },
+  cardCalling: { borderColor: colors.warning, borderWidth: 2 },
+  callsBox: {
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    backgroundColor: colors.warningSoft,
+    padding: 12,
+  },
+  callsTitle: { fontSize: 15, fontWeight: '700', color: colors.warning },
+  callRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 6 },
+  callText: { flex: 1, fontSize: 14, color: colors.foreground },
+  callButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    backgroundColor: colors.card,
+  },
 });

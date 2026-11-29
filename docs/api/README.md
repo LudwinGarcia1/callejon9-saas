@@ -179,6 +179,15 @@ El resumen de efectivo suma el fondo inicial, el efectivo recibido menos el camb
 | GET | `/kitchen/orders` | — | `200 KitchenOrderResponse[]` | ADMIN, KITCHEN |
 | POST | `/kitchen/items/{itemId}/status` | `UpdateKitchenItemStatusRequest` | `200 KitchenItemResponse` | ADMIN, KITCHEN; WAITER solo `DELIVERED` |
 
+### Llamadas al mesero
+
+| Método | Ruta | Cuerpo | Respuesta | Roles |
+|---|---|---|---|---|
+| GET | `/waiter-calls` | — | `200 WaiterCallResponse[]`, la más reciente primero | ADMIN, WAITER |
+| DELETE | `/waiter-calls/{tableId}` | — | `204`; idempotente | ADMIN, WAITER |
+
+El comensal llama con `POST /public/{slug}/tables/{tableNumber}/call-waiter`. La llamada se publica en `/topic/tenant.{id}.waiter-calls` y además queda pendiente, una por mesa, hasta que alguien la marca como atendida o pasan 15 minutos. Las pantallas que no estaban conectadas la recuperan con `GET /waiter-calls`. Las pendientes viven en memoria del backend: un reinicio las borra.
+
 ### Tickets, ventas y reportes
 
 | Método | Ruta | Parámetros | Respuesta | Roles |

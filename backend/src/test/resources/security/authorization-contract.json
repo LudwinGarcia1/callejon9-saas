@@ -1331,6 +1331,45 @@
     "reason": "CAL-5: permisos de UserController"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/waiter-calls",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "WAITER"
+    ],
+    "reason": "Llamadas al mesero pendientes: las consulta y atiende el piso (ADMIN, WAITER); cocina y caja no las reciben"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/waiter-calls",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "WAITER"
+    ],
+    "reason": "Llamadas al mesero pendientes: las consulta y atiende el piso (ADMIN, WAITER); cocina y caja no las reciben"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/waiter-calls/{tableId}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "WAITER"
+    ],
+    "reason": "Llamadas al mesero pendientes: las consulta y atiende el piso (ADMIN, WAITER); cocina y caja no las reciben"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/webhooks/mercadopago",
     "params": [],

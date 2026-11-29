@@ -15,6 +15,7 @@ import com.callejon9.order.repository.OrderItemRepository;
 import com.callejon9.order.repository.OrderRepository;
 import com.callejon9.order.service.FolioGenerator;
 import com.callejon9.order.service.OrderWithItems;
+import com.callejon9.order.service.WaiterCallRegistry;
 import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
 import com.callejon9.order.web.dto.OrderResponse;
@@ -73,6 +74,7 @@ public class PublicMenuController {
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transactionTemplate;
     private final WaiterCallThrottle waiterCallThrottle;
+    private final WaiterCallRegistry waiterCallRegistry;
 
     public PublicMenuController(
             TenantRepository tenantRepository,
@@ -84,7 +86,8 @@ public class PublicMenuController {
             FolioGenerator folioGenerator,
             ApplicationEventPublisher eventPublisher,
             TransactionTemplate transactionTemplate,
-            WaiterCallThrottle waiterCallThrottle) {
+            WaiterCallThrottle waiterCallThrottle,
+            WaiterCallRegistry waiterCallRegistry) {
         this.tenantRepository = tenantRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
@@ -95,6 +98,7 @@ public class PublicMenuController {
         this.eventPublisher = eventPublisher;
         this.transactionTemplate = transactionTemplate;
         this.waiterCallThrottle = waiterCallThrottle;
+        this.waiterCallRegistry = waiterCallRegistry;
     }
 
     @GetMapping("/{slug}/catalog")
@@ -198,7 +202,9 @@ public class PublicMenuController {
     /**
      * Avisa al personal del restaurante que una mesa llama al mesero. El aviso
      * viaja como {@link WaiterCalledEvent} y el canal en tiempo real lo
-     * entrega al confirmarse la transaccion. Una mesa que ya llamo dentro de
+     * entrega al confirmarse la transaccion. Ademas queda en
+     * {@link WaiterCallRegistry} hasta que la atiendan, para las pantallas que
+     * no estaban conectadas en ese instante. Una mesa que ya llamo dentro de
      * {@link WaiterCallThrottle#WINDOW} recibe la misma respuesta, pero no
      * genera un aviso nuevo.
      */
@@ -217,9 +223,10 @@ public class PublicMenuController {
             }
 
             Instant now = Instant.now();
+            WaiterCallResponse call = new WaiterCallResponse(table.getId(), table.getNumber(), now);
+            waiterCallRegistry.register(tenant.getId(), call);
             if (waiterCallThrottle.tryAcquire(tenant.getId(), table.getNumber(), now)) {
-                eventPublisher.publishEvent(new WaiterCalledEvent(tenant.getId(),
-                        new WaiterCallResponse(table.getId(), table.getNumber(), now)));
+                eventPublisher.publishEvent(new WaiterCalledEvent(tenant.getId(), call));
             }
             log.info("Llamada a mesero: tenant={} mesa={}", slug, table.getNumber());
             return Map.<String, Object>of(
