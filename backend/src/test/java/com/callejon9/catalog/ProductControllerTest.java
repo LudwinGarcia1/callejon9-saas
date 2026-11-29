@@ -138,6 +138,30 @@ class ProductControllerTest {
     }
 
     @Test
+    @DisplayName("ADMIN marca un producto como vegetariano y picante, y un PUT sin marcas las conserva")
+    void adminSetsDietaryFlags() throws Exception {
+        UUID productId = createProduct("Chile relleno", "80.00");
+
+        mockMvc.perform(put("/api/v1/products/" + productId)
+                        .cookie(cookieFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Chile relleno\",\"price\":80.00,\"vegetarian\":true,\"spicy\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vegetarian").value(true))
+                .andExpect(jsonPath("$.spicy").value(true));
+
+        // La app movil todavia envia el PUT sin las marcas: no debe borrarlas.
+        mockMvc.perform(put("/api/v1/products/" + productId)
+                        .cookie(cookieFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Chile relleno\",\"price\":85.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(85.00))
+                .andExpect(jsonPath("$.vegetarian").value(true))
+                .andExpect(jsonPath("$.spicy").value(true));
+    }
+
+    @Test
     @DisplayName("renombrar un producto a un nombre ya usado por otro producto da 409")
     void renamingAProductOntoAnExistingNameIsRejected() throws Exception {
         createProduct("Taco", "25.00");

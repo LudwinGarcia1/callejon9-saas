@@ -46,14 +46,16 @@ public class ProductController {
     @PreAuthorize("hasRole('ADMIN')")
     public ProductResponse create(@Valid @RequestBody CreateProductRequest request) {
         return ProductResponse.from(productService.createProduct(
-                request.name(), request.description(), request.price(), request.categoryId()));
+                request.name(), request.description(), request.price(), request.categoryId(),
+                request.vegetarian(), request.spicy()));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ProductResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) {
         return ProductResponse.from(productService.updateProduct(
-                id, request.name(), request.description(), request.price(), request.categoryId()));
+                id, request.name(), request.description(), request.price(), request.categoryId(),
+                request.vegetarian(), request.spicy()));
     }
 
     @PatchMapping("/{id}")

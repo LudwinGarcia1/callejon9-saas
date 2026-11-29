@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProductPicker, type CartLine } from "@/app/(authenticated)/waiter/order/[id]/product-picker";
 
-const sopa = { id: "p-sopa", name: "Sopa de tortilla", price: 85, active: true, categoryId: null, description: null };
+const sopa = { id: "p-sopa", name: "Sopa de tortilla", price: 85, active: true, categoryId: null, description: null, vegetarian: false, spicy: false };
 
 afterEach(cleanup);
 

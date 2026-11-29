@@ -15,7 +15,7 @@ vi.mock("sonner", () => ({ toast: effects }));
 vi.mock("@/lib/api", async (original) => ({ ...await original<typeof import("@/lib/api")>(), api: { get: vi.fn(), post: vi.fn(), del: vi.fn() } }));
 vi.mock("@/app/(authenticated)/waiter/order/[id]/product-picker", () => ({
   ProductPicker: (props: ComponentProps<typeof ProductPicker>) => <section>
-    <button onClick={() => props.onAddProduct({ id: "p1", name: "Producto", price: 10, active: true, categoryId: null, description: null })}>Agregar</button>
+    <button onClick={() => props.onAddProduct({ id: "p1", name: "Producto", price: 10, active: true, categoryId: null, description: null, vegetarian: false, spicy: false })}>Agregar</button>
     <p>Carrito: {props.cart.length}</p>
     <button disabled={props.isCommitting || props.cart.length === 0} onClick={props.onCommit}>{props.isCommitting ? "Guardando" : "Guardar"}</button>
   </section>,

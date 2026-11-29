@@ -19,7 +19,7 @@ vi.mock("@/lib/api", async (original) => ({ ...await original<typeof import("@/l
 // El selector real agrupa por categoría; aquí basta con exponer sus acciones sobre un producto.
 vi.mock("@/app/(authenticated)/waiter/order/[id]/product-picker", () => ({
   ProductPicker: (props: ComponentProps<typeof ProductPicker>) => <section>
-    <button onClick={() => props.onAddProduct({ id: "p-flan", name: "Flan napolitano", price: 75, active: true, categoryId: null, description: null })}>Agregar flan</button>
+    <button onClick={() => props.onAddProduct({ id: "p-flan", name: "Flan napolitano", price: 75, active: true, categoryId: null, description: null, vegetarian: false, spicy: false })}>Agregar flan</button>
     <button onClick={() => props.onIncrement(props.cart.find((line) => line.product.id === "p-flan")?.key ?? "")}>Más flan</button>
     <button onClick={() => props.onNotesChange(props.cart[0]?.key ?? "", "  sin crema  ")}>Nota a la primera línea</button>
     <p>Cantidad: {props.cart.find((line) => line.product.id === "p-flan")?.quantity ?? 0}</p>

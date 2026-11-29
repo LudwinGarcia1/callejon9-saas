@@ -44,7 +44,7 @@ public class ProductService {
 
     @Transactional
     public Product createProduct(String name, String description, BigDecimal price,
-                                  UUID categoryId) {
+                                  UUID categoryId, Boolean vegetarian, Boolean spicy) {
         validatePrice(price);
         validateCategory(categoryId);
 
@@ -54,19 +54,22 @@ public class ProductService {
                 .price(price)
                 .categoryId(categoryId)
                 .active(true)
+                .vegetarian(Boolean.TRUE.equals(vegetarian))
+                .spicy(Boolean.TRUE.equals(spicy))
                 .build());
     }
 
     /**
-     * Corrige nombre, descripcion, precio o categoria de un producto ya
-     * creado. El precio nuevo NUNCA toca las ordenes existentes: cada linea
+     * Corrige nombre, descripcion, precio, categoria o las marcas
+     * «Vegetariano» y «Picante» de un producto ya creado. Una marca sin valor
+     * se conserva, para que un cliente que no la conoce no la borre. El precio nuevo NUNCA toca las ordenes existentes: cada linea
      * de orden guarda su propia copia del precio al momento de agregarse
      * ({@code OrderService.toOrderItem}), asi que este cambio solo afecta a
      * las ordenes que se abran de aqui en adelante.
      */
     @Transactional
     public Product updateProduct(UUID productId, String name, String description,
-                                  BigDecimal price, UUID categoryId) {
+                                  BigDecimal price, UUID categoryId, Boolean vegetarian, Boolean spicy) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("El producto no existe."));
 
@@ -82,6 +85,12 @@ public class ProductService {
         product.setDescription(description);
         product.setPrice(price);
         product.setCategoryId(categoryId);
+        if (vegetarian != null) {
+            product.setVegetarian(vegetarian);
+        }
+        if (spicy != null) {
+            product.setSpicy(spicy);
+        }
         return productRepository.save(product);
     }
 

@@ -44,7 +44,7 @@ class ProductServiceTest {
         when(productRepository.save(any(Product.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        Product product = productService.createProduct("Taco Pastor", "Delicioso taco", new BigDecimal("25.50"), categoryId);
+        Product product = productService.createProduct("Taco Pastor", "Delicioso taco", new BigDecimal("25.50"), categoryId, null, null);
 
         assertThat(product.getName()).isEqualTo("Taco Pastor");
         assertThat(product.getPrice()).isEqualTo(new BigDecimal("25.50"));
@@ -59,7 +59,7 @@ class ProductServiceTest {
         when(productRepository.save(any(Product.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        Product product = productService.createProduct("Salsa extra", "Cortesía", BigDecimal.ZERO, null);
+        Product product = productService.createProduct("Salsa extra", "Cortesía", BigDecimal.ZERO, null, null, null);
 
         assertThat(product.getPrice()).isEqualTo(BigDecimal.ZERO);
         assertThat(product.isActive()).isTrue();
@@ -69,7 +69,7 @@ class ProductServiceTest {
     @Test
     @DisplayName("createProduct con precio negativo es rechazado con BusinessRuleException")
     void createProductWithNegativePriceThrows() {
-        assertThatThrownBy(() -> productService.createProduct("Taco", "Desc", new BigDecimal("-10.00"), null))
+        assertThatThrownBy(() -> productService.createProduct("Taco", "Desc", new BigDecimal("-10.00"), null, null, null))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("El precio no puede ser negativo.");
 
@@ -82,7 +82,7 @@ class ProductServiceTest {
         UUID categoryId = UUID.randomUUID();
         when(categoryRepository.existsById(categoryId)).thenReturn(false);
 
-        assertThatThrownBy(() -> productService.createProduct("Taco", "Desc", new BigDecimal("30.00"), categoryId))
+        assertThatThrownBy(() -> productService.createProduct("Taco", "Desc", new BigDecimal("30.00"), categoryId, null, null))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("La categoria especificada no existe.");
 
@@ -98,7 +98,7 @@ class ProductServiceTest {
 
         when(productRepository.findById(productId)).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco", "Desc", new BigDecimal("-5.00"), null))
+        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco", "Desc", new BigDecimal("-5.00"), null, null, null))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("El precio no puede ser negativo.");
 
@@ -116,7 +116,7 @@ class ProductServiceTest {
         when(productRepository.findById(productId)).thenReturn(Optional.of(existing));
         when(categoryRepository.existsById(categoryId)).thenReturn(false);
 
-        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco", "Desc", new BigDecimal("20.00"), categoryId))
+        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco", "Desc", new BigDecimal("20.00"), categoryId, null, null))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("La categoria especificada no existe.");
 
@@ -134,11 +134,42 @@ class ProductServiceTest {
         when(productRepository.existsByNameAndIdNot("Agua simple", productId)).thenReturn(false);
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Product updated = productService.updateProduct(productId, "Agua simple", "Gratis", BigDecimal.ZERO, null);
+        Product updated = productService.updateProduct(productId, "Agua simple", "Gratis", BigDecimal.ZERO, null, null, null);
 
         assertThat(updated.getPrice()).isEqualTo(BigDecimal.ZERO);
         assertThat(updated.getDescription()).isEqualTo("Gratis");
         verify(productRepository).save(existing);
+    }
+
+    @Test
+    @DisplayName("createProduct guarda las marcas vegetariano y picante; sin valor quedan sin marcar")
+    void createProductStoresDietaryFlags() {
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Product chile = productService.createProduct("Chile relleno", null, new BigDecimal("80.00"), null, true, true);
+        Product agua = productService.createProduct("Agua", null, new BigDecimal("15.00"), null, null, null);
+
+        assertThat(chile.isVegetarian()).isTrue();
+        assertThat(chile.isSpicy()).isTrue();
+        assertThat(agua.isVegetarian()).isFalse();
+        assertThat(agua.isSpicy()).isFalse();
+    }
+
+    @Test
+    @DisplayName("updateProduct cambia las marcas que recibe y conserva las que no")
+    void updateProductKeepsMissingDietaryFlags() {
+        UUID productId = UUID.randomUUID();
+        Product existing = Product.builder().name("Enchiladas").price(new BigDecimal("90.00"))
+                .active(true).vegetarian(true).spicy(true).build();
+        existing.setId(productId);
+        when(productRepository.findById(productId)).thenReturn(Optional.of(existing));
+        when(productRepository.existsByNameAndIdNot("Enchiladas", productId)).thenReturn(false);
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Product updated = productService.updateProduct(productId, "Enchiladas", null, new BigDecimal("95.00"), null, null, false);
+
+        assertThat(updated.isVegetarian()).as("sin valor se conserva").isTrue();
+        assertThat(updated.isSpicy()).isFalse();
     }
 
     @Test
@@ -147,7 +178,7 @@ class ProductServiceTest {
         UUID productId = UUID.randomUUID();
         when(productRepository.findById(productId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco", "Desc", new BigDecimal("20.00"), null))
+        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco", "Desc", new BigDecimal("20.00"), null, null, null))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("El producto no existe.");
 
@@ -164,7 +195,7 @@ class ProductServiceTest {
         when(productRepository.findById(productId)).thenReturn(Optional.of(existing));
         when(productRepository.existsByNameAndIdNot("Taco Suadero", productId)).thenReturn(true);
 
-        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco Suadero", "Desc", new BigDecimal("25.00"), null))
+        assertThatThrownBy(() -> productService.updateProduct(productId, "Taco Suadero", "Desc", new BigDecimal("25.00"), null, null, null))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Ya existe un producto llamado 'Taco Suadero'");
 

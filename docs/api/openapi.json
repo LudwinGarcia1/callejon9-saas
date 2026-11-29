@@ -357,6 +357,12 @@
           "price" : {
             "minimum" : 0.0,
             "type" : "number"
+          },
+          "spicy" : {
+            "type" : "boolean"
+          },
+          "vegetarian" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "price" ],
@@ -951,6 +957,12 @@
           },
           "price" : {
             "type" : "number"
+          },
+          "spicy" : {
+            "type" : "boolean"
+          },
+          "vegetarian" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -960,6 +972,13 @@
           "categories" : {
             "items" : {
               "$ref" : "#/components/schemas/CategoryResponse"
+            },
+            "type" : "array"
+          },
+          "popularProductIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
             },
             "type" : "array"
           },
@@ -1397,6 +1416,12 @@
           "price" : {
             "minimum" : 0.0,
             "type" : "number"
+          },
+          "spicy" : {
+            "type" : "boolean"
+          },
+          "vegetarian" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "price" ],

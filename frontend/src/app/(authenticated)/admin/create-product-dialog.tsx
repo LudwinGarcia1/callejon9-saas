@@ -31,6 +31,8 @@ import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { CategoryResponse, CreateProductRequest, ProductResponse } from "@/lib/types";
 
+import { ProductMenuFlags, readProductMenuFlags } from "./product-menu-flags";
+
 /** Valor centinela para "sin categoria": Radix Select no admite value="". */
 const NO_CATEGORY = "none";
 
@@ -67,6 +69,7 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
       description: description === "" ? undefined : description,
       price: Number(formData.get("price")),
       categoryId: categoryId === NO_CATEGORY ? undefined : categoryId,
+      ...readProductMenuFlags(formData),
     });
   }
 
@@ -151,6 +154,8 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
               </SelectContent>
             </Select>
           </div>
+
+          <ProductMenuFlags idPrefix="create-product" disabled={createMutation.isPending} />
 
           <DialogFooter>
             <Button type="submit" size="lg" disabled={createMutation.isPending}>
