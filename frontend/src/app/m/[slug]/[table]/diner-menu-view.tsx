@@ -394,10 +394,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     return cart.reduce((acc, line) => acc + line.quantity, 0);
   }, [cart]);
 
-  // Platillo destacado ("Especial de la Casa")
+  // Platillo destacado: el más vendido según las ventas reales. Sin ventas no
+  // se destaca ninguno, en lugar de presentar el primero de la lista como
+  // recomendación de la casa.
   const featuredItem = useMemo(() => {
     if (searchQuery.trim().length > 0 || selectedCategory !== "ALL" || activeDietaryFilter !== "ALL") return null;
-    return filteredItems.find((it) => it.popular) || filteredItems[0] || null;
+    return filteredItems.find((it) => it.popular) ?? null;
   }, [filteredItems, searchQuery, selectedCategory, activeDietaryFilter]);
 
   const handleOpenDetail = (item: MenuItem) => {
@@ -886,7 +888,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
                 <Badge className="absolute top-2 left-2 bg-amber-500 text-neutral-950 font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
-                  <StarIcon className="w-3 h-3 fill-current" /> Recomendación
+                  <StarIcon className="w-3 h-3 fill-current" /> El más pedido
                 </Badge>
               </div>
 
@@ -900,9 +902,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   >
                     {featuredItem.name}
                   </h3>
-                  <p className={cn("text-xs mt-1 line-clamp-2 leading-relaxed", isLight ? "text-stone-600" : "text-neutral-300")}>
-                    {featuredItem.description || "Deliciosa receta artesanal preparada con ingredientes frescos del día."}
-                  </p>
+                  {featuredItem.description && (
+                    <p className={cn("text-xs mt-1 line-clamp-2 leading-relaxed", isLight ? "text-stone-600" : "text-neutral-300")}>
+                      {featuredItem.description}
+                    </p>
+                  )}
                 </div>
 
                 <div
@@ -1059,36 +1063,18 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             <span aria-hidden>🌱</span> Vegetariano
                           </Badge>
                         )}
-                        {visual.badge && !item.popular && (
-                          <span
-                            className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded-md font-medium",
-                              isLight ? "bg-stone-100 text-stone-600 border border-stone-200" : "text-neutral-400 bg-neutral-800/70"
-                            )}
-                          >
-                            {visual.badge}
-                          </span>
-                        )}
-                        {visual.prepTime && (
-                          <span
-                            className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded-md font-medium border",
-                              isLight ? "bg-stone-100 text-stone-600 border-stone-200" : "text-neutral-400 bg-neutral-900/80 border-neutral-800"
-                            )}
-                          >
-                            ⏱️ {visual.prepTime}
-                          </span>
-                        )}
                       </div>
 
-                      <p
-                        className={cn(
-                          "text-xs mt-1.5 line-clamp-2 leading-relaxed",
-                          isLight ? "text-stone-600" : "text-neutral-400"
-                        )}
-                      >
-                        {item.description || "Ingredientes seleccionados, preparado al momento para tu mesa."}
-                      </p>
+                      {item.description && (
+                        <p
+                          className={cn(
+                            "text-xs mt-1.5 line-clamp-2 leading-relaxed",
+                            isLight ? "text-stone-600" : "text-neutral-400"
+                          )}
+                        >
+                          {item.description}
+                        </p>
+                      )}
                     </div>
 
                     <div
@@ -1551,19 +1537,6 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   <XIcon className="w-4 h-4" />
                 </button>
 
-                <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-black px-2.5 py-1 rounded-full bg-amber-500 text-neutral-950 flex items-center gap-1 shadow-md">
-                    <span>{visual.emoji}</span>
-                    <span>{visual.badge || "Especialidad"}</span>
-                  </span>
-                  {visual.prepTime && (
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-900/80 backdrop-blur text-neutral-300 border border-neutral-700/60 flex items-center gap-1">
-                      <span>⏱️</span>
-                      <span>~{visual.prepTime}</span>
-                    </span>
-                  )}
-                </div>
-
                 <div className="absolute bottom-3 left-4 right-4">
                   <span className="text-xs font-semibold text-amber-400 uppercase tracking-wider">
                     {selectedDetailItem.categoryName}
@@ -1599,9 +1572,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   </div>
                 </div>
 
-                <p className={cn("text-sm leading-relaxed", isLight ? "text-stone-600" : "text-neutral-300")}>
-                  {selectedDetailItem.description || "Elaborado con ingredientes frescos de la más alta calidad, preparado al momento para garantizar el mejor sabor y temperatura."}
-                </p>
+                {selectedDetailItem.description && (
+                  <p className={cn("text-sm leading-relaxed", isLight ? "text-stone-600" : "text-neutral-300")}>
+                    {selectedDetailItem.description}
+                  </p>
+                )}
 
                 {/* NOTAS SUGERIDAS RÁPIDAS (1 TAP) */}
                 {visual.suggestedNotes && visual.suggestedNotes.length > 0 && (

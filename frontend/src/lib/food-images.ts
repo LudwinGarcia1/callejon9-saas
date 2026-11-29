@@ -2,14 +2,17 @@
  * Mapeo visual inteligente de imágenes gastronómicas optimizadas.
  * Permite que los platillos del menú digital QR cuenten con fotografías apetitosas
  * de alta definición servidas localmente sin latencia y con soporte offline.
+ *
+ * Solo decide lo visual (imagen, emoji, color) y sugiere notas a partir del
+ * nombre. No inventa etiquetas («Recién hecho», «Horneado hoy») ni tiempos de
+ * preparación: el nombre no dice cómo ni cuándo se prepara un platillo, y el
+ * comensal los tomaría como una promesa del restaurante.
  */
 
 export interface FoodVisual {
   image: string;
   emoji: string;
-  badge?: string;
   gradient: string;
-  prepTime?: string;
   suggestedNotes?: string[];
 }
 
@@ -47,9 +50,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/cafe.jpg",
       emoji: "☕",
-      badge: "Recién Hecho",
       gradient: "from-amber-700/30 to-yellow-800/10",
-      prepTime: "3-5 min",
       suggestedNotes: [
         "Sin azúcar",
         "Leche deslactosada",
@@ -71,9 +72,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/papas.jpg",
       emoji: "🍟",
-      badge: "Crujientes",
       gradient: "from-amber-600/30 to-yellow-600/10",
-      prepTime: "8-12 min",
       suggestedNotes: ["Salsa de queso aparte", "Bien doradas", "Poca sal", "Ketchup extra"],
     };
   }
@@ -83,9 +82,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/leche.jpg",
       emoji: "🥛",
-      badge: "Fresco",
       gradient: "from-blue-600/30 to-sky-600/10",
-      prepTime: "2-3 min",
       suggestedNotes: ["Bien fría", "Tibia", "Deslactosada", "Con chocolate"],
     };
   }
@@ -95,9 +92,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/burger.jpg",
       emoji: "🍔",
-      badge: "Gourmet",
       gradient: "from-amber-600/30 to-orange-600/10",
-      prepTime: "12-18 min",
       suggestedNotes: [
         "Sin cebolla",
         "Sin pepinillos",
@@ -120,9 +115,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/tacos.jpg",
       emoji: "🌮",
-      badge: "Especialidad",
       gradient: "from-amber-600/30 to-red-600/10",
-      prepTime: "8-12 min",
       suggestedNotes: ["Sin cebolla", "Sin cilantro", "Salsa aparte", "Copia doble", "Con limón"],
     };
   }
@@ -140,9 +133,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/chilaquiles.jpg",
       emoji: "🍳",
-      badge: "Al gusto",
       gradient: "from-orange-600/30 to-amber-600/10",
-      prepTime: "10-15 min",
       suggestedNotes: ["Salsa verde", "Salsa roja", "Sin crema", "Huevos estrellados bien cocidos"],
     };
   }
@@ -158,9 +149,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/alitas.jpg",
       emoji: "🍗",
-      badge: "Crujiente",
       gradient: "from-red-600/30 to-orange-600/10",
-      prepTime: "12-16 min",
       suggestedNotes: ["Salsa BBQ", "Salsa Búfalo", "Aderezo ranch aparte", "Bien doradas"],
     };
   }
@@ -179,9 +168,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/carne.jpg",
       emoji: "🥩",
-      badge: "A las brasas",
       gradient: "from-red-600/30 to-amber-700/10",
-      prepTime: "15-20 min",
       suggestedNotes: ["Término medio", "Tres cuartos", "Bien cocido", "Tortillas de maíz", "Con cebollitas"],
     };
   }
@@ -199,9 +186,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/pasta.jpg",
       emoji: "🍝",
-      badge: "Artesanal",
       gradient: "from-amber-600/30 to-red-600/10",
-      prepTime: "12-16 min",
       suggestedNotes: ["Queso parmesano extra", "Sin perejil", "Pan con ajo"],
     };
   }
@@ -218,9 +203,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/sopa.jpg",
       emoji: "🍲",
-      badge: "Reconfortante",
       gradient: "from-orange-600/30 to-yellow-600/10",
-      prepTime: "8-12 min",
       suggestedNotes: ["Bien caliente", "Sin crema", "Limón aparte", "Tortillas calientes"],
     };
   }
@@ -238,9 +221,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/mariscos.jpg",
       emoji: "🦐",
-      badge: "Fresco del día",
       gradient: "from-cyan-600/30 to-blue-600/10",
-      prepTime: "10-15 min",
       suggestedNotes: ["Salsa aparte", "Con aguacate extra", "Poco picante", "Con tostadas"],
     };
   }
@@ -255,9 +236,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/guacamole.jpg",
       emoji: "🥑",
-      badge: "Al momento",
       gradient: "from-emerald-600/30 to-teal-600/10",
-      prepTime: "5-8 min",
       suggestedNotes: ["Sin cebolla", "Con jalapeños aparte", "Totopos extra"],
     };
   }
@@ -272,9 +251,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/queso_fundido.jpg",
       emoji: "🧀",
-      badge: "Al comal",
       gradient: "from-amber-500/30 to-yellow-600/10",
-      prepTime: "8-12 min",
       suggestedNotes: ["Tortillas de harina", "Tortillas de maíz", "Con chorizo", "Bien derretido"],
     };
   }
@@ -284,9 +261,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/pizza.jpg",
       emoji: "🍕",
-      badge: "Horno de piedra",
       gradient: "from-orange-600/30 to-amber-600/10",
-      prepTime: "15-20 min",
       suggestedNotes: ["Bien dorada", "Orilla delgada", "Chile quebrado aparte", "Extra queso"],
     };
   }
@@ -302,9 +277,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/pan.jpg",
       emoji: "🥐",
-      badge: "Horneado hoy",
       gradient: "from-amber-600/30 to-yellow-700/10",
-      prepTime: "2-4 min",
       suggestedNotes: ["Calientito", "Con cajeta", "Con chocolate"],
     };
   }
@@ -321,9 +294,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/postre.jpg",
       emoji: "🍰",
-      badge: "Casero",
       gradient: "from-pink-600/30 to-rose-600/10",
-      prepTime: "3-5 min",
       suggestedNotes: ["Cuchara extra", "Sin canela", "Bien frío"],
     };
   }
@@ -341,9 +312,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/cerveza.jpg",
       emoji: "🍺",
-      badge: "Bien fría",
       gradient: "from-amber-500/30 to-yellow-500/10",
-      prepTime: "2-3 min",
       suggestedNotes: ["Vaso escarchado", "Con limón y sal", "Bien fría", "Michelada cubana"],
     };
   }
@@ -362,9 +331,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/coctel.jpg",
       emoji: "🍸",
-      badge: "Mixología",
       gradient: "from-purple-600/30 to-indigo-600/10",
-      prepTime: "4-6 min",
       suggestedNotes: ["Escarchado con sal", "Poco dulce", "Hielo frappé"],
     };
   }
@@ -380,9 +347,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/ensalada.jpg",
       emoji: "🥗",
-      badge: "Light & Fresh",
       gradient: "from-emerald-600/30 to-green-600/10",
-      prepTime: "6-10 min",
       suggestedNotes: ["Aderezo aparte", "Sin crutones", "Sin cebolla", "Extra aderezo"],
     };
   }
@@ -403,9 +368,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
     return {
       image: "/images/food/bebida.jpg",
       emoji: "🥤",
-      badge: "Refrescante",
       gradient: "from-blue-600/30 to-cyan-600/10",
-      prepTime: "2-3 min",
       suggestedNotes: ["Sin hielo", "Poco hielo", "Popote biodegradable", "Vaso con limón"],
     };
   }
@@ -414,9 +377,7 @@ export function getFoodVisual(name: string, categoryName: string = ""): FoodVisu
   return {
     image: "/images/food/default.jpg",
     emoji: "🍽️",
-    badge: "Especial",
     gradient: "from-neutral-700/30 to-neutral-800/10",
-    prepTime: "10-15 min",
     suggestedNotes: ["Sin cebolla", "Salsa aparte", "Bien cocido"],
   };
 }
