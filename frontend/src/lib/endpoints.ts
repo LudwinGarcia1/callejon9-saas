@@ -114,6 +114,9 @@ export const endpoints = {
       `/api/v1/public/${slug}/tables/${tableNumber}/orders`,
     callWaiter: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/call-waiter`,
+    /** POST: avisa al mesero que la mesa pide la cuenta; exige comanda abierta. */
+    requestBill: (slug: string, tableNumber: string | number) =>
+      `/api/v1/public/${slug}/tables/${tableNumber}/request-bill`,
     tableOrder: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/order`,
     mercadopagoPreference: (slug: string, tableNumber: string | number) =>

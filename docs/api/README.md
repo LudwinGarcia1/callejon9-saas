@@ -186,7 +186,9 @@ El resumen de efectivo suma el fondo inicial, el efectivo recibido menos el camb
 | GET | `/waiter-calls` | — | `200 WaiterCallResponse[]`, la más reciente primero | ADMIN, WAITER |
 | DELETE | `/waiter-calls/{tableId}` | — | `204`; idempotente | ADMIN, WAITER |
 
-El comensal llama con `POST /public/{slug}/tables/{tableNumber}/call-waiter`. La llamada se publica en `/topic/tenant.{id}.waiter-calls` y además queda pendiente, una por mesa, hasta que alguien la marca como atendida o pasan 15 minutos. Las pantallas que no estaban conectadas la recuperan con `GET /waiter-calls`. Las pendientes viven en memoria del backend: un reinicio las borra.
+El comensal llama con `POST /public/{slug}/tables/{tableNumber}/call-waiter` y pide la cuenta con `POST /public/{slug}/tables/{tableNumber}/request-bill`. Pedir la cuenta exige una comanda abierta en la mesa; sin ella responde `409` y no avisa a nadie. Cada `WaiterCallResponse` lleva `reason`: `WAITER` si la mesa llama al mesero y `BILL` si pide la cuenta.
+
+El aviso se publica en `/topic/tenant.{id}.waiter-calls` y además queda pendiente, uno por mesa, hasta que alguien lo marca como atendido o pasan 15 minutos. Si una mesa que pidió la cuenta vuelve a tocar la campana, el aviso sigue siendo `BILL`. Las pantallas que no estaban conectadas lo recuperan con `GET /waiter-calls`. Los avisos pendientes viven en memoria del backend: un reinicio los borra.
 
 ### Tickets, ventas y reportes
 

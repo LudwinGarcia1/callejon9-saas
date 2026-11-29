@@ -26,7 +26,7 @@ describe('waiter: órdenes abiertas paginadas (CAL-16)', () => {
 
 describe('waiter: llamadas al mesero pendientes', () => {
   it('consulta las llamadas sin atender del restaurante de la sesión', async () => {
-    const calls = [{ tableId: 't7', tableNumber: 7, calledAt: '2026-11-29T18:00:00Z' }];
+    const calls = [{ tableId: 't7', tableNumber: 7, calledAt: '2026-11-29T18:00:00Z', reason: 'BILL' }];
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(calls),
       { status: 200, headers: { 'Content-Type': 'application/json' } }));
     vi.resetModules();

@@ -4,8 +4,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Llamada al mesero que el canal en tiempo real entrega a meseros y caja: la
- * mesa que llamo y cuando. No lleva datos del comensal porque no los hay.
+ * Aviso de una mesa al mesero que el canal en tiempo real y
+ * {@code GET /api/v1/waiter-calls} entregan a los meseros: la mesa, cuando
+ * llamo y por que. No lleva datos del comensal porque no los hay.
  */
-public record WaiterCallResponse(UUID tableId, int tableNumber, Instant calledAt) {
+public record WaiterCallResponse(UUID tableId, int tableNumber, Instant calledAt, WaiterCallReason reason) {
 }

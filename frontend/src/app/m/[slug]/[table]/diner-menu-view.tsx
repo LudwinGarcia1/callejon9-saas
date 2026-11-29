@@ -484,17 +484,20 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     }
   };
 
+  // «Cuenta» muestra el consumo de la mesa y avisa al mesero que lleve el
+  // ticket, por la misma via que la campana. Confirma solo cuando el servidor
+  // recibio el aviso. Sin comanda no hay ticket que llevar y no se avisa.
   const handleAskBill = async () => {
-    toast.info("💳 Solicitud de cuenta enviada", {
-      description: `Caja y mesero preparan el ticket de la Mesa ${tableNumber}.`,
-    });
     setIsBillOpen(true);
     setLoadingBill(true);
+    let hasOrder = false;
     try {
       const order = await api.get<OrderResponse>(endpoints.publicMenu.tableOrder(slug, tableNumber));
       setTableOrderData(order);
+      hasOrder = order.items.length > 0;
     } catch {
       if (activeOrder) {
+        hasOrder = activeOrder.items.length > 0;
         setTableOrderData({
           id: "00000000-0000-0000-0000-000000000000",
           folio: activeOrder.folio,
@@ -522,6 +525,21 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       }
     } finally {
       setLoadingBill(false);
+    }
+    if (!hasOrder) {
+      return;
+    }
+    try {
+      await api.post(endpoints.publicMenu.requestBill(slug, tableNumber), {});
+      toast.info("💳 Pedimos tu cuenta", {
+        description: `Avisamos al mesero: llevará la cuenta a la Mesa ${tableNumber}.`,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudo avisar al mesero. Inténtalo de nuevo o pídela en persona.",
+      );
     }
   };
 

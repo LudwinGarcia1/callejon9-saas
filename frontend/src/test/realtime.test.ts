@@ -93,7 +93,7 @@ it("subscribes on every connect, delivers events and reports the connection stat
   expect(onConnectionChange).toHaveBeenLastCalledWith(false);
 });
 
-const call: WaiterCallResponse = { tableId: "t7", tableNumber: 7, calledAt: "2026-11-28T20:00:00Z" };
+const call: WaiterCallResponse = { tableId: "t7", tableNumber: 7, calledAt: "2026-11-28T20:00:00Z", reason: "WAITER" };
 
 it("subscribes to the waiter calls topic, the one WaiterCallRealtimeEventPublisher uses", () => {
   expect(waiterCallsTopic(TENANT)).toBe(`/topic/tenant.${TENANT}.waiter-calls`);
@@ -103,6 +103,8 @@ it("accepts only frames shaped like a waiter call", () => {
   expect(parseWaiterCall({ body: JSON.stringify(call) })).toEqual(call);
   expect(parseWaiterCall({ body: JSON.stringify(item) })).toBeNull();
   expect(parseWaiterCall({ body: JSON.stringify({ ...call, tableNumber: "7" }) })).toBeNull();
+  expect(parseWaiterCall({ body: JSON.stringify({ ...call, reason: "BILL" }) })).toEqual({ ...call, reason: "BILL" });
+  expect(parseWaiterCall({ body: JSON.stringify({ ...call, reason: "OTRO" }) })).toBeNull();
   expect(parseWaiterCall({ body: "no es json" })).toBeNull();
   expect(parseWaiterCall({ body: "null" })).toBeNull();
 });

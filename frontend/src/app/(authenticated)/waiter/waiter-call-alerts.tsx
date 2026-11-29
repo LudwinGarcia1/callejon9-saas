@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing, WifiOff } from "lucide-react";
+import { BellRing, ReceiptText, WifiOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { WAITER_CALLS_POLL_MS, useWaiterCalls } from "@/hooks/use-waiter-calls";
@@ -11,7 +11,8 @@ import { formatShortTime } from "@/lib/format";
 export const OFFLINE_NOTICE_DELAY_MS = 5_000;
 
 /**
- * Franja con las mesas que llamaron al mesero y nadie ha atendido. Va arriba
+ * Franja con las mesas que llamaron al mesero o pidieron la cuenta y nadie ha
+ * atendido. Va arriba
  * de cualquier pantalla del mesero, para que la llamada no se pierda si el
  * aviso emergente se cerro o el mesero estaba dentro de una comanda.
  *
@@ -50,10 +51,18 @@ export function WaiterCallAlerts() {
               key={call.tableId}
               className="flex items-center gap-3 rounded-md border border-[var(--tone-border)] bg-card py-1.5 pr-1.5 pl-3"
             >
-              <BellRing aria-hidden className="size-4 text-[var(--tone)]" />
+              {call.reason === "BILL" ? (
+                <ReceiptText aria-hidden className="size-4 text-[var(--tone)]" />
+              ) : (
+                <BellRing aria-hidden className="size-4 text-[var(--tone)]" />
+              )}
               <span className="text-sm">
                 <span className="font-medium">Mesa {call.tableNumber}</span>
-                <span className="text-muted-foreground"> · llamó a las {formatShortTime(call.calledAt)}</span>
+                <span className="text-muted-foreground">
+                  {call.reason === "BILL"
+                    ? ` · pide la cuenta desde las ${formatShortTime(call.calledAt)}`
+                    : ` · llamó a las ${formatShortTime(call.calledAt)}`}
+                </span>
               </span>
               <Button
                 size="sm"

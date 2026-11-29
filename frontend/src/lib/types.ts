@@ -281,14 +281,20 @@ export interface KitchenItemResponse {
   notes: string | null;
 }
 
+/** Por qué la mesa necesita al mesero — verificado contra WaiterCallReason. */
+export type WaiterCallReason = "WAITER" | "BILL";
+
 /**
- * Llamada al mesero que entrega el canal en tiempo real — verificado contra
- * WaiterCallResponse (`/topic/tenant.{id}.waiter-calls`).
+ * Aviso de una mesa al mesero que entregan el canal en tiempo real y
+ * `GET /api/v1/waiter-calls` — verificado contra WaiterCallResponse
+ * (`/topic/tenant.{id}.waiter-calls`).
  */
 export interface WaiterCallResponse {
   tableId: string;
   tableNumber: number;
   calledAt: string;
+  /** `BILL`: la mesa pidió la cuenta desde el menú QR. */
+  reason: WaiterCallReason;
 }
 
 /** GET /api/v1/kitchen/orders — verificado contra KitchenOrderResponse. */

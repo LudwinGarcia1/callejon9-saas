@@ -18,6 +18,7 @@ import com.callejon9.order.web.dto.AddOrderItemRequest;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
 import com.callejon9.order.web.dto.OrderResponse;
 import com.callejon9.order.web.dto.PublicCatalogResponse;
+import com.callejon9.order.web.dto.WaiterCallReason;
 import com.callejon9.order.web.dto.WaiterCallResponse;
 import com.callejon9.platform.tenant.domain.Tenant;
 import com.callejon9.platform.tenant.repository.TenantRepository;
@@ -217,6 +218,7 @@ class PublicMenuControllerTest {
         assertThat(eventCaptor.getValue().call().tableId()).isEqualTo(table.getId());
         assertThat(eventCaptor.getValue().call().tableNumber()).isEqualTo(5);
         assertThat(eventCaptor.getValue().call().calledAt()).isNotNull();
+        assertThat(eventCaptor.getValue().call().reason()).isEqualTo(WaiterCallReason.WAITER);
         assertThat(waiterCallRegistry.pending(tenantId, Instant.now()))
                 .as("la llamada queda pendiente para las pantallas que no estaban conectadas")
                 .extracting(WaiterCallResponse::tableNumber)
@@ -243,6 +245,39 @@ class PublicMenuControllerTest {
 
         assertThatThrownBy(() -> controller.callWaiter(slug, 5))
                 .isInstanceOf(BusinessRuleException.class);
+        verify(eventPublisher, never()).publishEvent(any());
+        assertThat(waiterCallRegistry.pending(tenantId, Instant.now())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("requestBill con comanda abierta avisa al mesero que la mesa pide la cuenta")
+    void requestBill_WithOpenOrderNotifiesTheWaiter() {
+        RestaurantTable table = stubTable(8, true);
+        when(orderRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(any(), any()))
+                .thenReturn(Optional.of(Order.builder().tableId(table.getId()).status(OrderStatus.SENT).build()));
+
+        Map<String, Object> result = controller.requestBill(slug, 8);
+
+        assertThat(result.get("success")).isEqualTo(true);
+        ArgumentCaptor<WaiterCalledEvent> eventCaptor = ArgumentCaptor.forClass(WaiterCalledEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().call().tableNumber()).isEqualTo(8);
+        assertThat(eventCaptor.getValue().call().reason()).isEqualTo(WaiterCallReason.BILL);
+        assertThat(waiterCallRegistry.pending(tenantId, Instant.now()))
+                .extracting(WaiterCallResponse::reason)
+                .containsExactly(WaiterCallReason.BILL);
+    }
+
+    @Test
+    @DisplayName("requestBill sin comanda abierta se rechaza y nadie recibe el aviso")
+    void requestBill_WithoutOpenOrderIsRejected() {
+        stubTable(8, true);
+        when(orderRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(any(), any()))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> controller.requestBill(slug, 8))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("no tiene una cuenta abierta");
         verify(eventPublisher, never()).publishEvent(any());
         assertThat(waiterCallRegistry.pending(tenantId, Instant.now())).isEmpty();
     }
