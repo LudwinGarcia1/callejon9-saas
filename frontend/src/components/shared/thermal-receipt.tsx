@@ -49,15 +49,15 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
         }
       `}</style>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-4">
+      <div className="bg-popover text-popover-foreground border border-border rounded-2xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-4">
         <div className="flex items-center justify-between no-print">
-          <div className="flex items-center gap-2 text-neutral-100 font-bold text-sm">
+          <div className="flex items-center gap-2 text-foreground font-bold text-sm">
             <PrinterIcon className="w-4 h-4 text-amber-400" />
             Vista Previa de Ticket Térmico (80mm)
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-neutral-800 text-neutral-400 hover:text-neutral-100 flex items-center justify-center"
+            className="w-7 h-7 rounded-full bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center"
           >
             <XIcon className="w-4 h-4" />
           </button>

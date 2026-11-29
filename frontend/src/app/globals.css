@@ -262,22 +262,51 @@
   --accent-foreground: oklch(0.95 0.006 85);
 
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: oklch(0.3 0.012 60);
+  --border-strong: oklch(0.36 0.012 60);
+  --input: oklch(0.32 0.012 60);
+
+  --brand: oklch(0.72 var(--brand-chroma-dark) var(--brand-hue-dark));
+  --brand-foreground: oklch(0.19 0.01 60);
+  --brand-strong: oklch(0.8 var(--brand-chroma-dark) calc(var(--brand-hue-dark) + 3));
+  --brand-tint: oklch(0.23 0.025 45);
+  --brand-tint-border: var(--brand);
+  --ring: var(--brand);
+
+  --tone-green: oklch(0.74 0.14 155);
+  --tone-green-bg: oklch(0.28 0.05 155);
+  --tone-green-border: oklch(0.42 0.09 155);
+  --tone-green-text: oklch(0.85 0.13 155);
+
+  --tone-brand: var(--brand);
+  --tone-brand-bg: oklch(0.32 0.07 45);
+  --tone-brand-border: oklch(0.45 0.1 45);
+  --tone-brand-text: oklch(0.88 0.12 60);
+
+  --tone-amber: oklch(0.82 0.13 80);
+  --tone-amber-bg: oklch(0.3 0.06 70);
+  --tone-amber-border: oklch(0.5 0.1 75);
+  --tone-amber-text: oklch(0.85 0.12 80);
+
+  --tone-neutral: oklch(0.74 0.01 70);
+  --tone-neutral-bg: oklch(0.27 0.012 60);
+  --tone-neutral-border: oklch(0.36 0.012 60);
+  --tone-neutral-text: oklch(0.8 0.01 70);
+
+  --chart-1: var(--brand);
+  --chart-2: oklch(0.74 0.14 155);
+  --chart-3: oklch(0.82 0.13 80);
+  --chart-4: oklch(0.74 0.01 70);
+  --chart-5: oklch(0.68 0.09 300);
+
+  --sidebar: oklch(0.17 0.008 60);
+  --sidebar-foreground: oklch(0.95 0.006 85);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: oklch(0.19 0.01 60);
+  --sidebar-accent: oklch(0.24 0.012 60);
+  --sidebar-accent-foreground: oklch(0.95 0.006 85);
+  --sidebar-border: oklch(0.3 0.012 60);
+  --sidebar-ring: var(--brand);
 
   /* Mismas señales, calibradas para fondo oscuro. */
   --state-critical: oklch(0.62 0.19 27);
@@ -324,51 +353,6 @@
   --density-text-lg: 1.75rem;
   --density-gap: 1rem;
   --control-height: 3.5rem;
-  --border: oklch(0.3 0.012 60);
-  --border-strong: oklch(0.36 0.012 60);
-  --input: oklch(0.32 0.012 60);
-
-  --brand: oklch(0.72 var(--brand-chroma-dark) var(--brand-hue-dark));
-  --brand-foreground: oklch(0.19 0.01 60);
-  --brand-strong: oklch(0.8 var(--brand-chroma-dark) calc(var(--brand-hue-dark) + 3));
-  --brand-tint: oklch(0.23 0.025 45);
-  --brand-tint-border: var(--brand);
-  --ring: var(--brand);
-
-  --tone-green: oklch(0.74 0.14 155);
-  --tone-green-bg: oklch(0.28 0.05 155);
-  --tone-green-border: oklch(0.42 0.09 155);
-  --tone-green-text: oklch(0.85 0.13 155);
-
-  --tone-brand: var(--brand);
-  --tone-brand-bg: oklch(0.32 0.07 45);
-  --tone-brand-border: oklch(0.45 0.1 45);
-  --tone-brand-text: oklch(0.88 0.12 60);
-
-  --tone-amber: oklch(0.82 0.13 80);
-  --tone-amber-bg: oklch(0.3 0.06 70);
-  --tone-amber-border: oklch(0.5 0.1 75);
-  --tone-amber-text: oklch(0.85 0.12 80);
-
-  --tone-neutral: oklch(0.74 0.01 70);
-  --tone-neutral-bg: oklch(0.27 0.012 60);
-  --tone-neutral-border: oklch(0.36 0.012 60);
-  --tone-neutral-text: oklch(0.8 0.01 70);
-
-  --chart-1: var(--brand);
-  --chart-2: oklch(0.74 0.14 155);
-  --chart-3: oklch(0.82 0.13 80);
-  --chart-4: oklch(0.74 0.01 70);
-  --chart-5: oklch(0.68 0.09 300);
-
-  --sidebar: oklch(0.17 0.008 60);
-  --sidebar-foreground: oklch(0.95 0.006 85);
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: oklch(0.19 0.01 60);
-  --sidebar-accent: oklch(0.24 0.012 60);
-  --sidebar-accent-foreground: oklch(0.95 0.006 85);
-  --sidebar-border: oklch(0.3 0.012 60);
-  --sidebar-ring: var(--brand);
 }
 
 @layer base {
