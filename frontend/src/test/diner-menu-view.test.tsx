@@ -279,4 +279,30 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     expect(screen.getAllByText("Taco al pastor").length).toBeGreaterThan(1);
     get.mockRestore();
   });
+
+  it("tras un segundo pedido, el aviso de cocina muestra la comanda completa de la mesa", async () => {
+    const { api } = await import("@/lib/api");
+    const line = (id: string, productName: string) => ({
+      id, productId: id, productName, unitPrice: 50, quantity: 1,
+      kitchenStatus: "PENDING", notes: null, orderedAt: "2026-11-29T18:00:00Z",
+    });
+    const firstOrder = { ...openOrder, items: [line("i1", "Guacamole")] };
+    const fullOrder = { ...openOrder, items: [line("i1", "Guacamole"), line("i2", "Tacos al pastor")] };
+    const get = vi.spyOn(api, "get").mockImplementation(async (path: string) => {
+      if (path.endsWith("/order")) return firstOrder;
+      throw new Error("sin catálogo");
+    });
+    const post = vi.spyOn(api, "post").mockResolvedValue(fullOrder);
+    render(<DinerMenuView slug="los-taquitos" tableNumber="3" initialMenuItems={DEFAULT_MENU_ITEMS} />);
+    expect(await screen.findByText(/1 producto ordenado a la Mesa 3/)).toBeDefined();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /agregar/i })[0]);
+    fireEvent.click(screen.getByText(/ver comanda de la mesa 3/i));
+    fireEvent.click(screen.getByRole("button", { name: /Enviar Pedido a Cocina/i }));
+
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(await screen.findByText(/2 productos ordenados a la Mesa 3/)).toBeDefined();
+    get.mockRestore();
+    post.mockRestore();
+  });
 });
