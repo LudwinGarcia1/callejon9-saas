@@ -13,6 +13,10 @@ export const queryKeys = {
   settings: {
     detail: () => ["settings"] as const,
   },
+  publicMenu: {
+    /** Portada pública del QR: nombre y mesas activas del restaurante. */
+    tables: (slug: string) => ["public-menu", slug, "tables"] as const,
+  },
   tables: {
     /** Sin argumento: solo mesas activas (default del backend). Con
      * `includeInactive = true`: la clave usada por la pantalla de

@@ -144,6 +144,8 @@ No hay `GET` por id para mesas, categorías ni productos: se lee la colección y
 
 `ProductResponse` lleva las marcas `vegetarian` y `spicy`, que el menú QR muestra y filtra. Se fijan con `CreateProductRequest` y `UpdateProductRequest`. En un `PUT`, una marca que no viaja conserva su valor, para que un cliente que no las conoce no las borre. El menú QR (`GET /public/{slug}/catalog`) agrega `popularProductIds`: los 5 productos activos con más unidades en ventas completadas de los últimos 30 días, el más vendido primero. Es una lista vacía si el restaurante aún no tiene ventas.
 
+La portada del QR (`/m/{slug}`) usa `GET /public/{slug}/tables`, que devuelve `PublicRestaurantTablesResponse`: el nombre del restaurante y los números de sus mesas activas, de menor a mayor. No expone estado, capacidad ni mesero. Si el slug no existe, responde `404`.
+
 ### Órdenes y cobro
 
 | Método | Ruta | Cuerpo / parámetros | Respuesta | Roles |

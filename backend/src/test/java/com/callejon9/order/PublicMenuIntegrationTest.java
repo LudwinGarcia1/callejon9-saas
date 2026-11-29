@@ -19,8 +19,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -129,6 +131,29 @@ class PublicMenuIntegrationTest {
                 .andExpect(jsonPath("$.popularProductIds[0]").value(productA));
         mockMvc.perform(get("/api/v1/public/" + SLUG_B + "/catalog"))
                 .andExpect(jsonPath("$.popularProductIds", hasSize(0)));
+    }
+
+    @Test
+    @DisplayName("la portada del QR lista el nombre y las mesas activas del restaurante, en orden")
+    void tablesListActiveTablesOfTheRestaurant() throws Exception {
+        createAndReadId("/api/v1/tables", adminA, "{\"number\":14,\"capacity\":2}");
+        String retired = createAndReadId("/api/v1/tables", adminA, "{\"number\":3,\"capacity\":2}");
+        mockMvc.perform(patch("/api/v1/tables/" + retired)
+                        .cookie(adminA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"active\":false}"))
+                .andExpect(status().isOk());
+        createAndReadId("/api/v1/tables", adminB, "{\"number\":7,\"capacity\":4}");
+
+        mockMvc.perform(get("/api/v1/public/" + SLUG_A + "/tables"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.restaurantName").value("QR Publico A"))
+                .andExpect(jsonPath("$.slug").value(SLUG_A))
+                .andExpect(jsonPath("$.tableNumbers", contains(1, 14)));
+        mockMvc.perform(get("/api/v1/public/" + SLUG_B + "/tables"))
+                .andExpect(jsonPath("$.tableNumbers", contains(7)));
+        mockMvc.perform(get("/api/v1/public/no-existe-qr/tables"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

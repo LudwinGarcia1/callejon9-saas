@@ -20,6 +20,7 @@ import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
 import com.callejon9.order.web.dto.OrderResponse;
 import com.callejon9.order.web.dto.PublicCatalogResponse;
+import com.callejon9.order.web.dto.PublicRestaurantTablesResponse;
 import com.callejon9.order.web.dto.WaiterCallReason;
 import com.callejon9.order.web.dto.WaiterCallResponse;
 import com.callejon9.platform.tenant.domain.Tenant;
@@ -145,6 +146,23 @@ public class PublicMenuController {
 
             return new PublicCatalogResponse(tenant.getName(), tenant.getSlug(), categories, products, popular);
         }));
+    }
+
+    /**
+     * Mesas activas del restaurante, para la portada {@code /m/{slug}}: el
+     * comensal que no escaneo el QR de su mesa elige ahi su numero. Una mesa
+     * dada de baja no aparece, porque su menu la rechazaria.
+     */
+    @GetMapping("/{slug}/tables")
+    public PublicRestaurantTablesResponse getTables(@PathVariable String slug) {
+        Tenant tenant = tenantRepository.findBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException("El restaurante '" + slug + "' no existe."));
+
+        return TenantContext.callAs(tenant.getId(), () -> transactionTemplate.execute(status ->
+                new PublicRestaurantTablesResponse(tenant.getName(), tenant.getSlug(),
+                        tableRepository.findByActiveTrueOrderByNumber().stream()
+                                .map(RestaurantTable::getNumber)
+                                .toList())));
     }
 
     @PostMapping("/{slug}/tables/{tableNumber}/orders")
