@@ -4,18 +4,21 @@
     Apaga, enciende o consulta el backend de Azure para no gastar credito cuando nadie lo usa.
 
 .DESCRIPTION
-    Stop   detiene la Web App, desactiva Always On, baja el plan de App Service a F1
-           (gratuito) y detiene PostgreSQL. El plan B1 se cobra mientras exista, aunque
-           la Web App este detenida: solo bajarlo a F1 deja de cobrarlo.
-    Start  enciende PostgreSQL, sube el plan al SKU indicado (B1), reactiva Always On,
-           arranca la Web App y espera a que /actuator/health responda UP.
+    Stop   detiene la Web App y PostgreSQL.
+    Start  enciende PostgreSQL, reactiva Always On si quedo desactivado, arranca la
+           Web App y espera a que /actuator/health responda UP.
     Status muestra el SKU del plan, el estado de la Web App y el de PostgreSQL.
+
+    Por defecto no cambia el SKU del plan de App Service. Las suscripciones Azure for
+    Students tienen cuota 0 de App Service: Azure rechaza cualquier cambio de SKU,
+    incluso bajar a F1, y un plan que bajo a F1 ya no puede volver a B1. Por eso el
+    plan B1 se sigue cobrando con la Web App detenida.
+
+    -ScalePlan recupera el comportamiento anterior, solo para suscripciones con cuota:
+    Stop desactiva Always On y baja el plan a F1, y Start lo sube a -Sku.
 
     No borra nada: la base, los secretos de Key Vault y la configuracion se conservan.
     Azure vuelve a encender solo un PostgreSQL detenido a los 7 dias.
-
-    Mientras el backend esta apagado, `terraform plan` muestra el plan en F1 y Always On
-    desactivado. Corre `-Action Start` antes de cualquier `terraform apply`.
     Ver infra/terraform/azure-backend/README.md.
 
 .EXAMPLE
@@ -32,8 +35,12 @@ param(
 
     [string]$ResourceGroup = 'rg-callejon9-prod-cus-001',
 
-    # SKU al que vuelve el plan con Start. Debe coincidir con app_service_sku de Terraform.
+    # SKU al que vuelve el plan con Start -ScalePlan. Debe coincidir con app_service_sku de Terraform.
     [string]$Sku = 'B1',
+
+    # Baja el plan a F1 con Stop y lo sube a -Sku con Start. Requiere cuota de App
+    # Service para ambos SKU; sin ella Azure rechaza el cambio.
+    [switch]$ScalePlan,
 
     [int]$HealthTimeoutSeconds = 600
 )
@@ -116,15 +123,19 @@ switch ($Action) {
             Write-Host "== Deteniendo la Web App $($r.Web.name)"
             Invoke-Az @('webapp', 'stop', '-g', $ResourceGroup, '-n', $r.Web.name) | Out-Null
         }
-        # F1 does not allow Always On: the plan update fails while it is enabled.
-        if ($r.AlwaysOn -eq 'true') {
-            Write-Host '== Desactivando Always On'
-            Invoke-Az @('webapp', 'config', 'set', '-g', $ResourceGroup, '-n', $r.Web.name,
-                '--always-on', 'false') | Out-Null
-        }
-        if ($r.Plan.sku -ne 'F1') {
-            Write-Host "== Bajando el plan $($r.Plan.name) de $($r.Plan.sku) a F1"
-            Invoke-Az @('appservice', 'plan', 'update', '--ids', $r.Web.planId, '--sku', 'F1') | Out-Null
+        if ($ScalePlan) {
+            # F1 does not allow Always On: the plan update fails while it is enabled.
+            if ($r.AlwaysOn -eq 'true') {
+                Write-Host '== Desactivando Always On'
+                Invoke-Az @('webapp', 'config', 'set', '-g', $ResourceGroup, '-n', $r.Web.name,
+                    '--always-on', 'false') | Out-Null
+            }
+            if ($r.Plan.sku -ne 'F1') {
+                Write-Host "== Bajando el plan $($r.Plan.name) de $($r.Plan.sku) a F1"
+                Invoke-Az @('appservice', 'plan', 'update', '--ids', $r.Web.planId, '--sku', 'F1') | Out-Null
+            }
+        } elseif ($r.Plan.sku -ne 'F1') {
+            Write-Host "== El plan $($r.Plan.name) se queda en $($r.Plan.sku) y se sigue cobrando (sin -ScalePlan no se cambia el SKU)"
         }
         if ($r.Db.state -eq 'Ready') {
             Write-Host "== Deteniendo PostgreSQL $($r.Db.name) (tarda unos minutos)"
@@ -144,8 +155,16 @@ switch ($Action) {
             Write-Warning "PostgreSQL esta en estado $($r.Db.state); el backend no estara listo hasta que quede Ready."
         }
         if ($r.Plan.sku -ne $Sku) {
-            Write-Host "== Subiendo el plan $($r.Plan.name) de $($r.Plan.sku) a $Sku"
-            Invoke-Az @('appservice', 'plan', 'update', '--ids', $r.Web.planId, '--sku', $Sku) | Out-Null
+            if ($ScalePlan) {
+                Write-Host "== Subiendo el plan $($r.Plan.name) de $($r.Plan.sku) a $Sku"
+                Invoke-Az @('appservice', 'plan', 'update', '--ids', $r.Web.planId, '--sku', $Sku) | Out-Null
+            } elseif ($r.Plan.sku -eq 'F1') {
+                # F1 rejects Always On, and the backend needs it: idle unloading drops the
+                # in-memory login limits and the realtime connections.
+                throw "El plan $($r.Plan.name) esta en F1. Subirlo a $Sku cambia el SKU: repite con -ScalePlan si la suscripcion tiene cuota de App Service."
+            } else {
+                Write-Warning "El plan $($r.Plan.name) esta en $($r.Plan.sku), no en $Sku. Se deja como esta."
+            }
         }
         if ($r.AlwaysOn -ne 'true') {
             Write-Host '== Reactivando Always On'
