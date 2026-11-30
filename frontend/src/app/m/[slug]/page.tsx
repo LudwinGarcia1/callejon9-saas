@@ -8,8 +8,18 @@ interface PageProps {
 
 export default async function DinerRestaurantPage({ params }: PageProps) {
   const { slug } = await params;
-  const identity = resolveIdentity(slug);
-  const displayName = slug.replace(/-/g, " ");
+  let catalogMeta: Record<string, unknown> | null = null;
+  try {
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+    const res = await fetch(`${backendUrl}/api/v1/public/${slug}/catalog`, { cache: "no-store" });
+    if (res.ok) {
+      catalogMeta = await res.json();
+    }
+  } catch {
+    // fallback
+  }
+  const identity = resolveIdentity(catalogMeta ?? slug);
+  const displayName = (typeof catalogMeta?.restaurantName === "string" && catalogMeta.restaurantName) || slug.replace(/-/g, " ");
 
   const sampleTables = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 

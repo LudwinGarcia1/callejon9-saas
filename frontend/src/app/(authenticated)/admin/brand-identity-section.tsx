@@ -235,6 +235,7 @@ export function BrandIdentitySection() {
       api.patch<RestaurantSettingsResponse>(endpoints.settings.update(), body),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.settings.detail(), updated);
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings.detail() });
       // Limpiar borradores
       setDraftHue(null);
       setDraftChroma(null);
@@ -252,6 +253,10 @@ export function BrandIdentitySection() {
       // Refrescar sesión para actualizar layout del personal inmediatamente
       queryClient.invalidateQueries({ queryKey: queryKeys.session.me() });
       toast.success("Identidad y estética de marca actualizada.");
+    },
+    onError: (err) => {
+      const msg = err instanceof ApiError ? err.message : "Error al guardar la identidad de marca.";
+      toast.error(msg);
     },
   });
 
@@ -294,9 +299,9 @@ export function BrandIdentitySection() {
       menuLayout: activeMenuLayout,
       cornerRadius: activeCornerRadius,
       surfaceMood: activeSurfaceMood,
-      slogan: activeSlogan.trim() || null,
-      logoUrl: activeLogoUrl.trim() || null,
-      bannerUrl: activeBannerUrl.trim() || null,
+      slogan: activeSlogan.trim(),
+      logoUrl: activeLogoUrl.trim(),
+      bannerUrl: activeBannerUrl.trim(),
     });
   };
 
