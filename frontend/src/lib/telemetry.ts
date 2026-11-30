@@ -169,3 +169,58 @@ export function buildInsights(report: TelemetryReport): TelemetryInsight[] {
 
   return insights;
 }
+
+export interface LogMessageSummary {
+  /** Una linea legible: el contexto y el motivo, sin stack ni JSON. */
+  summary: string;
+  /** El texto original cuando el resumen omitio algo; null si son iguales. */
+  detail: string | null;
+}
+
+const SUMMARY_MAX = 140;
+
+/**
+ * Convierte un log crudo en una linea que se lee de un vistazo. Los logs de la
+ * web suelen traer un prefijo ("Failed to proxy https://...") seguido de un
+ * error serializado en JSON con su stack; el backend ademas los recorta, asi
+ * que el JSON puede venir incompleto y no se parsea: se extrae el campo
+ * "message" con una expresion regular. Las URLs se reducen a su ruta.
+ */
+export function summarizeLogMessage(raw: string): LogMessageSummary {
+  const text = raw.trim();
+  const jsonStart = text.indexOf("{");
+  const head = (jsonStart >= 0 ? text.slice(0, jsonStart) : text.split(/\r?\n/)[0])
+    .replace(/[\s:,-]+$/, "")
+    .trim();
+  const inner = text.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1]
+    ?.replace(/\\[nrt]/g, " ")
+    .replace(/\\"/g, '"')
+    .trim();
+
+  let summary = [head, inner].filter((part) => part && part.length > 0).join(": ") || text;
+  summary = summary
+    .replace(/https?:\/\/[^\s/"]+(\/[^\s"]*)?/g, (_, path?: string) => path || "/")
+    .replace(/\s+at\s+\S+\s*\([\s\S]*$/, "")
+    .replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "$1…")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (summary.length > SUMMARY_MAX) {
+    summary = `${summary.slice(0, SUMMARY_MAX - 1).trimEnd()}…`;
+  }
+  return { summary, detail: summary === text ? null : text };
+}
+
+/** Etiqueta en espanol de la severidad de un log de Sentry. */
+export function logSeverityLabel(severity: string): string {
+  switch (severity) {
+    case "fatal":
+      return "Fatal";
+    case "error":
+      return "Error";
+    case "warn":
+    case "warning":
+      return "Advertencia";
+    default:
+      return severity;
+  }
+}

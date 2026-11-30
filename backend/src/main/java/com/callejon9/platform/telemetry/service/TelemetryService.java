@@ -92,7 +92,7 @@ public class TelemetryService {
     private static final int MAX_LOG_MESSAGES = 8;
     private static final int MAX_ISSUES_LISTED = 6;
     private static final int ISSUES_FETCH_LIMIT = 25;
-    private static final int MAX_MESSAGE_LENGTH = 160;
+    private static final int MAX_MESSAGE_LENGTH = 500;
 
     private final SentryApiClient sentry;
     private final SentryTelemetryProperties properties;

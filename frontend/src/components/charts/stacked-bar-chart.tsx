@@ -25,6 +25,8 @@ interface StackedBarChartProps {
   formatValue: (value: number) => string;
   formatTime: (timestamp: number) => string;
   emptyMessage?: string;
+  /** Falso cuando la tarjeta ya identifica cada serie con texto y color (por ejemplo, con sus totales). */
+  showLegend?: boolean;
 }
 
 function totalOf(point: ChartPoint, series: ChartSeries[]): number {
@@ -49,6 +51,7 @@ export function StackedBarChart({
   formatValue,
   formatTime,
   emptyMessage = "Sin datos en el periodo seleccionado.",
+  showLegend = true,
 }: StackedBarChartProps) {
   const [hovered, setHovered] = useState<number | null>(null);
 
@@ -67,7 +70,7 @@ export function StackedBarChart({
 
   return (
     <div className="flex flex-col gap-3">
-      {series.length > 1 && (
+      {showLegend && series.length > 1 && (
         <ChartLegend items={series.map((s) => ({ colorVar: s.colorVar, label: s.label }))} />
       )}
       <div className="relative w-full">

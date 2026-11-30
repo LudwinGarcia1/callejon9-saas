@@ -26,7 +26,9 @@ import {
   formatPercent,
   issuesStatus,
   latencyStatus,
+  logSeverityLabel,
   successRateStatus,
+  summarizeLogMessage,
   telemetryTimeFormatter,
   type TelemetryStatus,
 } from "@/lib/telemetry";
@@ -349,6 +351,7 @@ function DashboardBody({ report }: { report: TelemetryReport }) {
         description="Logs de la API, la web y las apps, ligados a su traza y con correos y tokens tachados."
       >
         <ChartCard title="Logs por severidad" question="¿Crecen las advertencias o los errores?">
+          <LogTotals series={logs.series} />
           <StackedBarChart
             ariaLabel="Logs por severidad e intervalo"
             points={logs.series.map((point) => ({
@@ -363,37 +366,49 @@ function DashboardBody({ report }: { report: TelemetryReport }) {
             formatValue={formatCount}
             formatTime={formatTime}
             emptyMessage="Sin logs en el periodo."
+            showLegend={false}
           />
         </ChartCard>
         <ChartCard title="Advertencias y errores más frecuentes" question="¿Qué mensaje se repite más?">
           {logs.topMessages.length === 0 ? (
-            <ChartEmpty message="Sin advertencias ni errores en el periodo." />
+            <AllClear message="Sin advertencias ni errores en el periodo." />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mensaje</TableHead>
-                  <TableHead>Origen</TableHead>
-                  <TableHead className="text-right">Veces</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.topMessages.map((row) => (
-                  <TableRow key={`${row.component}-${row.severity}-${row.message}`}>
-                    <TableCell className="max-w-[260px] whitespace-normal">
-                      <span className="flex items-start gap-2">
-                        <StatusIcon status={row.severity === "error" || row.severity === "fatal" ? "critical" : "warning"} />
-                        <span className="text-[13px] break-words">{row.message}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-[13px] text-muted-foreground">{row.component}</TableCell>
-                    <TableCell className="text-right font-mono text-[13px] tabular-nums">
-                      {formatCount(row.count)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ul className="flex flex-col divide-y">
+              {logs.topMessages.map((row) => {
+                const { summary, detail } = summarizeLogMessage(row.message);
+                const isError = row.severity === "error" || row.severity === "fatal";
+                return (
+                  <li
+                    key={`${row.component}-${row.severity}-${row.message}`}
+                    className="flex gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <StatusIcon status={isError ? "critical" : "warning"} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm break-words" style={{ color: "var(--ink-primary)" }}>
+                        {summary}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {logSeverityLabel(row.severity)} · {row.component}
+                      </p>
+                      {detail && (
+                        <details className="mt-1.5 text-xs">
+                          <summary className="cursor-pointer text-muted-foreground underline-offset-2 hover:underline">
+                            Ver mensaje completo
+                          </summary>
+                          <pre className="mt-1.5 max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap">
+                            {detail}
+                          </pre>
+                        </details>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-display text-[22px] leading-none tabular-nums">{formatCount(row.count)}</p>
+                      <p className="text-[11px] text-muted-foreground">{row.count === 1 ? "vez" : "veces"}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </ChartCard>
         <ChartCard
@@ -402,7 +417,7 @@ function DashboardBody({ report }: { report: TelemetryReport }) {
           className="lg:col-span-2"
         >
           {report.issues.length === 0 ? (
-            <ChartEmpty message="No hay issues abiertos con actividad en el periodo." />
+            <AllClear message="No hay issues abiertos con actividad en el periodo." />
           ) : (
             <Table>
               <TableHeader>
@@ -471,6 +486,49 @@ const STATUS_TEXT: Record<TelemetryStatus, string> = {
   critical: "Fuera de objetivo",
   idle: "Sin tráfico",
 };
+
+/** Estado vacio cuando no tener datos es la buena noticia: una linea, no un bloque. */
+function AllClear({ message }: { message: string }) {
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <StatusIcon status="good" />
+      {message}
+    </p>
+  );
+}
+
+/** Totales del periodo por severidad, para no tener que sumar barras a ojo. */
+function LogTotals({ series }: { series: TelemetryReport["logs"]["series"] }) {
+  const totals = series.reduce(
+    (sum, point) => ({ info: sum.info + point.info, warn: sum.warn + point.warn, error: sum.error + point.error }),
+    { info: 0, warn: 0, error: 0 },
+  );
+  if (totals.info + totals.warn + totals.error === 0) {
+    return null;
+  }
+  const items = [
+    { label: "Info", value: totals.info, colorVar: "--series-1" },
+    { label: "Advertencias", value: totals.warn, colorVar: "--status-warning" },
+    { label: "Errores", value: totals.error, colorVar: "--status-critical" },
+  ];
+  return (
+    <dl className="mb-4 grid grid-cols-3 gap-3">
+      {items.map((item) => (
+        <div key={item.label}>
+          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span
+              aria-hidden
+              className="inline-block h-2 w-2 rounded-full"
+              style={{ backgroundColor: `var(${item.colorVar})` }}
+            />
+            {item.label}
+          </dt>
+          <dd className="font-display text-[26px] leading-tight tabular-nums">{formatCount(item.value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function StatusIcon({ status }: { status: TelemetryStatus }) {
   const props = { className: "mt-0.5 size-4 shrink-0", "aria-hidden": true } as const;
