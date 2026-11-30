@@ -4,6 +4,11 @@ import { DEFAULT_IDENTITY, identityStyle, monogramOf, resolveIdentity, type Tena
 describe("tenant branding boundaries", () => {
   it("preserves known branding and falls back for unknown slugs", () => {
     expect(resolveIdentity("cafeteria-norte")).toMatchObject({ hue: 152, displayFont: "grotesk" });
+    expect(resolveIdentity({ brandHue: 225, displayFont: "sans", themeMode: "dark" })).toMatchObject({
+      hue: 225,
+      displayFont: "sans",
+      mode: "dark",
+    });
     expect(resolveIdentity("unknown")).toEqual(DEFAULT_IDENTITY);
     expect(resolveIdentity(undefined)).toEqual(DEFAULT_IDENTITY);
   });

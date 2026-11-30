@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { MercadoPagoQrModal } from "@/components/shared/mercadopago-qr-modal";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { resolveIdentity, identityStyle, monogramOf } from "@/lib/tenant-theme";
 import { getFoodVisual, getCategoryEmoji } from "@/lib/food-images";
 import { getSmartPairings, classifyFoodType } from "@/lib/food-pairings";
 import type { KitchenItemStatus, OrderResponse, OrderStatus } from "@/lib/types";
@@ -60,6 +61,15 @@ interface PublicCatalogApiResponse {
   slug: string;
   categories: { id: string; name: string }[];
   products: { id: string; name: string; description: string; price: number; categoryId: string }[];
+  brandHue?: number;
+  brandChroma?: number;
+  brandHueDark?: number;
+  brandChromaDark?: number;
+  themeMode?: "light" | "dark";
+  displayFont?: "serif" | "grotesk" | "sans";
+  slogan?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
 }
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = [
@@ -205,6 +215,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [detailNotes, setDetailNotes] = useState<string>("");
   const [dietaryFilter, setDietaryFilter] = useState<"ALL" | "POPULAR" | "VEGETARIAN" | "SPICY">("ALL");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [catalogMeta, setCatalogMeta] = useState<PublicCatalogApiResponse | null>(null);
+
+  const identity = useMemo(() => resolveIdentity(catalogMeta ?? slug), [catalogMeta, slug]);
 
   useEffect(() => {
     try {
@@ -239,7 +252,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         }
         const data = await api.get<PublicCatalogApiResponse>(endpoints.publicMenu.catalog(slug));
         if (active && data) {
+          setCatalogMeta(data);
           if (data.restaurantName) setRestaurantTitle(data.restaurantName);
+          if (data.themeMode && !localStorage.getItem("resto_qr_theme")) {
+            setThemeMode(data.themeMode);
+          }
           const catMap = new Map((data.categories || []).map((c) => [c.id, c.name]));
           const mapped: MenuItem[] = (data.products || []).map((p) => ({
             id: p.id,
@@ -527,13 +544,29 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
   return (
     <div
+      style={identityStyle(identity)}
       className={cn(
         "min-h-screen flex flex-col pb-32 max-w-4xl mx-auto shadow-2xl transition-colors duration-200",
         isLight
-          ? "bg-[#faf7f2] text-stone-900 selection:bg-amber-500 selection:text-white"
-          : "bg-neutral-950 text-neutral-100 selection:bg-amber-500 selection:text-neutral-950"
+          ? "bg-[#faf7f2] text-stone-900 selection:bg-brand selection:text-brand-foreground"
+          : "bg-neutral-950 text-neutral-100 selection:bg-brand selection:text-brand-foreground"
       )}
     >
+      {/* Portada / Banner si está configurado */}
+      {identity.bannerUrl && (
+        <div className="h-32 sm:h-44 w-full overflow-hidden relative border-b border-border/40">
+          <img
+            src={identity.bannerUrl}
+            alt="Portada"
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              (e.target as HTMLElement).style.display = "none";
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+        </div>
+      )}
+
       {/* HEADER HERO SUPERIOR */}
       <header
         className={cn(
@@ -543,29 +576,59 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             : "bg-neutral-900/90 border-neutral-800/80 shadow-lg shadow-black/40"
         )}
       >
-        {/* Ambient Glow */}
-        <div className="absolute top-0 right-1/4 w-72 h-36 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        {/* Ambient Glow derivado de la marca */}
+        <div
+          className="absolute top-0 right-1/4 w-72 h-36 rounded-full blur-3xl pointer-events-none opacity-20"
+          style={{ backgroundColor: "var(--brand)" }}
+        />
 
         <div className="relative flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] sm:text-xs uppercase font-extrabold tracking-wider text-amber-500">
-                <SparklesIcon className="w-2.5 h-2.5" /> RestoHub
-              </span>
-              <span className="text-neutral-500 text-xs">•</span>
-              <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 font-extrabold px-2 py-0.5 text-xs flex items-center gap-1.5 shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Mesa {tableNumber}
-              </Badge>
-            </div>
-            <h1
-              className={cn(
-                "text-xl sm:text-2xl font-black capitalize tracking-tight leading-tight truncate mt-1",
-                isLight ? "text-stone-900" : "text-white"
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Logo o Monograma oficial del restaurante */}
+            {identity.logoUrl ? (
+              <img
+                src={identity.logoUrl}
+                alt={restaurantTitle}
+                className="size-11 sm:size-12 rounded-xl object-contain border bg-white p-1 shadow-sm shrink-0"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <div
+                className="size-11 sm:size-12 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl shadow-sm text-brand-foreground shrink-0 bg-brand"
+                style={{ fontFamily: "var(--font-display-family)" }}
+                aria-hidden
+              >
+                {monogramOf(restaurantTitle)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand/15 border border-brand/30 text-[10px] sm:text-xs uppercase font-extrabold tracking-wider text-brand">
+                  <SparklesIcon className="w-2.5 h-2.5" /> RestoHub
+                </span>
+                <span className="text-neutral-500 text-xs">•</span>
+                <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 font-extrabold px-2 py-0.5 text-xs flex items-center gap-1.5 shadow-sm">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Mesa {tableNumber}
+                </Badge>
+              </div>
+              <h1
+                className={cn(
+                  "text-xl sm:text-2xl font-black capitalize tracking-tight leading-tight truncate mt-1",
+                  isLight ? "text-stone-900" : "text-white"
+                )}
+                style={{ fontFamily: "var(--font-display-family)" }}
+              >
+                {restaurantTitle}
+              </h1>
+              {identity.slogan && (
+                <p className="text-xs text-muted-foreground truncate max-w-sm mt-0.5">
+                  {identity.slogan}
+                </p>
               )}
-            >
-              {restaurantTitle}
-            </h1>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -577,11 +640,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               className={cn(
                 "h-9 px-2.5 rounded-xl border flex items-center justify-center transition-all shadow-sm active:scale-95",
                 isLight
-                  ? "bg-amber-100/70 border-amber-300/80 text-amber-900 hover:bg-amber-100"
-                  : "bg-neutral-800/90 border-neutral-700/80 text-amber-400 hover:bg-neutral-800"
+                  ? "bg-brand/10 border-brand/30 text-brand-strong hover:bg-brand/15"
+                  : "bg-neutral-800/90 border-neutral-700/80 text-brand hover:bg-neutral-800"
               )}
             >
-              {isLight ? <MoonIcon className="w-4 h-4 text-stone-700" /> : <SunIcon className="w-4 h-4 text-amber-400" />}
+              {isLight ? <MoonIcon className="w-4 h-4 text-stone-700" /> : <SunIcon className="w-4 h-4 text-brand" />}
             </button>
 
             <Button
@@ -591,11 +654,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               className={cn(
                 "h-9 px-3 text-xs font-bold shadow-sm active:scale-95 transition-all",
                 isLight
-                  ? "bg-white border-stone-300 text-stone-800 hover:text-amber-800 hover:border-amber-400"
-                  : "bg-neutral-800/90 border-neutral-700/80 text-neutral-200 hover:text-amber-400 hover:border-amber-500/50 hover:bg-neutral-800"
+                  ? "bg-white border-stone-300 text-stone-800 hover:text-brand-strong hover:border-brand/40"
+                  : "bg-neutral-800/90 border-neutral-700/80 text-neutral-200 hover:text-brand hover:border-brand/50 hover:bg-neutral-800"
               )}
             >
-              <BellRingIcon className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
+              <BellRingIcon className="w-3.5 h-3.5 mr-1.5 text-brand" />
               Mesero
             </Button>
             <Button
@@ -625,8 +688,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             className={cn(
               "pl-10 pr-9 text-xs h-10 rounded-2xl transition-all shadow-inner",
               isLight
-                ? "bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20"
-                : "bg-neutral-950/60 border-neutral-800/90 text-neutral-100 placeholder:text-neutral-500 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30"
+                ? "bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-brand focus:ring-1 focus:ring-brand/20"
+                : "bg-neutral-950/60 border-neutral-800/90 text-neutral-100 placeholder:text-neutral-500 focus:border-brand focus:ring-1 focus:ring-brand/30"
             )}
           />
           {searchQuery && (
@@ -646,7 +709,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             className={cn(
               "px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5",
               selectedCategory === "ALL"
-                ? "bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/25 scale-[1.02]"
+                ? "bg-brand text-brand-foreground shadow-md shadow-brand/25 scale-[1.02]"
                 : isLight
                 ? "bg-white border border-stone-200 text-stone-700 hover:text-stone-900 hover:bg-stone-100"
                 : "bg-neutral-800/80 border border-neutral-700/60 text-neutral-300 hover:text-white hover:bg-neutral-800"
@@ -666,7 +729,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 className={cn(
                   "px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5",
                   isSelected
-                    ? "bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/25 scale-[1.02]"
+                    ? "bg-brand text-brand-foreground shadow-md shadow-brand/25 scale-[1.02]"
                     : isLight
                     ? "bg-white border border-stone-200 text-stone-700 hover:text-stone-900 hover:bg-stone-100"
                     : "bg-neutral-800/80 border border-neutral-700/60 text-neutral-300 hover:text-white hover:bg-neutral-800"
@@ -701,7 +764,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               className={cn(
                 "px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1",
                 dietaryFilter === f.id
-                  ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/50 shadow-xs font-black"
+                  ? "bg-brand/20 text-brand-strong dark:text-brand border border-brand/50 shadow-xs font-black"
                   : isLight
                   ? "bg-white text-stone-600 border border-stone-200 hover:text-stone-900"
                   : "bg-neutral-900/60 text-neutral-400 border border-neutral-800 hover:text-neutral-200"
@@ -813,8 +876,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             className={cn(
               "group relative overflow-hidden rounded-3xl border p-4 shadow-xl cursor-pointer transition-all",
               isLight
-                ? "bg-gradient-to-r from-amber-100/70 via-stone-50 to-white border-amber-300/80 hover:border-amber-400 shadow-stone-200/50"
-                : "bg-gradient-to-r from-amber-950/40 via-neutral-900 to-neutral-900 border-amber-500/30 hover:border-amber-500/60"
+                ? "bg-gradient-to-r from-brand/10 via-stone-50 to-white border-brand/30 hover:border-brand/50 shadow-stone-200/50"
+                : "bg-gradient-to-r from-brand/20 via-neutral-900 to-neutral-900 border-brand/30 hover:border-brand/60"
             )}
           >
             <div className="flex flex-col sm:flex-row gap-4 items-center">
@@ -827,7 +890,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   loading="lazy"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
-                <Badge className="absolute top-2 left-2 bg-amber-500 text-neutral-950 font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
+                <Badge className="absolute top-2 left-2 bg-brand text-brand-foreground font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
                   <StarIcon className="w-3 h-3 fill-current" /> Recomendación
                 </Badge>
               </div>
@@ -837,8 +900,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   <h3
                     className={cn(
                       "text-base sm:text-lg font-black leading-snug transition-colors",
-                      isLight ? "text-stone-900 group-hover:text-amber-800" : "text-white group-hover:text-amber-300"
+                      isLight ? "text-stone-900 group-hover:text-brand" : "text-white group-hover:text-brand"
                     )}
+                    style={{ fontFamily: "var(--font-display-family)" }}
                   >
                     {featuredItem.name}
                   </h3>
@@ -853,7 +917,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     isLight ? "border-stone-200" : "border-neutral-800/80"
                   )}
                 >
-                  <span className={cn("text-lg font-black", isLight ? "text-amber-800" : "text-amber-400")}>
+                  <span className="text-lg font-black text-brand">
                     ${featuredItem.price.toFixed(2)} <span className={cn("text-xs font-normal", isLight ? "text-stone-500" : "text-neutral-400")}>MXN</span>
                   </span>
 
@@ -867,7 +931,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           e.stopPropagation();
                           handleAddToCart(featuredItem);
                         }}
-                        className="h-8 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs shadow-md shadow-amber-500/20 active:scale-95 transition-all"
+                        className="h-8 px-3.5 rounded-xl bg-brand hover:bg-brand/90 text-brand-foreground font-black text-xs shadow-md shadow-brand/20 active:scale-95 transition-all"
                       >
                         <PlusIcon className="w-3.5 h-3.5 mr-1" /> Agregar
                       </Button>
@@ -876,7 +940,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         onClick={(e) => e.stopPropagation()}
                         className={cn(
                           "flex items-center gap-2 p-1 rounded-xl border shadow-md",
-                          isLight ? "bg-stone-100 border-amber-500/40" : "bg-neutral-950 border-amber-500/50"
+                          isLight ? "bg-stone-100 border-brand/40" : "bg-neutral-950 border-brand/50"
                         )}
                       >
                         <button
@@ -891,13 +955,13 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         >
                           <MinusIcon className="w-3 h-3" />
                         </button>
-                        <span className={cn("text-xs font-black px-1.5", isLight ? "text-amber-800" : "text-amber-400")}>{qty}</span>
+                        <span className="text-xs font-black px-1.5 text-brand">{qty}</span>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleAddToCart(featuredItem);
                           }}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-amber-500 text-neutral-950 font-black active:scale-90"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-brand text-brand-foreground font-black active:scale-90"
                         >
                           <PlusIcon className="w-3 h-3" />
                         </button>
@@ -917,7 +981,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           <h2 className={cn("text-xs font-black uppercase tracking-wider flex items-center gap-1.5", isLight ? "text-stone-500" : "text-neutral-400")}>
             <span>{selectedCategory === "ALL" ? "Menú Completo" : "Platillos Disponibles"}</span>
             <span className={isLight ? "text-stone-400" : "text-neutral-600"}>•</span>
-            <span className={cn("font-mono font-bold", isLight ? "text-amber-700" : "text-amber-400/90")}>{filteredItems.length} opciones</span>
+            <span className={cn("font-mono font-bold", isLight ? "text-brand-strong" : "text-brand")}>{filteredItems.length} opciones</span>
           </h2>
         </div>
 
@@ -965,8 +1029,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   className={cn(
                     "group relative p-3.5 rounded-3xl border transition-all duration-200 flex gap-3.5 items-stretch cursor-pointer",
                     isLight
-                      ? "bg-white border-stone-200/90 hover:border-amber-400/80 shadow-sm hover:shadow-md hover:shadow-stone-200"
-                      : "bg-gradient-to-br from-neutral-900/90 to-neutral-900/50 border-neutral-800/80 hover:border-amber-500/40 shadow-md hover:shadow-xl hover:shadow-black/50"
+                      ? "bg-white border-stone-200/90 hover:border-brand/60 shadow-sm hover:shadow-md hover:shadow-stone-200"
+                      : "bg-gradient-to-br from-neutral-900/90 to-neutral-900/50 border-neutral-800/80 hover:border-brand/40 shadow-md hover:shadow-xl hover:shadow-black/50"
                   )}
                 >
                   {/* COLUMNA DETALLES */}
@@ -977,9 +1041,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           className={cn(
                             "text-sm sm:text-base font-extrabold transition-colors leading-tight",
                             isLight
-                              ? "text-stone-900 group-hover:text-amber-800"
-                              : "text-white group-hover:text-amber-300"
+                              ? "text-stone-900 group-hover:text-brand"
+                              : "text-white group-hover:text-brand"
                           )}
+                          style={{ fontFamily: "var(--font-display-family)" }}
                         >
                           {item.name}
                         </h3>
@@ -987,7 +1052,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                       <div className="flex items-center gap-1 mt-1 flex-wrap">
                         {item.popular && (
-                          <Badge className="bg-amber-500/20 text-amber-500 border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
+                          <Badge className="bg-brand/20 text-brand border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
                             <SparklesIcon className="w-2.5 h-2.5" /> Popular
                           </Badge>
                         )}
@@ -1034,12 +1099,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         isLight ? "border-stone-200" : "border-neutral-800/60"
                       )}
                     >
-                      <span
-                        className={cn(
-                          "text-base font-black",
-                          isLight ? "text-amber-800" : "text-amber-400"
-                        )}
-                      >
+                      <span className="text-base font-black text-brand">
                         ${item.price.toFixed(2)}
                       </span>
 
@@ -1050,7 +1110,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             e.stopPropagation();
                             handleAddToCart(item);
                           }}
-                          className="h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs shadow-md shadow-amber-500/20 active:scale-90 transition-all flex items-center gap-1"
+                          className="h-8 px-3 rounded-xl bg-brand hover:bg-brand/90 text-brand-foreground font-black text-xs shadow-md shadow-brand/20 active:scale-90 transition-all flex items-center gap-1"
                         >
                           <PlusIcon className="w-3.5 h-3.5" /> Agregar
                         </Button>
@@ -1059,7 +1119,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           onClick={(e) => e.stopPropagation()}
                           className={cn(
                             "flex items-center gap-2 p-1 rounded-xl border shadow-md",
-                            isLight ? "bg-stone-100 border-amber-500/40" : "bg-neutral-950 border-amber-500/50"
+                            isLight ? "bg-stone-100 border-brand/40" : "bg-neutral-950 border-brand/50"
                           )}
                         >
                           <button
@@ -1074,12 +1134,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           >
                             <MinusIcon className="w-3 h-3" />
                           </button>
-                          <span
-                            className={cn(
-                              "text-xs font-black px-1",
-                              isLight ? "text-amber-800" : "text-amber-400"
-                            )}
-                          >
+                          <span className="text-xs font-black px-1 text-brand">
                             {qty}
                           </span>
                           <button
@@ -1087,7 +1142,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                               e.stopPropagation();
                               handleAddToCart(item);
                             }}
-                            className="w-6 h-6 flex items-center justify-center rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 active:scale-90 font-black"
+                            className="w-6 h-6 flex items-center justify-center rounded-lg bg-brand hover:bg-brand/90 text-brand-foreground active:scale-90 font-black"
                           >
                             <PlusIcon className="w-3 h-3" />
                           </button>
@@ -1127,13 +1182,13 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         <div className="fixed bottom-0 left-0 right-0 p-4 max-w-4xl mx-auto z-40 bg-gradient-to-t from-neutral-950 via-neutral-950/90 to-transparent">
           <button
             onClick={() => setIsCartOpen(true)}
-            className="w-full bg-gradient-to-r from-amber-500 via-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-neutral-950 font-black p-4 rounded-2xl shadow-2xl shadow-amber-500/30 flex items-center justify-between active:scale-[0.98] transition-all border border-amber-400/40"
+            className="w-full bg-brand hover:bg-brand/90 text-brand-foreground font-black p-4 rounded-2xl shadow-2xl shadow-brand/30 flex items-center justify-between active:scale-[0.98] transition-all border border-brand/40"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex items-center justify-center w-7 h-7 rounded-full bg-neutral-950 text-amber-400 text-xs font-black shadow-inner">
+              <span className="flex items-center justify-center w-7 h-7 rounded-full bg-brand-foreground text-brand text-xs font-black shadow-inner">
                 {cartTotalItems}
               </span>
-              <span className="text-sm font-black text-neutral-950 tracking-tight">
+              <span className="text-sm font-black text-brand-foreground tracking-tight">
                 Ver comanda de la Mesa {tableNumber}
               </span>
             </div>
@@ -1158,7 +1213,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             <div className={cn("flex items-center justify-between pb-3 border-b", isLight ? "border-stone-200" : "border-neutral-800")}>
               <div>
                 <h2 className={cn("text-base font-bold flex items-center gap-2", isLight ? "text-stone-900" : "text-neutral-100")}>
-                  <ShoppingBagIcon className="w-4 h-4 text-amber-500" />
+                  <ShoppingBagIcon className="w-4 h-4 text-brand" />
                   Comanda de Mesa {tableNumber}
                 </h2>
                 <p className={cn("text-xs", isLight ? "text-stone-500" : "text-neutral-400")}>
@@ -1197,7 +1252,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         <h4 className={cn("text-xs font-bold truncate", isLight ? "text-stone-800" : "text-neutral-200")}>
                           {line.item.name}
                         </h4>
-                        <span className={cn("text-xs font-black", isLight ? "text-amber-800" : "text-amber-400")}>
+                        <span className={cn("text-xs font-black", isLight ? "text-brand-strong" : "text-brand")}>
                           ${(line.item.price * line.quantity).toFixed(2)}
                         </span>
                       </div>
@@ -1214,7 +1269,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         </span>
                         <button
                           onClick={() => handleAddToCart(line.item)}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-amber-500 text-neutral-950 font-bold active:scale-90"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-brand text-brand-foreground font-bold active:scale-90"
                         >
                           <PlusIcon className="w-3 h-3" />
                         </button>
@@ -1230,7 +1285,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           handleUpdateNotes(line.item.id, e.target.value)
                         }
                         className={cn(
-                          "w-full text-[11px] border rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-amber-500",
+                          "w-full text-[11px] border rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-brand",
                           isLight ? "bg-white border-stone-200 text-stone-900 placeholder:text-stone-400" : "bg-neutral-900 border-neutral-800 text-neutral-300 placeholder:text-neutral-600"
                         )}
                       />
@@ -1257,8 +1312,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 if (suggestions.length === 0) return null;
 
                 return (
-                  <div className={cn("p-2.5 rounded-2xl border space-y-1.5 my-2", isLight ? "bg-amber-50/80 border-amber-200" : "bg-amber-500/10 border-amber-500/20")}>
-                    <p className={cn("text-xs font-black flex items-center gap-1", isLight ? "text-amber-900" : "text-amber-300")}>
+                  <div className={cn("p-2.5 rounded-2xl border space-y-1.5 my-2", isLight ? "bg-brand/10 border-brand/20" : "bg-brand/10 border-brand/20")}>
+                    <p className={cn("text-xs font-black flex items-center gap-1", isLight ? "text-brand-strong" : "text-brand")}>
                       <span>💡</span>
                       <span>{!hasDrink ? "¿Deseas agregar una bebida a tu orden?" : "¿Se te antoja un postre para cerrar?"}</span>
                     </p>
@@ -1272,14 +1327,14 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             onClick={() => handleAddToCart(sug)}
                             className={cn(
                               "flex-1 p-2 rounded-xl border flex items-center gap-2 text-left active:scale-95 transition-all",
-                              isLight ? "bg-white border-amber-200 hover:border-amber-400 shadow-xs" : "bg-neutral-900 border-neutral-800 hover:border-amber-500/50"
+                              isLight ? "bg-white border-brand/20 hover:border-brand/40 shadow-xs" : "bg-neutral-900 border-neutral-800 hover:border-brand/50"
                             )}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={sugVis.image} alt={sug.name} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
                             <div className="min-w-0 flex-1">
                               <p className={cn("text-[11px] font-bold truncate", isLight ? "text-stone-800" : "text-neutral-200")}>{sug.name}</p>
-                              <span className="text-[10px] font-black text-amber-500">+${sug.price} MXN</span>
+                              <span className="text-[10px] font-black text-brand">+${sug.price} MXN</span>
                             </div>
                           </button>
                         );
@@ -1293,14 +1348,14 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             <div className={cn("pt-3 border-t space-y-3", isLight ? "border-stone-200" : "border-neutral-800")}>
               <div className="flex items-center justify-between text-sm">
                 <span className={cn("font-medium", isLight ? "text-stone-500" : "text-neutral-400")}>Total de la orden:</span>
-                <span className={cn("text-lg font-black", isLight ? "text-amber-800" : "text-amber-400")}>
+                <span className={cn("text-lg font-black", isLight ? "text-brand-strong" : "text-brand")}>
                   ${cartTotalAmount.toFixed(2)} MXN
                 </span>
               </div>
 
               <Button
                 onClick={handleSendOrder}
-                className="w-full h-12 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-sm rounded-2xl shadow-lg shadow-amber-500/20 active:scale-95 transition-all"
+                className="w-full h-12 bg-brand hover:bg-brand/90 text-brand-foreground font-black text-sm rounded-2xl shadow-lg shadow-brand/25 active:scale-95 transition-all"
               >
                 🍳 Enviar Pedido a Cocina
               </Button>
@@ -1489,7 +1544,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 </button>
 
                 <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs font-black px-2.5 py-1 rounded-full bg-amber-500 text-neutral-950 flex items-center gap-1 shadow-md">
+                  <span className="text-xs font-black px-2.5 py-1 rounded-full bg-brand text-brand-foreground flex items-center gap-1 shadow-md">
                     <span>{visual.emoji}</span>
                     <span>{visual.badge || "Especialidad"}</span>
                   </span>
@@ -1502,7 +1557,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 </div>
 
                 <div className="absolute bottom-3 left-4 right-4">
-                  <span className="text-xs font-semibold text-amber-400 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-brand uppercase tracking-wider">
                     {selectedDetailItem.categoryName}
                   </span>
                   <h3 className="text-xl sm:text-2xl font-black text-white leading-tight mt-0.5 drop-shadow">
@@ -1514,12 +1569,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               {/* CONTENIDO Y PERSONALIZACIÓN */}
               <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className={cn("text-2xl font-black", isLight ? "text-amber-800" : "text-amber-400")}>
+                  <span className={cn("text-2xl font-black", isLight ? "text-brand-strong" : "text-brand")}>
                     ${selectedDetailItem.price.toFixed(2)} MXN
                   </span>
                   <div className="flex items-center gap-1.5">
                     {selectedDetailItem.popular && (
-                      <span className="text-xs font-bold text-amber-500 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                      <span className="text-xs font-bold text-brand bg-brand/15 border border-brand/30 px-2 py-0.5 rounded-lg flex items-center gap-1">
                         <SparklesIcon className="w-3 h-3" /> Popular
                       </span>
                     )}
@@ -1567,7 +1622,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             className={cn(
                               "text-xs px-2.5 py-1 rounded-xl border transition-all flex items-center gap-1 font-medium",
                               isIncluded
-                                ? "bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300 font-bold scale-[1.02]"
+                                ? "bg-brand/20 border-brand text-brand-strong dark:text-brand font-bold scale-[1.02]"
                                 : isLight
                                 ? "bg-stone-100 border-stone-200 text-stone-600 hover:text-stone-900"
                                 : "bg-neutral-950/70 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:border-neutral-700"
@@ -1594,7 +1649,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     onChange={(e) => setDetailNotes(e.target.value)}
                     placeholder="Ej. salsa aparte, término medio, etc."
                     className={cn(
-                      "w-full text-xs border rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500",
+                      "w-full text-xs border rounded-xl px-3 py-2 focus:outline-none focus:border-brand",
                       isLight ? "bg-stone-50 border-stone-200 text-stone-900 placeholder:text-stone-400" : "bg-neutral-950 border-neutral-800 text-neutral-100 placeholder:text-neutral-600"
                     )}
                   />
@@ -1622,8 +1677,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             className={cn(
                               "p-2 rounded-2xl border flex flex-col justify-between text-left transition-all",
                               isLight
-                                ? "bg-stone-50 border-stone-200 hover:border-amber-400"
-                                : "bg-neutral-950/80 border-neutral-800 hover:border-amber-500/40"
+                                ? "bg-stone-50 border-stone-200 hover:border-brand/50"
+                                : "bg-neutral-950/80 border-neutral-800 hover:border-brand/40"
                             )}
                           >
                             <div className="relative w-full h-14 rounded-xl overflow-hidden bg-neutral-800 mb-1.5 flex-shrink-0">
@@ -1635,7 +1690,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                               {suggested.name}
                             </p>
                             <div className="mt-1 flex items-center justify-between">
-                              <span className={cn("text-[11px] font-black", isLight ? "text-amber-800" : "text-amber-400")}>
+                              <span className={cn("text-[11px] font-black", isLight ? "text-brand-strong" : "text-brand")}>
                                 ${suggested.price.toFixed(0)}
                               </span>
                               <button
@@ -1645,7 +1700,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                                   "text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg active:scale-95 transition-all",
                                   sugInCart
                                     ? "bg-emerald-500 text-neutral-950"
-                                    : "bg-amber-500 hover:bg-amber-400 text-neutral-950"
+                                    : "bg-brand hover:bg-brand/90 text-brand-foreground"
                                 )}
                               >
                                 {sugInCart ? "✓ Listo" : "+ Agregar"}
@@ -1668,12 +1723,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   >
                     <MinusIcon className="w-4 h-4" />
                   </button>
-                  <span className={cn("text-sm font-black px-2 min-w-[24px] text-center", isLight ? "text-amber-800" : "text-amber-400")}>
+                  <span className={cn("text-sm font-black px-2 min-w-[24px] text-center", isLight ? "text-brand-strong" : "text-brand")}>
                     {detailQty}
                   </span>
                   <button
                     onClick={() => setDetailQty((q) => Math.min(99, q + 1))}
-                    className="w-8 h-8 flex items-center justify-center rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 active:scale-90 font-black"
+                    className="w-8 h-8 flex items-center justify-center rounded-xl bg-brand hover:bg-brand/90 text-brand-foreground active:scale-90 font-black"
                   >
                     <PlusIcon className="w-4 h-4" />
                   </button>
@@ -1681,7 +1736,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                 <Button
                   onClick={handleAddDetailToCart}
-                  className="flex-1 h-12 bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-sm rounded-2xl shadow-lg shadow-amber-500/25 active:scale-95 transition-all flex items-center justify-between px-4"
+                  className="flex-1 h-12 bg-brand hover:bg-brand/90 text-brand-foreground font-black text-sm rounded-2xl shadow-lg shadow-brand/25 active:scale-95 transition-all flex items-center justify-between px-4"
                 >
                   <span>Agregar a la orden</span>
                   <span className="bg-neutral-950/20 px-2.5 py-1 rounded-xl text-xs font-black">

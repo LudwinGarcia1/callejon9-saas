@@ -2,10 +2,34 @@ package com.callejon9.platform.tenant.web.dto;
 
 import com.callejon9.platform.tenant.domain.Tenant;
 
-/** Configuracion del restaurante activo que el ADMIN puede consultar. */
-public record RestaurantSettingsResponse(String name, String slug, String timezone) {
+/** Configuracion del restaurante activo que el ADMIN puede consultar y actualizar. */
+public record RestaurantSettingsResponse(
+        String name,
+        String slug,
+        String timezone,
+        int brandHue,
+        double brandChroma,
+        int brandHueDark,
+        double brandChromaDark,
+        String themeMode,
+        String displayFont,
+        String slogan,
+        String logoUrl,
+        String bannerUrl) {
 
     public static RestaurantSettingsResponse from(Tenant tenant) {
-        return new RestaurantSettingsResponse(tenant.getName(), tenant.getSlug(), tenant.getTimezone());
+        return new RestaurantSettingsResponse(
+                tenant.getName(),
+                tenant.getSlug(),
+                tenant.getTimezone(),
+                tenant.getBrandHue(),
+                tenant.getBrandChroma(),
+                tenant.getBrandHueDark(),
+                tenant.getBrandChromaDark(),
+                tenant.getThemeMode(),
+                tenant.getDisplayFont(),
+                tenant.getSlogan(),
+                tenant.getLogoUrl(),
+                tenant.getBannerUrl());
     }
 }

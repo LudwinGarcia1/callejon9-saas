@@ -125,14 +125,24 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<MeResponse> me(Authentication authentication) {
         var current = authService.currentUser((UUID) authentication.getPrincipal());
+        var tenant = current.tenant();
         return ResponseEntity.ok(new MeResponse(
                 current.user().getId(),
                 current.user().getFullName(),
                 current.user().getRole().name(),
-                current.tenant().getId(),
-                current.tenant().getSlug(),
-                current.tenant().getName(),
-                current.tenant().getTimezone()));
+                tenant.getId(),
+                tenant.getSlug(),
+                tenant.getName(),
+                tenant.getTimezone(),
+                tenant.getBrandHue(),
+                tenant.getBrandChroma(),
+                tenant.getBrandHueDark(),
+                tenant.getBrandChromaDark(),
+                tenant.getThemeMode(),
+                tenant.getDisplayFont(),
+                tenant.getSlogan(),
+                tenant.getLogoUrl(),
+                tenant.getBannerUrl()));
     }
 
     /**

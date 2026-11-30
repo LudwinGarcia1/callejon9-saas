@@ -2,6 +2,7 @@ package com.callejon9.platform.tenant.service;
 
 import com.callejon9.platform.tenant.domain.Tenant;
 import com.callejon9.platform.tenant.repository.TenantRepository;
+import com.callejon9.platform.tenant.web.dto.UpdateRestaurantSettingsRequest;
 import com.callejon9.shared.error.ResourceNotFoundException;
 import com.callejon9.tenancy.TenantContext;
 import org.springframework.stereotype.Service;
@@ -36,9 +37,48 @@ public class RestaurantSettingsService {
      */
     @Transactional
     public Tenant updateTimezone(String timezone) {
+        return update(new UpdateRestaurantSettingsRequest(timezone));
+    }
+
+    /**
+     * Actualiza la configuracion y/o decisiones de identidad visual del restaurante.
+     */
+    @Transactional
+    public Tenant update(UpdateRestaurantSettingsRequest request) {
         Tenant tenant = tenantRepository.findByIdForUpdate(TenantContext.require())
                 .orElseThrow(() -> new ResourceNotFoundException("El restaurante no existe."));
-        tenant.setTimezone(timezone);
+
+        if (request.timezone() != null && !request.timezone().isBlank()) {
+            tenant.setTimezone(request.timezone());
+        }
+        if (request.brandHue() != null) {
+            tenant.setBrandHue(request.brandHue());
+        }
+        if (request.brandChroma() != null) {
+            tenant.setBrandChroma(request.brandChroma());
+        }
+        if (request.brandHueDark() != null) {
+            tenant.setBrandHueDark(request.brandHueDark());
+        }
+        if (request.brandChromaDark() != null) {
+            tenant.setBrandChromaDark(request.brandChromaDark());
+        }
+        if (request.themeMode() != null && !request.themeMode().isBlank()) {
+            tenant.setThemeMode(request.themeMode());
+        }
+        if (request.displayFont() != null && !request.displayFont().isBlank()) {
+            tenant.setDisplayFont(request.displayFont());
+        }
+        if (request.slogan() != null) {
+            tenant.setSlogan(request.slogan().isBlank() ? null : request.slogan().trim());
+        }
+        if (request.logoUrl() != null) {
+            tenant.setLogoUrl(request.logoUrl().isBlank() ? null : request.logoUrl().trim());
+        }
+        if (request.bannerUrl() != null) {
+            tenant.setBannerUrl(request.bannerUrl().isBlank() ? null : request.bannerUrl().trim());
+        }
+
         return tenantRepository.saveAndFlush(tenant);
     }
 }

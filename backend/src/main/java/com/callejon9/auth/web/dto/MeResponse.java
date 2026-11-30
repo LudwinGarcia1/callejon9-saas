@@ -2,7 +2,7 @@ package com.callejon9.auth.web.dto;
 
 import java.util.UUID;
 
-/** Identidad del usuario autenticado, resuelta a partir de la cookie httpOnly. */
+/** Identidad del usuario autenticado y de su restaurante, resuelta a partir de la cookie httpOnly. */
 public record MeResponse(
         UUID userId,
         String fullName,
@@ -11,5 +11,14 @@ public record MeResponse(
         String slug,
         String restaurantName,
         /** ID IANA del restaurante, para que el cliente muestre fechas en su hora local (CAL-19). */
-        String timezone) {
+        String timezone,
+        int brandHue,
+        double brandChroma,
+        int brandHueDark,
+        double brandChromaDark,
+        String themeMode,
+        String displayFont,
+        String slogan,
+        String logoUrl,
+        String bannerUrl) {
 }

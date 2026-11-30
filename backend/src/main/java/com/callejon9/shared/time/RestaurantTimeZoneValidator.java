@@ -7,7 +7,9 @@ public class RestaurantTimeZoneValidator implements ConstraintValidator<Restaura
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
-        // Un valor ausente ya lo reporta @NotBlank en el mismo campo.
-        return value == null || value.isBlank() || RestaurantTimeZones.isSupported(value);
+        if (value == null) {
+            return true;
+        }
+        return !value.isBlank() && RestaurantTimeZones.isSupported(value);
     }
 }

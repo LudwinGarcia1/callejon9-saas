@@ -80,4 +80,28 @@ class TicketPdfGeneratorTest {
                     .contains("Total: $410.00");
         }
     }
+
+    @Test
+    @DisplayName("El recibo incluye el eslogan de marca si esta configurado")
+    void receiptContainsTenantBrandingSlogan() throws Exception {
+        var ticket = Ticket.builder()
+                .folio("TCK-SLOGAN-1")
+                .closedAt(Instant.now())
+                .itemsSnapshot(List.of())
+                .subtotal(new BigDecimal("100.00"))
+                .tip(BigDecimal.ZERO)
+                .total(new BigDecimal("100.00"))
+                .paymentMethod(PaymentMethod.CASH)
+                .change(BigDecimal.ZERO)
+                .paymentsSnapshot(List.of())
+                .build();
+
+        try (var reader = new PdfReader(new TicketPdfGenerator().generate(ticket, "Bistro Francés", "Sabor auténtico en cada rincón"))) {
+            var text = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertThat(text)
+                    .contains("Bistro Francés")
+                    .contains("Sabor auténtico en cada rincón")
+                    .contains("TCK-SLOGAN-1");
+        }
+    }
 }

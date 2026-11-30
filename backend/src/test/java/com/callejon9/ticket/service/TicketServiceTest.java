@@ -189,5 +189,38 @@ class TicketServiceTest {
             assertThat(pdfResult).isNotEmpty();
             verify(pdfGenerator).generate(ticket, "");
         }
+
+        @Test
+        @DisplayName("Genera PDF con eslogan cuando el inquilino lo tiene configurado")
+        void generatesPdfWithSloganWhenConfigured() {
+            UUID ticketId = UUID.randomUUID();
+            Ticket ticket = Ticket.builder()
+                    .folio("TCK-2026-0004")
+                    .closedAt(Instant.now())
+                    .subtotal(BigDecimal.valueOf(150.00))
+                    .total(BigDecimal.valueOf(150.00))
+                    .build();
+            ticket.setId(ticketId);
+            ticket.setTenantId(TENANT_ID);
+
+            Tenant tenant = Tenant.builder()
+                    .name("Bistro Del Valle")
+                    .slug("bistro-del-valle")
+                    .slogan("El sabor que te abraza")
+                    .active(true)
+                    .build();
+            tenant.setId(TENANT_ID);
+
+            byte[] expectedBytes = "%PDF-slogan".getBytes();
+
+            when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+            when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
+            when(pdfGenerator.generate(ticket, "Bistro Del Valle", "El sabor que te abraza")).thenReturn(expectedBytes);
+
+            byte[] pdfResult = ticketService.generatePdf(ticketId);
+
+            assertThat(pdfResult).isEqualTo(expectedBytes);
+            verify(pdfGenerator).generate(ticket, "Bistro Del Valle", "El sabor que te abraza");
+        }
     }
 }

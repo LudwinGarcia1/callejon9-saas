@@ -34,6 +34,6 @@ public class RestaurantSettingsController {
     @PatchMapping
     @PreAuthorize("hasRole('ADMIN')")
     public RestaurantSettingsResponse update(@Valid @RequestBody UpdateRestaurantSettingsRequest request) {
-        return RestaurantSettingsResponse.from(settingsService.updateTimezone(request.timezone()));
+        return RestaurantSettingsResponse.from(settingsService.update(request));
     }
 }

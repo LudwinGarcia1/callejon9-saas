@@ -45,6 +45,8 @@ export function AppSidebar() {
       <TenantBadge
         restaurantName={user?.restaurantName}
         slug={orderId ? undefined : user?.slug}
+        logoUrl={user?.logoUrl}
+        slogan={user?.slogan}
         isLoading={isLoading}
         className="mb-7"
       />

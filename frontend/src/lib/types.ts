@@ -250,6 +250,15 @@ export interface SessionResponse {
   restaurantName: string;
   /** ID IANA en el que el restaurante corta sus dias (CAL-19), ej. `America/Cancun`. */
   timezone: string;
+  brandHue?: number;
+  brandChroma?: number;
+  brandHueDark?: number;
+  brandChromaDark?: number;
+  themeMode?: "light" | "dark";
+  displayFont?: "serif" | "grotesk" | "sans";
+  slogan?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
 }
 
 /** GET/PATCH /api/v1/settings — verificado contra RestaurantSettingsResponse. Solo ADMIN. */
@@ -257,11 +266,29 @@ export interface RestaurantSettingsResponse {
   name: string;
   slug: string;
   timezone: string;
+  brandHue: number;
+  brandChroma: number;
+  brandHueDark: number;
+  brandChromaDark: number;
+  themeMode: "light" | "dark";
+  displayFont: "serif" | "grotesk" | "sans";
+  slogan?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
 }
 
-/** PATCH /api/v1/settings. El backend acepta solo IDs IANA geograficos. */
+/** PATCH /api/v1/settings. Actualizacion de zona horaria e identidad de marca (CAL-180). */
 export interface UpdateRestaurantSettingsRequest {
-  timezone: string;
+  timezone?: string;
+  brandHue?: number;
+  brandChroma?: number;
+  brandHueDark?: number;
+  brandChromaDark?: number;
+  themeMode?: "light" | "dark";
+  displayFont?: "serif" | "grotesk" | "sans";
+  slogan?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
 }
 
 // ---------------------------------------------------------------------------

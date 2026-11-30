@@ -30,6 +30,8 @@ export function AppTopbar() {
         <TenantBadge
           restaurantName={user?.restaurantName}
           slug={undefined}
+          logoUrl={user?.logoUrl}
+          slogan={user?.slogan}
           isLoading={isLoading}
           size="sm"
         />

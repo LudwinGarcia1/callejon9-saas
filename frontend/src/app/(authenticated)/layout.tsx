@@ -49,7 +49,7 @@ export default function AuthenticatedLayout({
 }) {
   const { user } = useSession();
   const pathname = usePathname();
-  const identity = useMemo(() => resolveIdentity(user?.slug), [user?.slug]);
+  const identity = useMemo(() => resolveIdentity(user), [user]);
   const style = useMemo(() => identityStyle(identity), [identity]);
 
   // Arranca en `auto` y se sincroniza tras montar: leer localStorage durante el

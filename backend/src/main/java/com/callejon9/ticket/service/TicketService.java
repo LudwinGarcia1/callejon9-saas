@@ -42,9 +42,12 @@ public class TicketService {
     @Transactional(readOnly = true)
     public byte[] generatePdf(UUID id) {
         Ticket ticket = getTicket(id);
-        String restaurantName = tenantRepository.findById(TenantContext.require())
-                .map(Tenant::getName)
-                .orElse("");
+        Tenant tenant = tenantRepository.findById(TenantContext.require()).orElse(null);
+        String restaurantName = tenant != null ? tenant.getName() : "";
+        String slogan = tenant != null ? tenant.getSlogan() : null;
+        if (slogan != null && !slogan.isBlank()) {
+            return pdfGenerator.generate(ticket, restaurantName, slogan);
+        }
         return pdfGenerator.generate(ticket, restaurantName);
     }
 }

@@ -20,6 +20,12 @@ import lombok.Setter;
 public class Tenant extends BaseEntity {
 
     public static final String DEFAULT_TIMEZONE = "America/Mexico_City";
+    public static final int DEFAULT_BRAND_HUE = 34;
+    public static final double DEFAULT_BRAND_CHROMA = 0.13;
+    public static final int DEFAULT_BRAND_HUE_DARK = 45;
+    public static final double DEFAULT_BRAND_CHROMA_DARK = 0.14;
+    public static final String DEFAULT_THEME_MODE = "light";
+    public static final String DEFAULT_DISPLAY_FONT = "serif";
 
     @Column(nullable = false, length = 160)
     private String name;
@@ -38,4 +44,46 @@ public class Tenant extends BaseEntity {
     @Column(nullable = false, length = 64)
     @Builder.Default
     private String timezone = DEFAULT_TIMEZONE;
+
+    /** Tono de acento en modo claro (0-360) bajo OKLCH. */
+    @Column(name = "brand_hue", nullable = false)
+    @Builder.Default
+    private int brandHue = DEFAULT_BRAND_HUE;
+
+    /** Croma de acento en modo claro (0.0-0.4). */
+    @Column(name = "brand_chroma", nullable = false)
+    @Builder.Default
+    private double brandChroma = DEFAULT_BRAND_CHROMA;
+
+    /** Tono de acento en modo oscuro (0-360) bajo OKLCH. */
+    @Column(name = "brand_hue_dark", nullable = false)
+    @Builder.Default
+    private int brandHueDark = DEFAULT_BRAND_HUE_DARK;
+
+    /** Croma de acento en modo oscuro (0.0-0.4). */
+    @Column(name = "brand_chroma_dark", nullable = false)
+    @Builder.Default
+    private double brandChromaDark = DEFAULT_BRAND_CHROMA_DARK;
+
+    /** Modo preferido del restaurante: 'light' o 'dark'. */
+    @Column(name = "theme_mode", nullable = false, length = 16)
+    @Builder.Default
+    private String themeMode = DEFAULT_THEME_MODE;
+
+    /** Tipografia de encabezados: 'serif', 'grotesk' o 'sans'. */
+    @Column(name = "display_font", nullable = false, length = 32)
+    @Builder.Default
+    private String displayFont = DEFAULT_DISPLAY_FONT;
+
+    /** Eslogan o frase representativa del restaurante para comensales. */
+    @Column(length = 200)
+    private String slogan;
+
+    /** URL del logotipo oficial del restaurante. */
+    @Column(name = "logo_url", length = 512)
+    private String logoUrl;
+
+    /** URL de la imagen de portada/banner para el menu digital QR. */
+    @Column(name = "banner_url", length = 512)
+    private String bannerUrl;
 }

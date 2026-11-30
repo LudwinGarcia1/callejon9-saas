@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { QueryState } from "@/components/shared/query-state";
+import { BrandIdentitySection } from "./brand-identity-section";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
@@ -84,55 +85,58 @@ export function RestaurantSettingsSection() {
   const apiError = saveMutation.error instanceof ApiError ? saveMutation.error : null;
 
   return (
-    <QueryState isLoading={settingsQuery.isLoading} error={settingsQuery.error}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Zona horaria</CardTitle>
-          <CardDescription>
-            El historial de ventas, la analítica y el inventario cortan el día a la medianoche
-            de esta zona. Cambiarla no modifica ventas registradas: el historial se vuelve a
-            agrupar con la zona nueva.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {apiError && (
-            <Alert variant="destructive">
-              <AlertTitle>No se pudo guardar la zona horaria</AlertTitle>
-              <AlertDescription>{apiError.errors?.timezone ?? apiError.message}</AlertDescription>
-            </Alert>
-          )}
-          <div className="flex flex-col gap-2 sm:max-w-md">
-            <Label htmlFor="timezone">Zona del restaurante</Label>
-            <Select value={selected} onValueChange={setDraft}>
-              <SelectTrigger id="timezone" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {options.map((zone) => (
-                  <SelectItem key={zone.id} value={zone.id}>
-                    {zone.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selected && (
-              <p className="text-sm text-muted-foreground">
-                Hora actual en esta zona:{" "}
-                <span className="font-mono tabular-nums">{currentTimeIn(selected)}</span>
-              </p>
+    <div className="flex flex-col gap-6">
+      <BrandIdentitySection />
+      <QueryState isLoading={settingsQuery.isLoading} error={settingsQuery.error}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Zona horaria</CardTitle>
+            <CardDescription>
+              El historial de ventas, la analítica y el inventario cortan el día a la medianoche
+              de esta zona. Cambiarla no modifica ventas registradas: el historial se vuelve a
+              agrupar con la zona nueva.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {apiError && (
+              <Alert variant="destructive">
+                <AlertTitle>No se pudo guardar la zona horaria</AlertTitle>
+                <AlertDescription>{apiError.errors?.timezone ?? apiError.message}</AlertDescription>
+              </Alert>
             )}
-          </div>
-          <div>
-            <Button
-              type="button"
-              onClick={() => saveMutation.mutate({ timezone: selected })}
-              disabled={!draft || draft === saved || saveMutation.isPending}
-            >
-              {saveMutation.isPending ? "Guardando…" : "Guardar zona horaria"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </QueryState>
+            <div className="flex flex-col gap-2 sm:max-w-md">
+              <Label htmlFor="timezone">Zona del restaurante</Label>
+              <Select value={selected} onValueChange={setDraft}>
+                <SelectTrigger id="timezone" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((zone) => (
+                    <SelectItem key={zone.id} value={zone.id}>
+                      {zone.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selected && (
+                <p className="text-sm text-muted-foreground">
+                  Hora actual en esta zona:{" "}
+                  <span className="font-mono tabular-nums">{currentTimeIn(selected)}</span>
+                </p>
+              )}
+            </div>
+            <div>
+              <Button
+                type="button"
+                onClick={() => saveMutation.mutate({ timezone: selected })}
+                disabled={!draft || draft === saved || saveMutation.isPending}
+              >
+                {saveMutation.isPending ? "Guardando…" : "Guardar zona horaria"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </QueryState>
+    </div>
   );
 }

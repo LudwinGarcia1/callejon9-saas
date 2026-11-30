@@ -66,6 +66,8 @@ export function CashierView() {
         <div className="border-b px-[22px] pt-[22px] pb-[18px]">
           <TenantBadge
             restaurantName={user?.restaurantName}
+            logoUrl={user?.logoUrl}
+            slogan={user?.slogan}
             size="sm"
             className="mb-[18px]"
           />

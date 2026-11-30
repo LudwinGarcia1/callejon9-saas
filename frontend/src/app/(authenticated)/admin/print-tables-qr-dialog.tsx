@@ -6,6 +6,7 @@ import { QrCodeIcon, PrinterIcon, XIcon, SparklesIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
+import { resolveIdentity, identityStyle, monogramOf } from "@/lib/tenant-theme";
 import type { TableResponse } from "@/lib/types";
 
 interface PrintTablesQrDialogProps {
@@ -25,6 +26,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const { user } = useSession();
 
+  const identity = resolveIdentity(user);
   const slug = user?.slug ?? "menu";
   const restaurantName = user?.restaurantName ?? "RestoHub";
 
@@ -82,14 +84,17 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
         variant="outline"
         size="sm"
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-1.5 border-amber-500/30 text-amber-500 hover:text-amber-400 hover:border-amber-500 hover:bg-amber-500/10 active:scale-95 transition-all"
+        className="flex items-center gap-1.5 border-brand/30 text-brand hover:border-brand hover:bg-brand/10 active:scale-95 transition-all"
       >
-        <QrCodeIcon className="w-4 h-4 text-amber-500" />
+        <QrCodeIcon className="w-4 h-4 text-brand" />
         Imprimir QR de Mesas
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          style={identityStyle(identity)}
+        >
           {/* ESTILOS DE IMPRESIÓN PARA HOJA DE TARJETAS 2x2 */}
           <style>{`
             @media print {
@@ -136,7 +141,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
             <div className="p-5 border-b border-neutral-800 flex items-center justify-between no-print">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-amber-500 uppercase tracking-wider">
+                  <span className="text-xs font-bold text-brand uppercase tracking-wider">
                     Salón & Servicio
                   </span>
                   <span className="text-neutral-600 text-xs">•</span>
@@ -145,7 +150,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                   </span>
                 </div>
                 <h2 className="text-lg font-bold text-neutral-100 flex items-center gap-2 mt-0.5">
-                  <QrCodeIcon className="w-5 h-5 text-amber-400" />
+                  <QrCodeIcon className="w-5 h-5 text-brand" />
                   Tarjetas QR para Mesas de {restaurantName}
                 </h2>
                 <p className="text-xs text-neutral-400 mt-1">
@@ -157,7 +162,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                 <Button
                   onClick={handlePrint}
                   disabled={isGenerating || qrList.length === 0}
-                  className="bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-xs"
+                  className="bg-brand hover:bg-brand/90 text-brand-foreground font-bold text-xs shadow-xs"
                 >
                   <PrinterIcon className="w-3.5 h-3.5 mr-1.5" />
                   Mandar a Imprimir (A4 / Carta)
@@ -175,7 +180,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
             <div className="flex-1 overflow-y-auto p-6 bg-neutral-950/60">
               {isGenerating ? (
                 <div className="text-center py-16 text-neutral-400">
-                  <SparklesIcon className="w-8 h-8 mx-auto text-amber-400 animate-spin mb-3" />
+                  <SparklesIcon className="w-8 h-8 mx-auto text-brand animate-spin mb-3" />
                   <p className="text-sm font-semibold">Generando códigos QR de alta resolución...</p>
                 </div>
               ) : qrList.length === 0 ? (
@@ -190,11 +195,31 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
                       className="table-qr-card bg-neutral-900 border-2 border-dashed border-neutral-700/80 rounded-2xl p-6 text-center flex flex-col items-center justify-between shadow-md"
                     >
                       {/* HEADER TARJETA */}
-                      <div className="w-full pb-3 border-b border-neutral-800/80">
-                        <span className="text-[10px] tracking-widest uppercase font-extrabold text-amber-500 block">
+                      <div className="w-full pb-3 border-b border-neutral-800/80 flex flex-col items-center">
+                        {identity.logoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={identity.logoUrl}
+                            alt={restaurantName}
+                            className="w-10 h-10 rounded-lg object-cover mb-1.5 border border-brand/20"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-lg bg-neutral-950 text-white font-black text-xs flex items-center justify-center mb-1.5">
+                            {monogramOf(restaurantName)}
+                          </div>
+                        )}
+                        <span className="text-[10px] tracking-widest uppercase font-extrabold text-neutral-300 block">
                           {restaurantName}
                         </span>
-                        <h3 className="text-2xl font-black text-neutral-100 tracking-tight mt-0.5">
+                        {identity.slogan && (
+                          <p className="text-[9px] text-neutral-400 italic mt-0.5 max-w-[220px] truncate">
+                            &ldquo;{identity.slogan}&rdquo;
+                          </p>
+                        )}
+                        <h3
+                          className="text-2xl font-black text-neutral-100 tracking-tight mt-1"
+                          style={{ fontFamily: "var(--font-display-family)" }}
+                        >
                           MESA {item.tableNumber}
                         </h3>
                         <span className="text-[11px] text-neutral-400">

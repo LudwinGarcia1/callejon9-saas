@@ -110,7 +110,20 @@ public class PublicMenuController {
                     .map(ProductResponse::from)
                     .toList();
 
-            return new PublicCatalogResponse(tenant.getName(), tenant.getSlug(), categories, products);
+            return new PublicCatalogResponse(
+                    tenant.getName(),
+                    tenant.getSlug(),
+                    categories,
+                    products,
+                    tenant.getBrandHue(),
+                    tenant.getBrandChroma(),
+                    tenant.getBrandHueDark(),
+                    tenant.getBrandChromaDark(),
+                    tenant.getThemeMode(),
+                    tenant.getDisplayFont(),
+                    tenant.getSlogan(),
+                    tenant.getLogoUrl(),
+                    tenant.getBannerUrl());
         }));
     }
 

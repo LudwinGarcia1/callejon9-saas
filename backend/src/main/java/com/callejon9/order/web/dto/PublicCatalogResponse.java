@@ -8,5 +8,22 @@ public record PublicCatalogResponse(
         String restaurantName,
         String slug,
         List<CategoryResponse> categories,
-        List<ProductResponse> products) {
+        List<ProductResponse> products,
+        int brandHue,
+        double brandChroma,
+        int brandHueDark,
+        double brandChromaDark,
+        String themeMode,
+        String displayFont,
+        String slogan,
+        String logoUrl,
+        String bannerUrl) {
+
+    public PublicCatalogResponse(
+            String restaurantName,
+            String slug,
+            List<CategoryResponse> categories,
+            List<ProductResponse> products) {
+        this(restaurantName, slug, categories, products, 34, 0.13, 45, 0.14, "light", "serif", null, null, null);
+    }
 }

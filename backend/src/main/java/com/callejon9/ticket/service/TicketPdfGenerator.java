@@ -26,6 +26,10 @@ public class TicketPdfGenerator {
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 
     public byte[] generate(Ticket ticket, String restaurantName) {
+        return generate(ticket, restaurantName, null);
+    }
+
+    public byte[] generate(Ticket ticket, String restaurantName, String slogan) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Document document = new Document();
@@ -35,8 +39,12 @@ public class TicketPdfGenerator {
             Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16);
             Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 10);
             Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10);
+            Font sloganFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9);
 
             document.add(new Paragraph(restaurantName, titleFont));
+            if (slogan != null && !slogan.isBlank()) {
+                document.add(new Paragraph(slogan.trim(), sloganFont));
+            }
             document.add(new Paragraph("Folio: " + ticket.getFolio(), normalFont));
             document.add(new Paragraph("Fecha: " + DATE_FORMAT.format(ticket.getClosedAt()), normalFont));
             document.add(new Paragraph(" "));
