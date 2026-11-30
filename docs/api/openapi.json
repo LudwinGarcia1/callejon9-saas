@@ -330,6 +330,38 @@
         },
         "type" : "object"
       },
+      "CreatePlanRequest" : {
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "pattern" : "^[A-Z][A-Z0-9_]{1,39}$",
+            "type" : "string"
+          },
+          "maxTables" : {
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "maxUsers" : {
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "name" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "priceMonthly" : {
+            "minimum" : 0.0,
+            "type" : "number"
+          }
+        },
+        "required" : [ "maxTables", "maxUsers", "priceMonthly" ],
+        "type" : "object"
+      },
       "CreatePreferenceRequest" : {
         "properties" : {
           "tipPercent" : {
@@ -885,6 +917,40 @@
         },
         "type" : "object"
       },
+      "Overview" : {
+        "properties" : {
+          "activeRestaurants" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "byPlan" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PlanCount"
+            },
+            "type" : "array"
+          },
+          "inactiveRestaurants" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "monthlyRecurringRevenue" : {
+            "type" : "number"
+          },
+          "newLast30Days" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "restaurants" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "trialing" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseOrderSummaryResponse" : {
         "properties" : {
           "content" : {
@@ -917,6 +983,33 @@
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/SaleHistoryRow"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseTenantSummary" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TenantSummary"
             },
             "type" : "array"
           },
@@ -1030,6 +1123,51 @@
         },
         "type" : "object"
       },
+      "PlanCount" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "priceMonthly" : {
+            "type" : "number"
+          },
+          "restaurants" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PlanRequest" : {
+        "properties" : {
+          "maxTables" : {
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "maxUsers" : {
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "name" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "priceMonthly" : {
+            "minimum" : 0.0,
+            "type" : "number"
+          }
+        },
+        "required" : [ "maxTables", "maxUsers", "priceMonthly" ],
+        "type" : "object"
+      },
       "PlanView" : {
         "properties" : {
           "code" : {
@@ -1048,6 +1186,10 @@
           },
           "priceMonthly" : {
             "type" : "number"
+          },
+          "restaurants" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1372,6 +1514,33 @@
         },
         "type" : "object"
       },
+      "SubscriptionEntry" : {
+        "properties" : {
+          "canceledAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "currentPeriodEnd" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "planCode" : {
+            "type" : "string"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "PAST_DUE", "CANCELED", "TRIALING" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Summary" : {
         "properties" : {
           "apiClientRejections" : {
@@ -1484,6 +1653,84 @@
           },
           "traces" : {
             "$ref" : "#/components/schemas/Traces"
+          }
+        },
+        "type" : "object"
+      },
+      "TenantDetail" : {
+        "properties" : {
+          "history" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SubscriptionEntry"
+            },
+            "type" : "array"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/TenantSummary"
+          },
+          "timezone" : {
+            "type" : "string"
+          },
+          "usage" : {
+            "$ref" : "#/components/schemas/Usage"
+          }
+        },
+        "type" : "object"
+      },
+      "TenantPlanRequest" : {
+        "properties" : {
+          "planCode" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TenantStatusRequest" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active" ],
+        "type" : "object"
+      },
+      "TenantSummary" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "currentPeriodEnd" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "planCode" : {
+            "type" : "string"
+          },
+          "planName" : {
+            "type" : "string"
+          },
+          "priceMonthly" : {
+            "type" : "number"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "subscriptionStatus" : {
+            "enum" : [ "ACTIVE", "PAST_DUE", "CANCELED", "TRIALING" ],
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -1777,6 +2024,27 @@
         "required" : [ "active" ],
         "type" : "object"
       },
+      "Usage" : {
+        "properties" : {
+          "maxTables" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maxUsers" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tables" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "users" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "UserResponse" : {
         "properties" : {
           "active" : {
@@ -1957,7 +2225,7 @@
     },
     "/api/v1/cash-sessions" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "responses" : {
           "200" : {
             "content" : {
@@ -2139,7 +2407,7 @@
     },
     "/api/v1/categories" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "responses" : {
           "200" : {
             "content" : {
@@ -2158,7 +2426,7 @@
         "tags" : [ "category-controller" ]
       },
       "post" : {
-        "operationId" : "create_4",
+        "operationId" : "create_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2186,7 +2454,7 @@
     },
     "/api/v1/categories/{id}" : {
       "put" : {
-        "operationId" : "update_3",
+        "operationId" : "update_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2223,7 +2491,7 @@
     },
     "/api/v1/inventory/items" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "includeInactive",
@@ -2251,7 +2519,7 @@
         "tags" : [ "inventory-item-controller" ]
       },
       "post" : {
-        "operationId" : "create_3",
+        "operationId" : "create_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2314,7 +2582,7 @@
         "tags" : [ "inventory-item-controller" ]
       },
       "put" : {
-        "operationId" : "update_2",
+        "operationId" : "update_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2351,7 +2619,7 @@
     },
     "/api/v1/inventory/movements" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -2481,7 +2749,7 @@
     },
     "/api/v1/orders" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -2888,9 +3156,27 @@
         "tags" : [ "mercado-pago-controller" ]
       }
     },
+    "/api/v1/platform/overview" : {
+      "get" : {
+        "operationId" : "overview",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Overview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "platform-tenant-controller" ]
+      }
+    },
     "/api/v1/platform/plans" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -2900,6 +3186,68 @@
                     "$ref" : "#/components/schemas/PlanView"
                   },
                   "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "plan-controller" ]
+      },
+      "post" : {
+        "operationId" : "create_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreatePlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "plan-controller" ]
+      }
+    },
+    "/api/v1/platform/plans/{code}" : {
+      "put" : {
+        "operationId" : "update_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlanView"
                 }
               }
             },
@@ -2942,6 +3290,170 @@
           }
         },
         "tags" : [ "telemetry-controller" ]
+      }
+    },
+    "/api/v1/platform/tenants" : {
+      "get" : {
+        "operationId" : "list_9",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "search",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "active",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "plan",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseTenantSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "platform-tenant-controller" ]
+      }
+    },
+    "/api/v1/platform/tenants/{id}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TenantDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "platform-tenant-controller" ]
+      }
+    },
+    "/api/v1/platform/tenants/{id}/plan" : {
+      "put" : {
+        "operationId" : "changePlan",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TenantPlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TenantDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "platform-tenant-controller" ]
+      }
+    },
+    "/api/v1/platform/tenants/{id}/status" : {
+      "patch" : {
+        "operationId" : "setStatus",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TenantStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TenantDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "platform-tenant-controller" ]
       }
     },
     "/api/v1/products" : {
@@ -3523,7 +4035,7 @@
         "tags" : [ "restaurant-settings-controller" ]
       },
       "patch" : {
-        "operationId" : "update_4",
+        "operationId" : "update_5",
         "requestBody" : {
           "content" : {
             "application/json" : {

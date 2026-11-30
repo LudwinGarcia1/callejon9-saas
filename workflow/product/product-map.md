@@ -3,6 +3,7 @@
 | Capacidad | Backend | Frontend | Contrato principal |
 |---|---|---|---|
 | Alta de restaurante y planes | `platform/tenant`, `platform/plan` | `/signup`, `/platform` | `/api/v1/signup`, `/api/v1/platform/plans` |
+| Panel de plataforma (SUPER_ADMIN) | `platform/admin`, `platform/plan`, `platform/telemetry` | `/platform` | `/api/v1/platform/overview`, `/api/v1/platform/tenants`, `/api/v1/platform/plans`, `/api/v1/platform/telemetry` |
 | Sesión y autorización | `auth`, `tenancy` | `/login`, layout autenticado | `/api/v1/auth/*` |
 | Identidad del restaurante | `platform/tenant` | `/admin` | `/api/v1/tenants/current/branding` |
 | Personal | `user` | `/admin` | `/api/v1/users` |

@@ -272,7 +272,7 @@ Las que más importan:
 
 ### Implementado
 
-**Plataforma.** Alta de restaurantes con su suscripción, planes con límites que se aplican de verdad, y panel de super-administrador.
+**Plataforma.** Alta de restaurantes con su suscripción, planes con límites que se aplican de verdad, y panel de super-administrador: restaurantes con su plan, suscripción y uso; desactivar un restaurante (cierra al instante todas sus sesiones) y reactivarlo; cambiar de plan con historial, sin dejar a nadie por encima de sus límites; crear y editar planes; indicadores del negocio (restaurantes activos, ingreso mensual recurrente) y telemetría de Sentry.
 
 **Personal.** Alta de usuarios por rol —administrador, mesero, cocina, caja—, con baja lógica que deja a la persona fuera de inmediato. Un administrador no puede desactivarse a sí mismo ni dejar al restaurante sin ningún administrador activo.
 

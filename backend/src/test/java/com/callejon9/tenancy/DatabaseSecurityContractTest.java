@@ -70,13 +70,15 @@ class DatabaseSecurityContractTest {
      * Control plane, sin RLS. Cada privilegio responde a un uso real:
      * tenants se lee, se crea en el signup, se bloquea con SELECT ... FOR UPDATE
      * (que exige UPDATE) y se borra en la compensacion del onboarding; plans
-     * solo se lee; subscriptions se lee y se crea en el signup (su borrado en
-     * cascada lo ejecuta PostgreSQL como dueno de la tabla).
+     * se lee y el super administrador los crea y edita (V18), sin borrarlos;
+     * subscriptions se lee, se crea en el signup y se cierra al cambiar de plan
+     * (V18), sin borrarse (su borrado en cascada lo ejecuta PostgreSQL como
+     * dueno de la tabla).
      */
     private static final Map<String, Set<String>> CONTROL_PLANE_PRIVILEGES = Map.of(
             "tenants", FULL_DML,
-            "plans", Set.of("SELECT"),
-            "subscriptions", Set.of("SELECT", "INSERT"),
+            "plans", Set.of("SELECT", "INSERT", "UPDATE"),
+            "subscriptions", Set.of("SELECT", "INSERT", "UPDATE"),
             "flyway_schema_history", Set.of());
 
     /** Unica tabla de control plane que referencia un tenant sin estar bajo RLS. */
@@ -252,11 +254,10 @@ class DatabaseSecurityContractTest {
     }
 
     @Test
-    @DisplayName("el rol de runtime no puede alterar planes ni el historial de migraciones")
+    @DisplayName("el rol de runtime no puede borrar planes ni suscripciones ni tocar el historial de migraciones")
     void runtimeRoleCannotWriteCatalogOrMigrationHistory() {
-        assertPermissionDenied("UPDATE plans SET name = name WHERE code = 'FREE'");
         assertPermissionDenied("DELETE FROM plans WHERE false");
-        assertPermissionDenied("UPDATE subscriptions SET status = status WHERE false");
+        assertPermissionDenied("DELETE FROM subscriptions WHERE false");
         assertPermissionDenied("DELETE FROM flyway_schema_history WHERE false");
         assertPermissionDenied("SELECT count(*) FROM flyway_schema_history");
     }

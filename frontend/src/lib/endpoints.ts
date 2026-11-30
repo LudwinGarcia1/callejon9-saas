@@ -14,7 +14,18 @@ export const endpoints = {
     me: () => "/api/v1/auth/me",
   },
   platform: {
+    /** GET lista; POST crea. */
     plans: () => "/api/v1/platform/plans",
+    /** PUT: nombre, precio y limites. El codigo no cambia. */
+    plan: (code: string) => `/api/v1/platform/plans/${encodeURIComponent(code)}`,
+    overview: () => "/api/v1/platform/overview",
+    /** GET paginado: `search`, `active`, `plan`, `page`, `size`, `sort` (name, createdAt). */
+    tenants: () => "/api/v1/platform/tenants",
+    tenant: (tenantId: string) => `/api/v1/platform/tenants/${tenantId}`,
+    /** PATCH `{ active }`: desactivar revoca todas las sesiones del restaurante. */
+    tenantStatus: (tenantId: string) => `/api/v1/platform/tenants/${tenantId}/status`,
+    /** PUT `{ planCode }`: rechaza con 409 si el uso actual no cabe en el plan. */
+    tenantPlan: (tenantId: string) => `/api/v1/platform/tenants/${tenantId}/plan`,
     /** GET; query params `period` (24h, 7d, 30d) y `environment` (production, all). */
     telemetry: () => "/api/v1/platform/telemetry",
   },

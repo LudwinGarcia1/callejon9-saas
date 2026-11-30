@@ -60,6 +60,66 @@ export interface Plan {
   priceMonthly: number;
   maxUsers: number;
   maxTables: number;
+  /** Restaurantes con una suscripcion vigente (ACTIVE o TRIALING) en este plan. */
+  restaurants: number;
+}
+
+/** Cuerpo de PUT /api/v1/platform/plans/{code}; POST agrega `code`. */
+export interface PlanRequest {
+  name: string;
+  priceMonthly: number;
+  maxUsers: number;
+  maxTables: number;
+}
+
+export type SubscriptionStatus = "ACTIVE" | "TRIALING" | "PAST_DUE" | "CANCELED";
+
+export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
+  ACTIVE: "Activa",
+  TRIALING: "En prueba",
+  PAST_DUE: "Pago vencido",
+  CANCELED: "Cancelada",
+};
+
+/** Fila de GET /api/v1/platform/tenants. Plan y suscripcion son null si no tiene una vigente. */
+export interface PlatformTenantSummary {
+  id: string;
+  name: string;
+  slug: string;
+  active: boolean;
+  createdAt: string;
+  planCode: string | null;
+  planName: string | null;
+  priceMonthly: number | null;
+  subscriptionStatus: SubscriptionStatus | null;
+  currentPeriodEnd: string | null;
+}
+
+/** GET /api/v1/platform/tenants/{id}; tambien lo devuelven los cambios de estado y de plan. */
+export interface PlatformTenantDetail {
+  summary: PlatformTenantSummary;
+  timezone: string;
+  usage: { users: number; maxUsers: number; tables: number; maxTables: number };
+  history: Array<{
+    planCode: string | null;
+    planName: string | null;
+    status: SubscriptionStatus;
+    startedAt: string;
+    currentPeriodEnd: string | null;
+    canceledAt: string | null;
+  }>;
+}
+
+/** GET /api/v1/platform/overview */
+export interface PlatformOverview {
+  restaurants: number;
+  activeRestaurants: number;
+  inactiveRestaurants: number;
+  newLast30Days: number;
+  trialing: number;
+  /** Suma del precio mensual de las suscripciones ACTIVE; las de prueba no cuentan. */
+  monthlyRecurringRevenue: number;
+  byPlan: Array<{ code: string; name: string; priceMonthly: number; restaurants: number }>;
 }
 
 /** Periodos y entornos de GET /api/v1/platform/telemetry. */

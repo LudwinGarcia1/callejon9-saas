@@ -33,4 +33,17 @@
         <Package name="~com\.callejon9\.payment(\..*)?"/>
         <Bug pattern="CRLF_INJECTION_LOGS,REC_CATCH_EXCEPTION"/>
     </Match>
+    <!--
+      Panel de plataforma (SUPER_ADMIN): los logs de auditoria solo registran UUID
+      (actor, restaurante, plan) y un conteo de sesiones revocadas. Un UUID no puede
+      contener CR ni LF; FindSecBugs los marca porque llegan desde la ruta o el
+      principal autenticado. Cualquier valor de texto libre queda fuera de estos logs.
+    -->
+    <Match>
+        <Or>
+            <Class name="com.callejon9.platform.admin.service.PlatformTenantService"/>
+            <Class name="com.callejon9.platform.admin.service.PlatformPlanService"/>
+        </Or>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
+    </Match>
 </FindBugsFilter>
