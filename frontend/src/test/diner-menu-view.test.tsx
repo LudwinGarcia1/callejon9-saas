@@ -123,4 +123,54 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
       })
     );
   });
+
+  it("renderiza el layout editorial panorámico cuando la identidad del tenant lo define", async () => {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      restaurantName: "Parrilla del Norte",
+      slug: "parrilla-norte",
+      menuLayout: "editorial",
+      cornerRadius: "sharp",
+      surfaceMood: "obsidian",
+      categories: [{ id: "cat-1", name: "Cortes" }],
+      products: [
+        { id: "p-1", name: "Rib Eye Prime 400g", description: "Asado a la leña", price: 450, categoryId: "cat-1" },
+      ],
+    });
+
+    render(<DinerMenuView slug="parrilla-norte" tableNumber="12" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Parrilla del Norte")).toBeDefined();
+      expect(screen.getAllByText("Rib Eye Prime 400g").length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Asado a la leña/i).length).toBeGreaterThan(0);
+    });
+
+    get.mockRestore();
+  });
+
+  it("renderiza el layout bistró de alta densidad cuando la identidad del tenant lo define", async () => {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      restaurantName: "Café Bistró París",
+      slug: "cafe-bistro",
+      menuLayout: "bistro",
+      cornerRadius: "organic",
+      surfaceMood: "warm_paper",
+      categories: [{ id: "cat-cafe", name: "Cafetería" }],
+      products: [
+        { id: "p-croissant", name: "Croissant de Mantequilla", description: "Hojaldre artesanal francés", price: 65, categoryId: "cat-cafe" },
+      ],
+    });
+
+    render(<DinerMenuView slug="cafe-bistro" tableNumber="2" />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Café Bistró París")).toBeDefined();
+      expect(screen.getAllByText("Croissant de Mantequilla").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("$65.00").length).toBeGreaterThan(0);
+    });
+
+    get.mockRestore();
+  });
 });

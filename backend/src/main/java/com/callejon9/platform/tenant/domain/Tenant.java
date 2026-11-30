@@ -26,6 +26,9 @@ public class Tenant extends BaseEntity {
     public static final double DEFAULT_BRAND_CHROMA_DARK = 0.14;
     public static final String DEFAULT_THEME_MODE = "light";
     public static final String DEFAULT_DISPLAY_FONT = "serif";
+    public static final String DEFAULT_MENU_LAYOUT = "grid";
+    public static final String DEFAULT_CORNER_RADIUS = "organic";
+    public static final String DEFAULT_SURFACE_MOOD = "neutral";
 
     @Column(nullable = false, length = 160)
     private String name;
@@ -75,15 +78,30 @@ public class Tenant extends BaseEntity {
     @Builder.Default
     private String displayFont = DEFAULT_DISPLAY_FONT;
 
+    /** Arquetipo de presentacion del menu: 'grid', 'editorial' o 'bistro'. */
+    @Column(name = "menu_layout", nullable = false, length = 32)
+    @Builder.Default
+    private String menuLayout = DEFAULT_MENU_LAYOUT;
+
+    /** Estilo de contornos: 'organic', 'classic' o 'sharp'. */
+    @Column(name = "corner_radius", nullable = false, length = 32)
+    @Builder.Default
+    private String cornerRadius = DEFAULT_CORNER_RADIUS;
+
+    /** Atmosfera de fondo: 'neutral', 'warm_paper' u 'obsidian'. */
+    @Column(name = "surface_mood", nullable = false, length = 32)
+    @Builder.Default
+    private String surfaceMood = DEFAULT_SURFACE_MOOD;
+
     /** Eslogan o frase representativa del restaurante para comensales. */
     @Column(length = 200)
     private String slogan;
 
-    /** URL del logotipo oficial del restaurante. */
-    @Column(name = "logo_url", length = 512)
+    /** URL o data-uri del logotipo oficial del restaurante. */
+    @Column(name = "logo_url", columnDefinition = "text")
     private String logoUrl;
 
-    /** URL de la imagen de portada/banner para el menu digital QR. */
-    @Column(name = "banner_url", length = 512)
+    /** URL o data-uri de la imagen de portada/banner para el menu digital QR. */
+    @Column(name = "banner_url", columnDefinition = "text")
     private String bannerUrl;
 }

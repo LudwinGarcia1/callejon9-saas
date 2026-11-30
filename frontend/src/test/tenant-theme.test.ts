@@ -33,4 +33,20 @@ describe("tenant branding boundaries", () => {
     expect(monogramOf(" ")).toBe("C");
     expect(monogramOf(undefined)).toBe("C");
   });
+
+  it("resolves advanced branding layout, radius and mood with defaults", () => {
+    const custom = resolveIdentity({
+      menuLayout: "editorial",
+      cornerRadius: "sharp",
+      surfaceMood: "obsidian",
+    });
+    expect(custom).toMatchObject({
+      menuLayout: "editorial",
+      cornerRadius: "sharp",
+      surfaceMood: "obsidian",
+    });
+    expect(identityStyle(custom)).toMatchObject({
+      "--card-radius": "0.25rem",
+    });
+  });
 });

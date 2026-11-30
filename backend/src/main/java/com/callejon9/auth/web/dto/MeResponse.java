@@ -18,6 +18,9 @@ public record MeResponse(
         double brandChromaDark,
         String themeMode,
         String displayFont,
+        String menuLayout,
+        String cornerRadius,
+        String surfaceMood,
         String slogan,
         String logoUrl,
         String bannerUrl) {

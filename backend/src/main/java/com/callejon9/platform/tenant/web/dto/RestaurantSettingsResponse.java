@@ -13,6 +13,9 @@ public record RestaurantSettingsResponse(
         double brandChromaDark,
         String themeMode,
         String displayFont,
+        String menuLayout,
+        String cornerRadius,
+        String surfaceMood,
         String slogan,
         String logoUrl,
         String bannerUrl) {
@@ -28,6 +31,9 @@ public record RestaurantSettingsResponse(
                 tenant.getBrandChromaDark(),
                 tenant.getThemeMode(),
                 tenant.getDisplayFont(),
+                tenant.getMenuLayout(),
+                tenant.getCornerRadius(),
+                tenant.getSurfaceMood(),
                 tenant.getSlogan(),
                 tenant.getLogoUrl(),
                 tenant.getBannerUrl());

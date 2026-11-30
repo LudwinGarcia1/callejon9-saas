@@ -24,10 +24,14 @@ export default async function DinerRestaurantPage({ params }: PageProps) {
           <img
             src={identity.logoUrl}
             alt={displayName}
-            className="w-16 h-16 rounded-2xl object-cover mx-auto border border-brand/30 shadow-lg shadow-brand/15"
+            style={{ borderRadius: "var(--card-radius)" }}
+            className="w-16 h-16 object-cover mx-auto border border-brand/30 shadow-lg shadow-brand/15"
           />
         ) : (
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand/15 text-brand border border-brand/30 mb-2 shadow-lg shadow-brand/15 font-black text-xl">
+          <div
+            style={{ borderRadius: "var(--card-radius)" }}
+            className="inline-flex items-center justify-center w-16 h-16 bg-brand/15 text-brand border border-brand/30 mb-2 shadow-lg shadow-brand/15 font-black text-xl"
+          >
             {monogramOf(displayName) || <UtensilsIcon className="w-8 h-8" />}
           </div>
         )}
@@ -66,7 +70,8 @@ export default async function DinerRestaurantPage({ params }: PageProps) {
             <Link
               key={tableNum}
               href={`/m/${slug}/${tableNum}`}
-              className="group flex flex-col items-center justify-center p-4 rounded-2xl bg-neutral-900/90 border border-neutral-800 hover:border-brand/80 hover:bg-neutral-850 hover:shadow-lg hover:shadow-brand/10 transition-all text-center active:scale-95"
+              style={{ borderRadius: "var(--card-radius)" }}
+              className="group flex flex-col items-center justify-center p-4 bg-neutral-900/90 border border-neutral-800 hover:border-brand/80 hover:bg-neutral-850 hover:shadow-lg hover:shadow-brand/10 transition-all text-center active:scale-95"
             >
               <span className="text-xs text-neutral-400 group-hover:text-brand font-medium transition-colors">Mesa</span>
               <span className="text-2xl font-black text-neutral-100 group-hover:text-white transition-colors">{tableNum}</span>

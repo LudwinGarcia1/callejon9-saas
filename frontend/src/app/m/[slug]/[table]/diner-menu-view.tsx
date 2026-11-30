@@ -70,6 +70,9 @@ interface PublicCatalogApiResponse {
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  menuLayout?: "grid" | "editorial" | "bistro";
+  cornerRadius?: "organic" | "classic" | "sharp";
+  surfaceMood?: "neutral" | "warm_paper" | "obsidian";
 }
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = [
@@ -542,14 +545,45 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     }
   };
 
+  const mood = identity.surfaceMood || "neutral";
+  const moodClasses = useMemo(() => {
+    if (mood === "warm_paper") {
+      return {
+        root: isLight ? "bg-[#faf6ee] text-[#2c241d]" : "bg-[#141210] text-[#f4eee6]",
+        header: isLight ? "bg-[#faf6ee]/95 border-[#e8dfcf] text-[#2c241d]" : "bg-[#1a1714]/95 border-[#2e2620] text-[#f4eee6]",
+        card: isLight ? "bg-[#fffdf9] border-[#e8dfcf] shadow-sm hover:border-brand/60" : "bg-[#1c1815] border-[#2e2620] shadow-md hover:border-brand/50",
+        featured: isLight ? "bg-gradient-to-r from-brand/10 via-[#fffdf9] to-[#faf6ee] border-brand/30 hover:border-brand/50 shadow-sm" : "bg-gradient-to-r from-brand/20 via-[#1c1815] to-[#141210] border-brand/30 hover:border-brand/60",
+        drawer: isLight ? "bg-[#fffdf9] border-[#e8dfcf] text-[#2c241d]" : "bg-[#1c1815] border-[#2e2620] text-[#f4eee6]",
+        subcard: isLight ? "bg-[#faf6ee] border-[#e8dfcf]" : "bg-[#141210] border-[#2e2620]",
+      };
+    }
+    if (mood === "obsidian") {
+      return {
+        root: isLight ? "bg-white text-neutral-950" : "bg-[#060607] text-neutral-100",
+        header: isLight ? "bg-white/95 border-neutral-200 text-neutral-950" : "bg-[#0c0c0e]/95 border-neutral-800 text-neutral-100",
+        card: isLight ? "bg-white border-neutral-200 shadow-sm hover:border-brand/70" : "bg-[#0f0f12] border-neutral-800/80 shadow-md hover:border-brand/50",
+        featured: isLight ? "bg-gradient-to-r from-brand/10 via-white to-neutral-50 border-brand/30 hover:border-brand/50 shadow-sm" : "bg-gradient-to-r from-brand/20 via-[#0f0f12] to-[#060607] border-brand/30 hover:border-brand/60",
+        drawer: isLight ? "bg-white border-neutral-200 text-neutral-950" : "bg-[#0f0f12] border-neutral-800 text-neutral-100",
+        subcard: isLight ? "bg-neutral-50 border-neutral-200" : "bg-[#070709] border-neutral-800",
+      };
+    }
+    // neutral
+    return {
+      root: isLight ? "bg-[#faf7f2] text-stone-900" : "bg-neutral-950 text-neutral-100",
+      header: isLight ? "bg-[#faf7f2]/95 border-stone-200/90 shadow-sm" : "bg-neutral-900/90 border-neutral-800/80 shadow-lg shadow-black/40",
+      card: isLight ? "bg-white border-stone-200/90 hover:border-brand/60 shadow-sm hover:shadow-md hover:shadow-stone-200" : "bg-gradient-to-br from-neutral-900/90 to-neutral-900/50 border-neutral-800/80 hover:border-brand/40 shadow-md hover:shadow-xl hover:shadow-black/50",
+      featured: isLight ? "bg-gradient-to-r from-brand/10 via-stone-50 to-white border-brand/30 hover:border-brand/50 shadow-stone-200/50" : "bg-gradient-to-r from-brand/20 via-neutral-900 to-neutral-900 border-brand/30 hover:border-brand/60",
+      drawer: isLight ? "bg-white border-stone-200 text-stone-900" : "bg-neutral-900 border-neutral-800 text-neutral-100",
+      subcard: isLight ? "bg-stone-50 border-stone-200" : "bg-neutral-950/70 border-neutral-800/80",
+    };
+  }, [mood, isLight]);
+
   return (
     <div
       style={identityStyle(identity)}
       className={cn(
-        "min-h-screen flex flex-col pb-32 max-w-4xl mx-auto shadow-2xl transition-colors duration-200",
-        isLight
-          ? "bg-[#faf7f2] text-stone-900 selection:bg-brand selection:text-brand-foreground"
-          : "bg-neutral-950 text-neutral-100 selection:bg-brand selection:text-brand-foreground"
+        "min-h-screen flex flex-col pb-32 max-w-4xl mx-auto shadow-2xl transition-colors duration-200 selection:bg-brand selection:text-brand-foreground",
+        moodClasses.root
       )}
     >
       {/* Portada / Banner si está configurado */}
@@ -571,9 +605,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       <header
         className={cn(
           "relative sticky top-0 z-30 backdrop-blur-xl border-b px-4 pt-4 pb-3.5 sm:px-6 transition-colors duration-200",
-          isLight
-            ? "bg-[#faf7f2]/95 border-stone-200/90 shadow-sm"
-            : "bg-neutral-900/90 border-neutral-800/80 shadow-lg shadow-black/40"
+          moodClasses.header
         )}
       >
         {/* Ambient Glow derivado de la marca */}
@@ -873,15 +905,17 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         <section className="mx-4 mt-4">
           <div
             onClick={() => handleOpenDetail(featuredItem)}
+            style={{ borderRadius: "var(--card-radius)" }}
             className={cn(
-              "group relative overflow-hidden rounded-3xl border p-4 shadow-xl cursor-pointer transition-all",
-              isLight
-                ? "bg-gradient-to-r from-brand/10 via-stone-50 to-white border-brand/30 hover:border-brand/50 shadow-stone-200/50"
-                : "bg-gradient-to-r from-brand/20 via-neutral-900 to-neutral-900 border-brand/30 hover:border-brand/60"
+              "group relative overflow-hidden border p-4 shadow-xl cursor-pointer transition-all",
+              moodClasses.featured
             )}
           >
             <div className="flex flex-col sm:flex-row gap-4 items-center">
-              <div className="relative w-full sm:w-44 h-36 sm:h-32 flex-shrink-0 rounded-2xl overflow-hidden bg-neutral-800 shadow-md">
+              <div
+                style={{ borderRadius: "calc(var(--card-radius) * 0.7)" }}
+                className="relative w-full sm:w-44 h-36 sm:h-32 flex-shrink-0 overflow-hidden bg-neutral-800 shadow-md"
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={getFoodVisual(featuredItem.name, featuredItem.categoryName).image}
@@ -986,28 +1020,64 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         </div>
 
         {isLoadingCatalog ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {[1, 2, 3, 4].map((n) => (
-              <div
-                key={n}
-                className={cn(
-                  "p-3.5 rounded-3xl border animate-pulse flex gap-3.5 items-center",
-                  isLight ? "bg-stone-100 border-stone-200" : "bg-neutral-900/40 border-neutral-800/60"
-                )}
-              >
-                <div className="flex-1 space-y-2.5">
-                  <div className={cn("h-4 rounded-lg w-2/3", isLight ? "bg-stone-200" : "bg-neutral-800")} />
-                  <div className={cn("h-3 rounded-lg w-5/6", isLight ? "bg-stone-200/70" : "bg-neutral-800/60")} />
-                  <div className={cn("h-5 rounded-lg w-20", isLight ? "bg-stone-200/50" : "bg-neutral-800/40")} />
+          identity.menuLayout === "editorial" ? (
+            <div className="space-y-4">
+              {[1, 2].map((n) => (
+                <div
+                  key={n}
+                  style={{ borderRadius: "var(--card-radius)" }}
+                  className={cn("border animate-pulse overflow-hidden", isLight ? "bg-stone-100 border-stone-200" : "bg-neutral-900/40 border-neutral-800/60")}
+                >
+                  <div className={cn("h-44 w-full", isLight ? "bg-stone-200" : "bg-neutral-800")} />
+                  <div className="p-4 space-y-2.5">
+                    <div className={cn("h-4 rounded-lg w-1/3", isLight ? "bg-stone-200" : "bg-neutral-800")} />
+                    <div className={cn("h-3 rounded-lg w-2/3", isLight ? "bg-stone-200/70" : "bg-neutral-800/60")} />
+                  </div>
                 </div>
-                <div className={cn("w-24 h-24 rounded-2xl flex-shrink-0", isLight ? "bg-stone-200" : "bg-neutral-800/70")} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : identity.menuLayout === "bistro" ? (
+            <div className="space-y-2">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  style={{ borderRadius: "var(--card-radius)" }}
+                  className={cn("p-3 border animate-pulse flex items-center gap-3", isLight ? "bg-stone-100 border-stone-200" : "bg-neutral-900/40 border-neutral-800/60")}
+                >
+                  <div className={cn("w-16 h-16 rounded-xl shrink-0", isLight ? "bg-stone-200" : "bg-neutral-800/70")} />
+                  <div className="flex-1 space-y-2">
+                    <div className={cn("h-3.5 rounded w-1/2", isLight ? "bg-stone-200" : "bg-neutral-800")} />
+                    <div className={cn("h-2.5 rounded w-3/4", isLight ? "bg-stone-200/70" : "bg-neutral-800/60")} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  style={{ borderRadius: "var(--card-radius)" }}
+                  className={cn(
+                    "p-3.5 border animate-pulse flex gap-3.5 items-center",
+                    isLight ? "bg-stone-100 border-stone-200" : "bg-neutral-900/40 border-neutral-800/60"
+                  )}
+                >
+                  <div className="flex-1 space-y-2.5">
+                    <div className={cn("h-4 rounded-lg w-2/3", isLight ? "bg-stone-200" : "bg-neutral-800")} />
+                    <div className={cn("h-3 rounded-lg w-5/6", isLight ? "bg-stone-200/70" : "bg-neutral-800/60")} />
+                    <div className={cn("h-5 rounded-lg w-20", isLight ? "bg-stone-200/50" : "bg-neutral-800/40")} />
+                  </div>
+                  <div className={cn("w-24 h-24 rounded-2xl flex-shrink-0", isLight ? "bg-stone-200" : "bg-neutral-800/70")} />
+                </div>
+              ))}
+            </div>
+          )
         ) : filteredItems.length === 0 ? (
           <div
+            style={{ borderRadius: "var(--card-radius)" }}
             className={cn(
-              "text-center py-16 rounded-3xl border",
+              "text-center py-16 border",
               isLight ? "bg-white border-stone-200 text-stone-500" : "bg-neutral-900/30 border-neutral-900 text-neutral-500"
             )}
           >
@@ -1015,7 +1085,277 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             <p className={cn("text-sm font-semibold", isLight ? "text-stone-800" : "text-neutral-300")}>No encontramos platillos disponibles</p>
             <p className={cn("text-xs mt-0.5", isLight ? "text-stone-500" : "text-neutral-500")}>Intenta con otra búsqueda o selecciona otra categoría.</p>
           </div>
+        ) : identity.menuLayout === "editorial" ? (
+          /* =========================================================================
+             ARQUETIPO EDITORIAL: Portadas panorámicas cinematográficas, gran impacto
+             ========================================================================= */
+          <div className="space-y-4">
+            {filteredItems.map((item) => {
+              const inCart = cart.find((l) => l.item.id === item.id);
+              const qty = inCart ? inCart.quantity : 0;
+              const visual = getFoodVisual(item.name, item.categoryName);
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => handleOpenDetail(item)}
+                  style={{ borderRadius: "var(--card-radius)" }}
+                  className={cn(
+                    "group relative overflow-hidden border transition-all duration-200 cursor-pointer shadow-md",
+                    moodClasses.card
+                  )}
+                >
+                  {/* Foto Panorámica Editorial */}
+                  <div className="relative h-44 sm:h-56 w-full overflow-hidden bg-neutral-900">
+                    <img
+                      src={visual.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+
+                    {/* Badges Flotantes sobre la Imagen */}
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
+                      {item.popular && (
+                        <Badge className="bg-brand text-brand-foreground font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
+                          <SparklesIcon className="w-3 h-3" /> Popular
+                        </Badge>
+                      )}
+                      {item.spicy && (
+                        <Badge className="bg-red-500 text-white font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
+                          <FlameIcon className="w-3 h-3" /> Picante
+                        </Badge>
+                      )}
+                      {visual.prepTime && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-900/80 backdrop-blur text-neutral-200 border border-neutral-700/60 shadow">
+                          ⏱️ ~{visual.prepTime}
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="absolute bottom-2.5 right-3 text-lg filter drop-shadow">
+                      {visual.emoji}
+                    </span>
+                  </div>
+
+                  {/* Cuerpo Editorial */}
+                  <div className="p-4 sm:p-5 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3
+                          className={cn(
+                            "text-base sm:text-xl font-black transition-colors leading-snug",
+                            isLight ? "text-stone-900 group-hover:text-brand" : "text-white group-hover:text-brand"
+                          )}
+                          style={{ fontFamily: "var(--font-display-family)" }}
+                        >
+                          {item.name}
+                        </h3>
+                        <span className="text-base sm:text-xl font-black text-brand shrink-0">
+                          ${item.price.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">MXN</span>
+                        </span>
+                      </div>
+
+                      <p
+                        className={cn(
+                          "text-xs sm:text-sm mt-1.5 line-clamp-2 leading-relaxed",
+                          isLight ? "text-stone-600" : "text-neutral-400"
+                        )}
+                      >
+                        {item.description || "Ingredientes seleccionados, preparado al momento para tu mesa."}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-border/50 flex items-center justify-between">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {item.categoryName}
+                      </span>
+
+                      {qty === 0 ? (
+                        <Button
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAddToCart(item);
+                          }}
+                          className="h-8 px-4 rounded-xl bg-brand hover:bg-brand/90 text-brand-foreground font-black text-xs shadow-md shadow-brand/20 active:scale-95 transition-all flex items-center gap-1"
+                        >
+                          <PlusIcon className="w-3.5 h-3.5 mr-1" /> Agregar a la orden
+                        </Button>
+                      ) : (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className={cn(
+                            "flex items-center gap-2 p-1 rounded-xl border shadow-md",
+                            isLight ? "bg-stone-100 border-brand/40" : "bg-neutral-950 border-brand/50"
+                          )}
+                        >
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDecrement(item.id);
+                            }}
+                            className={cn(
+                              "w-7 h-7 flex items-center justify-center rounded-lg active:scale-90 font-bold",
+                              isLight ? "bg-stone-200 hover:bg-stone-300 text-stone-800" : "bg-neutral-800 hover:bg-neutral-700 text-neutral-200"
+                            )}
+                          >
+                            <MinusIcon className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-xs font-black px-2 text-brand">
+                            {qty}
+                          </span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddToCart(item);
+                            }}
+                            className="w-7 h-7 flex items-center justify-center rounded-lg bg-brand hover:bg-brand/90 text-brand-foreground active:scale-90 font-black"
+                          >
+                            <PlusIcon className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : identity.menuLayout === "bistro" ? (
+          /* =========================================================================
+             ARQUETIPO BISTRÓ: Lista compacta, elegante y de alta densidad para scanning
+             ========================================================================= */
+          <div className="space-y-2">
+            {filteredItems.map((item) => {
+              const inCart = cart.find((l) => l.item.id === item.id);
+              const qty = inCart ? inCart.quantity : 0;
+              const visual = getFoodVisual(item.name, item.categoryName);
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => handleOpenDetail(item)}
+                  style={{ borderRadius: "var(--card-radius)" }}
+                  className={cn(
+                    "group relative p-2.5 sm:p-3 border transition-all duration-200 flex items-center justify-between gap-3 cursor-pointer shadow-xs",
+                    moodClasses.card
+                  )}
+                >
+                  {/* Miniatura cuadrada */}
+                  <div
+                    style={{ borderRadius: "calc(var(--card-radius) * 0.6)" }}
+                    className="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-neutral-800 border border-border/40 shadow-xs"
+                  >
+                    <img
+                      src={visual.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                    <span className="absolute bottom-0.5 right-0.5 text-xs filter drop-shadow">
+                      {visual.emoji}
+                    </span>
+                  </div>
+
+                  {/* Información central con título y descripción */}
+                  <div className="flex-1 min-w-0 pr-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3
+                        className={cn(
+                          "text-xs sm:text-sm font-bold truncate transition-colors",
+                          isLight ? "text-stone-900 group-hover:text-brand" : "text-white group-hover:text-brand"
+                        )}
+                        style={{ fontFamily: "var(--font-display-family)" }}
+                      >
+                        {item.name}
+                      </h3>
+                      {item.popular && (
+                        <span className="text-[9px] font-black text-brand bg-brand/10 border border-brand/20 px-1.5 rounded">
+                          ★ Top
+                        </span>
+                      )}
+                      {item.spicy && (
+                        <span className="text-[9px] font-black text-red-500 bg-red-500/10 border border-red-500/20 px-1.5 rounded">
+                          🌶️
+                        </span>
+                      )}
+                    </div>
+
+                    <p
+                      className={cn(
+                        "text-[11px] truncate mt-0.5",
+                        isLight ? "text-stone-500" : "text-neutral-400"
+                      )}
+                    >
+                      {item.description || "Receta artesanal fresca."}
+                    </p>
+                  </div>
+
+                  {/* Precio y Acción rápida */}
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-xs sm:text-sm font-black text-brand text-right">
+                      ${item.price.toFixed(2)}
+                    </span>
+
+                    {qty === 0 ? (
+                      <Button
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddToCart(item);
+                        }}
+                        style={{ borderRadius: "calc(var(--card-radius) * 0.6)" }}
+                        className="h-8 px-2.5 bg-brand hover:bg-brand/90 text-brand-foreground font-black text-xs shadow-xs active:scale-90 transition-all flex items-center gap-1"
+                      >
+                        <PlusIcon className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Agregar</span>
+                      </Button>
+                    ) : (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ borderRadius: "calc(var(--card-radius) * 0.6)" }}
+                        className={cn(
+                          "flex items-center gap-1 p-0.5 border shadow-xs",
+                          isLight ? "bg-stone-100 border-brand/40" : "bg-neutral-950 border-brand/50"
+                        )}
+                      >
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDecrement(item.id);
+                          }}
+                          className={cn(
+                            "w-6 h-6 flex items-center justify-center rounded active:scale-90",
+                            isLight ? "bg-stone-200 text-stone-800" : "bg-neutral-800 text-neutral-200"
+                          )}
+                        >
+                          <MinusIcon className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs font-black px-1 text-brand">
+                          {qty}
+                        </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAddToCart(item);
+                          }}
+                          className="w-6 h-6 flex items-center justify-center rounded bg-brand text-brand-foreground font-black active:scale-90"
+                        >
+                          <PlusIcon className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
+          /* =========================================================================
+             ARQUETIPO GRID: Cuadrícula interactiva de 2 columnas balanceada
+             ========================================================================= */
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {filteredItems.map((item) => {
               const inCart = cart.find((l) => l.item.id === item.id);
@@ -1026,11 +1366,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 <div
                   key={item.id}
                   onClick={() => handleOpenDetail(item)}
+                  style={{ borderRadius: "var(--card-radius)" }}
                   className={cn(
-                    "group relative p-3.5 rounded-3xl border transition-all duration-200 flex gap-3.5 items-stretch cursor-pointer",
-                    isLight
-                      ? "bg-white border-stone-200/90 hover:border-brand/60 shadow-sm hover:shadow-md hover:shadow-stone-200"
-                      : "bg-gradient-to-br from-neutral-900/90 to-neutral-900/50 border-neutral-800/80 hover:border-brand/40 shadow-md hover:shadow-xl hover:shadow-black/50"
+                    "group relative p-3.5 border transition-all duration-200 flex gap-3.5 items-stretch cursor-pointer",
+                    moodClasses.card
                   )}
                 >
                   {/* COLUMNA DETALLES */}
@@ -1153,8 +1492,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                   {/* COLUMNA FOTOGRAFÍA GASTRONÓMICA */}
                   <div
+                    style={{ borderRadius: "calc(var(--card-radius) * 0.7)" }}
                     className={cn(
-                      "relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-2xl overflow-hidden border shadow-md self-center",
+                      "relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 overflow-hidden border shadow-md self-center",
                       isLight ? "bg-stone-100 border-stone-200" : "bg-neutral-800 border-neutral-700/60"
                     )}
                   >
@@ -1205,9 +1545,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       {isCartOpen && (
         <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4">
           <div
+            style={{ borderRadius: "var(--card-radius)" }}
             className={cn(
-              "border-t sm:border rounded-t-3xl sm:rounded-3xl p-5 max-w-lg w-full mx-auto max-h-[85vh] flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200",
-              isLight ? "bg-white border-stone-200 text-stone-900" : "bg-neutral-900 border-neutral-800 text-neutral-100"
+              "border-t sm:border p-5 max-w-lg w-full mx-auto max-h-[85vh] flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200",
+              moodClasses.drawer
             )}
           >
             <div className={cn("flex items-center justify-between pb-3 border-b", isLight ? "border-stone-200" : "border-neutral-800")}>
@@ -1368,9 +1709,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       {isBillOpen && (
         <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4">
           <div
+            style={{ borderRadius: "var(--card-radius)" }}
             className={cn(
-              "border-t sm:border rounded-t-3xl sm:rounded-3xl p-5 max-w-lg w-full mx-auto max-h-[85vh] flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200",
-              isLight ? "bg-white border-stone-200 text-stone-900" : "bg-neutral-900 border-neutral-800 text-neutral-100"
+              "border-t sm:border p-5 max-w-lg w-full mx-auto max-h-[85vh] flex flex-col shadow-2xl animate-in slide-in-from-bottom duration-200",
+              moodClasses.drawer
             )}
           >
             <div className={cn("flex items-center justify-between pb-3 border-b", isLight ? "border-stone-200" : "border-neutral-800")}>
@@ -1521,9 +1863,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         return (
           <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4">
             <div
+              style={{ borderRadius: "var(--card-radius)" }}
               className={cn(
-                "border-t sm:border rounded-t-3xl sm:rounded-3xl max-w-lg w-full mx-auto max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in slide-in-from-bottom duration-200",
-                isLight ? "bg-white border-stone-200 text-stone-900" : "bg-neutral-900 border-neutral-800 text-neutral-100"
+                "border-t sm:border max-w-lg w-full mx-auto max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in slide-in-from-bottom duration-200",
+                moodClasses.drawer
               )}
             >
               {/* IMAGEN DE ALTA DEFINICIÓN DEL PLATILLO */}

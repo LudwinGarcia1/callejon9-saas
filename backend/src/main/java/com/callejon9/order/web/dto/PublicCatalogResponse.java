@@ -15,6 +15,9 @@ public record PublicCatalogResponse(
         double brandChromaDark,
         String themeMode,
         String displayFont,
+        String menuLayout,
+        String cornerRadius,
+        String surfaceMood,
         String slogan,
         String logoUrl,
         String bannerUrl) {
@@ -24,6 +27,6 @@ public record PublicCatalogResponse(
             String slug,
             List<CategoryResponse> categories,
             List<ProductResponse> products) {
-        this(restaurantName, slug, categories, products, 34, 0.13, 45, 0.14, "light", "serif", null, null, null);
+        this(restaurantName, slug, categories, products, 34, 0.13, 45, 0.14, "light", "serif", "grid", "organic", "neutral", null, null, null);
     }
 }

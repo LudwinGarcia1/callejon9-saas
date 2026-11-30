@@ -35,6 +35,9 @@ const mockSettings: RestaurantSettingsResponse = {
   brandChromaDark: 0.14,
   themeMode: "light",
   displayFont: "serif",
+  menuLayout: "grid",
+  cornerRadius: "organic",
+  surfaceMood: "neutral",
   slogan: "Cortes de leña",
   logoUrl: null,
   bannerUrl: null,
@@ -58,6 +61,42 @@ describe("Personalizador de Identidad de Marca (CAL-180)", () => {
     expect(screen.getByText("Identidad y Estética del Restaurante")).toBeTruthy();
     expect(screen.getByText(/Hue: 34°/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar identidad de marca" })).toHaveProperty("disabled", true);
+  });
+
+  it("permite cambiar el arquetipo de layout, radio y atmósfera de fondo", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      ...mockSettings,
+      menuLayout: "editorial",
+      cornerRadius: "sharp",
+      surfaceMood: "obsidian",
+    });
+
+    mount(mockSettings);
+
+    const editorialLayout = screen.getByRole("button", { name: /Editorial Gourmet/ });
+    fireEvent.click(editorialLayout);
+
+    const sharpRadius = screen.getByRole("button", { name: /Vanguardista/ });
+    fireEvent.click(sharpRadius);
+
+    const obsidianMood = screen.getByRole("button", { name: /Obsidiana Nocturna/ });
+    fireEvent.click(obsidianMood);
+
+    const saveButton = screen.getByRole("button", { name: "Guardar identidad de marca" });
+    expect(saveButton).toHaveProperty("disabled", false);
+
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        "/api/v1/settings",
+        expect.objectContaining({
+          menuLayout: "editorial",
+          cornerRadius: "sharp",
+          surfaceMood: "obsidian",
+        }),
+      );
+    });
   });
 
   it("al seleccionar un preset actualiza el borrador y permite guardar", async () => {

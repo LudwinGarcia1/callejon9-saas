@@ -20,11 +20,14 @@ public record UpdateRestaurantSettingsRequest(
         @DecimalMin("0.0") @DecimalMax("0.4") Double brandChromaDark,
         @Pattern(regexp = "^(light|dark)$", message = "themeMode debe ser 'light' o 'dark'") String themeMode,
         @Pattern(regexp = "^(serif|grotesk|sans)$", message = "displayFont debe ser 'serif', 'grotesk' o 'sans'") String displayFont,
+        @Pattern(regexp = "^(grid|editorial|bistro)$", message = "menuLayout debe ser 'grid', 'editorial' o 'bistro'") String menuLayout,
+        @Pattern(regexp = "^(organic|classic|sharp)$", message = "cornerRadius debe ser 'organic', 'classic' o 'sharp'") String cornerRadius,
+        @Pattern(regexp = "^(neutral|warm_paper|obsidian)$", message = "surfaceMood debe ser 'neutral', 'warm_paper' u 'obsidian'") String surfaceMood,
         @Size(max = 200) String slogan,
-        @Size(max = 512) String logoUrl,
-        @Size(max = 512) String bannerUrl) {
+        @Size(max = 2_000_000, message = "logoUrl no puede exceder 2MB") String logoUrl,
+        @Size(max = 2_000_000, message = "bannerUrl no puede exceder 2MB") String bannerUrl) {
 
     public UpdateRestaurantSettingsRequest(String timezone) {
-        this(timezone, null, null, null, null, null, null, null, null, null);
+        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

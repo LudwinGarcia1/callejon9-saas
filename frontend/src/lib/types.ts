@@ -256,6 +256,9 @@ export interface SessionResponse {
   brandChromaDark?: number;
   themeMode?: "light" | "dark";
   displayFont?: "serif" | "grotesk" | "sans";
+  menuLayout?: "grid" | "editorial" | "bistro";
+  cornerRadius?: "organic" | "classic" | "sharp";
+  surfaceMood?: "neutral" | "warm_paper" | "obsidian";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
@@ -272,6 +275,9 @@ export interface RestaurantSettingsResponse {
   brandChromaDark: number;
   themeMode: "light" | "dark";
   displayFont: "serif" | "grotesk" | "sans";
+  menuLayout: "grid" | "editorial" | "bistro";
+  cornerRadius: "organic" | "classic" | "sharp";
+  surfaceMood: "neutral" | "warm_paper" | "obsidian";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
@@ -286,6 +292,9 @@ export interface UpdateRestaurantSettingsRequest {
   brandChromaDark?: number;
   themeMode?: "light" | "dark";
   displayFont?: "serif" | "grotesk" | "sans";
+  menuLayout?: "grid" | "editorial" | "bistro";
+  cornerRadius?: "organic" | "classic" | "sharp";
+  surfaceMood?: "neutral" | "warm_paper" | "obsidian";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;

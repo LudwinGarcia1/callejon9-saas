@@ -105,7 +105,10 @@ class RestaurantBrandingTest {
                 .andExpect(jsonPath("$.brandHueDark").value(45))
                 .andExpect(jsonPath("$.brandChromaDark").value(0.14))
                 .andExpect(jsonPath("$.themeMode").value("light"))
-                .andExpect(jsonPath("$.displayFont").value("serif"));
+                .andExpect(jsonPath("$.displayFont").value("serif"))
+                .andExpect(jsonPath("$.menuLayout").value("grid"))
+                .andExpect(jsonPath("$.cornerRadius").value("organic"))
+                .andExpect(jsonPath("$.surfaceMood").value("neutral"));
     }
 
     @Test
@@ -119,6 +122,9 @@ class RestaurantBrandingTest {
                   "brandChromaDark": 0.18,
                   "themeMode": "dark",
                   "displayFont": "grotesk",
+                  "menuLayout": "editorial",
+                  "cornerRadius": "classic",
+                  "surfaceMood": "warm_paper",
                   "slogan": "Café fresco de altura",
                   "logoUrl": "https://example.com/logo.svg",
                   "bannerUrl": "https://example.com/banner.webp"
@@ -136,6 +142,9 @@ class RestaurantBrandingTest {
                 .andExpect(jsonPath("$.brandChromaDark").value(0.18))
                 .andExpect(jsonPath("$.themeMode").value("dark"))
                 .andExpect(jsonPath("$.displayFont").value("grotesk"))
+                .andExpect(jsonPath("$.menuLayout").value("editorial"))
+                .andExpect(jsonPath("$.cornerRadius").value("classic"))
+                .andExpect(jsonPath("$.surfaceMood").value("warm_paper"))
                 .andExpect(jsonPath("$.slogan").value("Café fresco de altura"))
                 .andExpect(jsonPath("$.logoUrl").value("https://example.com/logo.svg"))
                 .andExpect(jsonPath("$.bannerUrl").value("https://example.com/banner.webp"));
@@ -151,6 +160,9 @@ class RestaurantBrandingTest {
                 .andExpect(jsonPath("$.restaurantName").value("Marca Demo"))
                 .andExpect(jsonPath("$.brandHue").value(152))
                 .andExpect(jsonPath("$.displayFont").value("grotesk"))
+                .andExpect(jsonPath("$.menuLayout").value("editorial"))
+                .andExpect(jsonPath("$.cornerRadius").value("classic"))
+                .andExpect(jsonPath("$.surfaceMood").value("warm_paper"))
                 .andExpect(jsonPath("$.themeMode").value("dark"))
                 .andExpect(jsonPath("$.slogan").value("Café fresco de altura"))
                 .andExpect(jsonPath("$.logoUrl").value("https://example.com/logo.svg"));

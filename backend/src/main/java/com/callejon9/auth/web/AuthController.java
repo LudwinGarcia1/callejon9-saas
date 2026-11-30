@@ -140,6 +140,9 @@ public class AuthController {
                 tenant.getBrandChromaDark(),
                 tenant.getThemeMode(),
                 tenant.getDisplayFont(),
+                tenant.getMenuLayout(),
+                tenant.getCornerRadius(),
+                tenant.getSurfaceMood(),
                 tenant.getSlogan(),
                 tenant.getLogoUrl(),
                 tenant.getBannerUrl()));

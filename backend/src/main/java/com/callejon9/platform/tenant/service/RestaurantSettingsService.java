@@ -69,6 +69,15 @@ public class RestaurantSettingsService {
         if (request.displayFont() != null && !request.displayFont().isBlank()) {
             tenant.setDisplayFont(request.displayFont());
         }
+        if (request.menuLayout() != null && !request.menuLayout().isBlank()) {
+            tenant.setMenuLayout(request.menuLayout());
+        }
+        if (request.cornerRadius() != null && !request.cornerRadius().isBlank()) {
+            tenant.setCornerRadius(request.cornerRadius());
+        }
+        if (request.surfaceMood() != null && !request.surfaceMood().isBlank()) {
+            tenant.setSurfaceMood(request.surfaceMood());
+        }
         if (request.slogan() != null) {
             tenant.setSlogan(request.slogan().isBlank() ? null : request.slogan().trim());
         }

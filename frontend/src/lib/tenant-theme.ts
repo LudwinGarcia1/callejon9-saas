@@ -20,6 +20,12 @@ export interface TenantIdentity {
   /** Preferencia del restaurante. Caja y cocina van en oscuro pase lo que pase. */
   mode: "light" | "dark";
   displayFont: DisplayFont;
+  /** Arquetipo de presentacion de la carta: grid de 2 cols, editorial panoramico o carta bistro compacta. */
+  menuLayout: MenuLayout;
+  /** Geometria de contornos: organic (24px), classic (12px) o sharp (4px). */
+  cornerRadius: CornerRadius;
+  /** Atmosfera del lienzo: neutral, warm_paper (lino artesanal) u obsidian (negro profundo). */
+  surfaceMood: SurfaceMood;
   /** Eslogan comercial o descripcion breve del restaurante. */
   slogan?: string | null;
   /** URL del logotipo oficial. */
@@ -31,11 +37,85 @@ export interface TenantIdentity {
 /** Lista cerrada de tipografias de display permitidas. */
 export type DisplayFont = "serif" | "grotesk" | "sans";
 
+/** Arquetipos de exhibicion de la carta comensal. */
+export type MenuLayout = "grid" | "editorial" | "bistro";
+
+/** Radios de contorno del sistema. */
+export type CornerRadius = "organic" | "classic" | "sharp";
+
+/** Atmosfera del fondo y textura de la sala. */
+export type SurfaceMood = "neutral" | "warm_paper" | "obsidian";
+
 export const DISPLAY_FONT_STACK: Record<DisplayFont, string> = {
   serif: "var(--font-instrument-serif), Georgia, serif",
   grotesk: "var(--font-space-grotesk), system-ui, sans-serif",
   sans: "var(--font-geist-sans), system-ui, sans-serif",
 };
+
+export const CORNER_RADIUS_PX: Record<CornerRadius, string> = {
+  organic: "1.5rem",   // 24px - amigable, brunch, cafeteria
+  classic: "0.75rem",  // 12px - sobrio, restaurante formal
+  sharp: "0.25rem",    // 4px - moderno, industrial, brewery
+};
+
+export interface BannerPreset {
+  id: string;
+  name: string;
+  category: string;
+  url: string;
+}
+
+/** Coleccion curada de portadas gastronomicas profesionales listas para usar en 1 clic. */
+export const CURATED_BANNER_PRESETS: BannerPreset[] = [
+  {
+    id: "parrilla",
+    name: "Cortes & Brasas",
+    category: "Parrilla / Carnes",
+    url: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "pizzeria",
+    name: "Horno de Leña",
+    category: "Pizza & Pasta",
+    url: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "sushi",
+    name: "Barra Nikkei",
+    category: "Sushi & Asiática",
+    url: "https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "cafe",
+    name: "Cafetería & Panadería",
+    category: "Café & Desayunos",
+    url: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "cocteleria",
+    name: "Mixología & Bar",
+    category: "Cocteles & Bar",
+    url: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "tacos",
+    name: "Tacos & Antojitos",
+    category: "Mexicana Urbana",
+    url: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "hamburguesa",
+    name: "Smash Burgers",
+    category: "Casual & Burgers",
+    url: "https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1200&q=80",
+  },
+  {
+    id: "mariscos",
+    name: "Mariscos Costeros",
+    category: "Mariscos",
+    url: "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=1200&q=80",
+  },
+];
 
 /** Terracota, claro, Instrument Serif: la identidad del sistema sin personalizar. */
 export const DEFAULT_IDENTITY: TenantIdentity = {
@@ -45,6 +125,9 @@ export const DEFAULT_IDENTITY: TenantIdentity = {
   chromaDark: 0.14,
   mode: "light",
   displayFont: "serif",
+  menuLayout: "grid",
+  cornerRadius: "organic",
+  surfaceMood: "neutral",
   slogan: null,
   logoUrl: null,
   bannerUrl: null,
@@ -100,6 +183,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.14,
       mode: "light",
       displayFont: "serif",
+      menuLayout: "grid",
+      cornerRadius: "classic",
+      surfaceMood: "neutral",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -118,6 +204,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.16,
       mode: "light",
       displayFont: "grotesk",
+      menuLayout: "bistro",
+      cornerRadius: "organic",
+      surfaceMood: "warm_paper",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -136,6 +225,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.16,
       mode: "dark",
       displayFont: "sans",
+      menuLayout: "editorial",
+      cornerRadius: "classic",
+      surfaceMood: "obsidian",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -154,6 +246,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.18,
       mode: "light",
       displayFont: "serif",
+      menuLayout: "editorial",
+      cornerRadius: "classic",
+      surfaceMood: "neutral",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -172,6 +267,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.17,
       mode: "dark",
       displayFont: "grotesk",
+      menuLayout: "bistro",
+      cornerRadius: "organic",
+      surfaceMood: "warm_paper",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -190,6 +288,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.18,
       mode: "light",
       displayFont: "sans",
+      menuLayout: "grid",
+      cornerRadius: "organic",
+      surfaceMood: "neutral",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -208,6 +309,9 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
       chromaDark: 0.05,
       mode: "dark",
       displayFont: "grotesk",
+      menuLayout: "editorial",
+      cornerRadius: "sharp",
+      surfaceMood: "obsidian",
       slogan: null,
       logoUrl: null,
       bannerUrl: null,
@@ -227,6 +331,9 @@ export type IdentitySource =
       brandChromaDark?: number;
       themeMode?: "light" | "dark";
       displayFont?: DisplayFont;
+      menuLayout?: MenuLayout;
+      cornerRadius?: CornerRadius;
+      surfaceMood?: SurfaceMood;
       hue?: number;
       chroma?: number;
       hueDark?: number;
@@ -260,6 +367,9 @@ export function resolveIdentity(source: IdentitySource): TenantIdentity {
   const chromaDark = source.brandChromaDark ?? source.chromaDark ?? slugFallback?.chromaDark ?? DEFAULT_IDENTITY.chromaDark;
   const mode = (source.themeMode ?? source.mode ?? slugFallback?.mode ?? DEFAULT_IDENTITY.mode) === "dark" ? "dark" : "light";
   const displayFont = (source.displayFont ?? slugFallback?.displayFont ?? DEFAULT_IDENTITY.displayFont) as DisplayFont;
+  const menuLayout = (source.menuLayout ?? slugFallback?.menuLayout ?? DEFAULT_IDENTITY.menuLayout) as MenuLayout;
+  const cornerRadius = (source.cornerRadius ?? slugFallback?.cornerRadius ?? DEFAULT_IDENTITY.cornerRadius) as CornerRadius;
+  const surfaceMood = (source.surfaceMood ?? slugFallback?.surfaceMood ?? DEFAULT_IDENTITY.surfaceMood) as SurfaceMood;
   const slogan = source.slogan ?? slugFallback?.slogan ?? null;
   const logoUrl = source.logoUrl ?? slugFallback?.logoUrl ?? null;
   const bannerUrl = source.bannerUrl ?? slugFallback?.bannerUrl ?? null;
@@ -271,6 +381,9 @@ export function resolveIdentity(source: IdentitySource): TenantIdentity {
     chromaDark,
     mode,
     displayFont: Object.hasOwn(DISPLAY_FONT_STACK, displayFont) ? displayFont : DEFAULT_IDENTITY.displayFont,
+    menuLayout: menuLayout in { grid: 1, editorial: 1, bistro: 1 } ? menuLayout : DEFAULT_IDENTITY.menuLayout,
+    cornerRadius: cornerRadius in CORNER_RADIUS_PX ? cornerRadius : DEFAULT_IDENTITY.cornerRadius,
+    surfaceMood: surfaceMood in { neutral: 1, warm_paper: 1, obsidian: 1 } ? surfaceMood : DEFAULT_IDENTITY.surfaceMood,
     slogan,
     logoUrl,
     bannerUrl,
@@ -292,13 +405,79 @@ export function identityStyle(identity: TenantIdentity): CSSProperties {
     ? identity.displayFont
     : DEFAULT_IDENTITY.displayFont;
 
+  const cardRadius = CORNER_RADIUS_PX[identity.cornerRadius] || CORNER_RADIUS_PX.organic;
+
   return {
     "--brand-hue": String(bounded(identity.hue, 360, DEFAULT_IDENTITY.hue)),
     "--brand-chroma": String(bounded(identity.chroma, 0.4, DEFAULT_IDENTITY.chroma)),
     "--brand-hue-dark": String(bounded(identity.hueDark, 360, DEFAULT_IDENTITY.hueDark)),
     "--brand-chroma-dark": String(bounded(identity.chromaDark, 0.4, DEFAULT_IDENTITY.chromaDark)),
     "--font-display-family": DISPLAY_FONT_STACK[font],
+    "--card-radius": cardRadius,
   } as CSSProperties;
+}
+
+/**
+ * Comprime y optimiza un archivo de imagen en el navegador mediante HTMLCanvas.
+ * Redimensiona a dimensiones maximas manteniendo proporcion y exporta en formato
+ * WebP (con fallback a JPEG) devolviendo una Data URL de bajo peso (<200KB).
+ */
+export async function optimizeImageFile(
+  file: File,
+  maxWidth = 1200,
+  maxHeight = 600,
+  quality = 0.82
+): Promise<string> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return "";
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
+    reader.onload = (readerEvent) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Formato de imagen no soportado o corrupto."));
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        if (height > maxHeight) {
+          width = Math.round((width * maxHeight) / height);
+          height = maxHeight;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(readerEvent.target?.result as string);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+
+        try {
+          const webpData = canvas.toDataURL("image/webp", quality);
+          if (webpData && webpData.startsWith("data:image/webp")) {
+            resolve(webpData);
+            return;
+          }
+        } catch {
+          // fallback
+        }
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = readerEvent.target?.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /**
