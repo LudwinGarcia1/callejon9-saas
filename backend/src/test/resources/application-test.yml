@@ -18,6 +18,11 @@ spring:
       ddl-auto: validate
 
 app:
+  # El panel de telemetria no consulta Sentry en pruebas: sin token responde 503.
+  telemetry:
+    sentry:
+      api-token: ""
+
   client-ip:
     # IP de salida simulada del frontend (rango de documentacion 192.0.2.0/24)
     # para probar la cadena navegador -> Next -> App Service de la API.

@@ -38,6 +38,30 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
     }
 
+    @ExceptionHandler(com.callejon9.platform.telemetry.service.InvalidTelemetryFilterException.class)
+    ProblemDetail onInvalidTelemetryFilter(
+            com.callejon9.platform.telemetry.service.InvalidTelemetryFilterException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(com.callejon9.platform.telemetry.service.TelemetryNotConfiguredException.class)
+    ProblemDetail onTelemetryNotConfigured(
+            com.callejon9.platform.telemetry.service.TelemetryNotConfiguredException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        problem.setTitle("Telemetria no configurada");
+        return problem;
+    }
+
+    @ExceptionHandler(com.callejon9.platform.telemetry.service.TelemetryUnavailableException.class)
+    ProblemDetail onTelemetryUnavailable(
+            com.callejon9.platform.telemetry.service.TelemetryUnavailableException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_GATEWAY, exception.getMessage());
+        problem.setTitle("Telemetria no disponible");
+        return problem;
+    }
+
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private static final String DATA_INTEGRITY_DETAIL =

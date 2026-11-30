@@ -15,6 +15,8 @@ export const endpoints = {
   },
   platform: {
     plans: () => "/api/v1/platform/plans",
+    /** GET; query params `period` (24h, 7d, 30d) y `environment` (production, all). */
+    telemetry: () => "/api/v1/platform/telemetry",
   },
   /** Configuracion del restaurante de la sesion; sin id en la ruta. GET y PATCH, solo ADMIN. */
   settings: {

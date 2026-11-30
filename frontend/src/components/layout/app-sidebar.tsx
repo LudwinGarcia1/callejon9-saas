@@ -41,7 +41,7 @@ export function AppSidebar() {
   const orderId = pathname.match(/^\/waiter\/order\/([^/]+)/)?.[1];
 
   return (
-    <aside className="hidden w-[248px] shrink-0 flex-col border-r bg-sidebar px-[18px] py-[26px] xl:flex">
+    <aside className="sticky top-0 hidden h-svh w-[248px] shrink-0 flex-col self-start overflow-y-auto border-r bg-sidebar px-[18px] py-[26px] xl:flex">
       <TenantBadge
         restaurantName={user?.restaurantName}
         slug={orderId ? undefined : user?.slug}

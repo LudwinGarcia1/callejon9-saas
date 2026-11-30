@@ -1,0 +1,35 @@
+/*
+ * Paleta del tablero de telemetria. Las series reutilizan el par validado de
+ * analitica (azul y naranja). Los estados son la paleta de estado reservada:
+ * nunca se usan como "serie 3" y siempre van con icono y texto.
+ *
+ * Igual que en analitica, las variables viven en `.scope` y siguen la clase
+ * `.dark` del layout autenticado.
+ */
+
+.scope {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --surface: #fcfcfb;
+  --ink-primary: #0b0b0b;
+  --ink-secondary: #52514e;
+  --ink-muted: #898781;
+  --gridline: #e1e0d9;
+  --baseline: #c3c2b7;
+}
+
+:global(.dark) .scope,
+.scope:global(.dark) {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --surface: #1a1a19;
+  --ink-primary: #ffffff;
+  --ink-secondary: #c3c2b7;
+  --ink-muted: #898781;
+  --gridline: #2c2c2a;
+  --baseline: #383835;
+}

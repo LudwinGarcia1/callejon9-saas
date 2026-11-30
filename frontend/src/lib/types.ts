@@ -62,6 +62,67 @@ export interface Plan {
   maxTables: number;
 }
 
+/** Periodos y entornos de GET /api/v1/platform/telemetry. */
+export type TelemetryPeriod = "24h" | "7d" | "30d";
+export type TelemetryEnvironment = "production" | "all";
+
+/**
+ * GET /api/v1/platform/telemetry (solo SUPER_ADMIN): metricas, trazas, logs e
+ * issues de Sentry, ya agregados. Porcentajes de 0 a 100; `null` significa
+ * "sin trafico en el periodo", no cero. Los timestamps de las series son
+ * segundos Unix.
+ */
+export interface TelemetryReport {
+  period: TelemetryPeriod;
+  environment: TelemetryEnvironment;
+  generatedAt: string;
+  sentryUrl: string;
+  slo: { criticalLatencyP95Ms: number; successRatePercent: number };
+  summary: {
+    apiSuccessRate: number | null;
+    apiRequests: number;
+    apiServerErrors: number;
+    apiClientRejections: number;
+    worstCriticalP95Ms: number | null;
+    worstCriticalRoute: string | null;
+    checkoutConversion: number | null;
+    unresolvedIssues: number;
+    unresolvedIssuesCapped: boolean;
+  };
+  metrics: {
+    totals: Record<string, number>;
+    series: Array<{
+      timestamp: number;
+      ordersOpened: number;
+      checkoutsCompleted: number;
+      loginFailures: number;
+    }>;
+  };
+  traces: {
+    endpoints: Array<{
+      component: string;
+      name: string;
+      count: number;
+      p95Ms: number;
+      critical: boolean;
+    }>;
+    series: Array<{ timestamp: number; requests: number; p95Ms: number | null }>;
+  };
+  logs: {
+    series: Array<{ timestamp: number; info: number; warn: number; error: number }>;
+    topMessages: Array<{ component: string; severity: string; message: string; count: number }>;
+  };
+  issues: Array<{
+    shortId: string;
+    title: string;
+    component: string;
+    level: string;
+    count: number;
+    lastSeen: string | null;
+    url: string | null;
+  }>;
+}
+
 // ---------------------------------------------------------------------------
 // Dominio: mesas, catalogo, ordenes. Todos los enums llegan del backend como
 // strings, no como numeros.

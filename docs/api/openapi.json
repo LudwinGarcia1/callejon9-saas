@@ -408,6 +408,28 @@
         "required" : [ "role" ],
         "type" : "object"
       },
+      "EndpointRow" : {
+        "properties" : {
+          "component" : {
+            "type" : "string"
+          },
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "critical" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "p95Ms" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "InventoryItemResponse" : {
         "properties" : {
           "active" : {
@@ -478,6 +500,34 @@
         },
         "type" : "object"
       },
+      "IssueRow" : {
+        "properties" : {
+          "component" : {
+            "type" : "string"
+          },
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastSeen" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "level" : {
+            "type" : "string"
+          },
+          "shortId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "KitchenItemResponse" : {
         "properties" : {
           "id" : {
@@ -537,6 +587,45 @@
         },
         "type" : "object"
       },
+      "LogMessageRow" : {
+        "properties" : {
+          "component" : {
+            "type" : "string"
+          },
+          "count" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "LogPoint" : {
+        "properties" : {
+          "error" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "info" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "timestamp" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "warn" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "LoginRequest" : {
         "properties" : {
           "email" : {
@@ -575,6 +664,23 @@
         },
         "type" : "object"
       },
+      "Logs" : {
+        "properties" : {
+          "series" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LogPoint"
+            },
+            "type" : "array"
+          },
+          "topMessages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LogMessageRow"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "MeResponse" : {
         "properties" : {
           "fullName" : {
@@ -599,6 +705,45 @@
           "userId" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MetricPoint" : {
+        "properties" : {
+          "checkoutsCompleted" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "loginFailures" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "ordersOpened" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "timestamp" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Metrics" : {
+        "properties" : {
+          "series" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MetricPoint"
+            },
+            "type" : "array"
+          },
+          "totals" : {
+            "additionalProperties" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "object"
           }
         },
         "type" : "object"
@@ -1214,6 +1359,58 @@
         },
         "type" : "object"
       },
+      "Slo" : {
+        "properties" : {
+          "criticalLatencyP95Ms" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "successRatePercent" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "Summary" : {
+        "properties" : {
+          "apiClientRejections" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "apiRequests" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "apiServerErrors" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "apiSuccessRate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "checkoutConversion" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "unresolvedIssues" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "unresolvedIssuesCapped" : {
+            "type" : "boolean"
+          },
+          "worstCriticalP95Ms" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "worstCriticalRoute" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "SyncPaymentRequest" : {
         "properties" : {
           "externalReference" : {
@@ -1248,6 +1445,45 @@
           "waiterId" : {
             "format" : "uuid",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TelemetryReport" : {
+        "properties" : {
+          "environment" : {
+            "type" : "string"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "issues" : {
+            "items" : {
+              "$ref" : "#/components/schemas/IssueRow"
+            },
+            "type" : "array"
+          },
+          "logs" : {
+            "$ref" : "#/components/schemas/Logs"
+          },
+          "metrics" : {
+            "$ref" : "#/components/schemas/Metrics"
+          },
+          "period" : {
+            "type" : "string"
+          },
+          "sentryUrl" : {
+            "type" : "string"
+          },
+          "slo" : {
+            "$ref" : "#/components/schemas/Slo"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/Summary"
+          },
+          "traces" : {
+            "$ref" : "#/components/schemas/Traces"
           }
         },
         "type" : "object"
@@ -1357,6 +1593,40 @@
           },
           "revenue" : {
             "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "Traces" : {
+        "properties" : {
+          "endpoints" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EndpointRow"
+            },
+            "type" : "array"
+          },
+          "series" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrafficPoint"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "TrafficPoint" : {
+        "properties" : {
+          "p95Ms" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "requests" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "timestamp" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -2637,6 +2907,41 @@
           }
         },
         "tags" : [ "plan-controller" ]
+      }
+    },
+    "/api/v1/platform/telemetry" : {
+      "get" : {
+        "operationId" : "report",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "period",
+          "required" : false,
+          "schema" : {
+            "default" : "24h",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "environment",
+          "required" : false,
+          "schema" : {
+            "default" : "production",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TelemetryReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "telemetry-controller" ]
       }
     },
     "/api/v1/products" : {

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScreenShell } from "@/components/layout/screen-shell";
 import { QueryState } from "@/components/shared/query-state";
 import { Money } from "@/components/shared/money";
@@ -13,9 +14,11 @@ import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { Plan } from "@/lib/types";
+import { TelemetryDashboard } from "./telemetry-dashboard";
 
 /**
- * Panel de super administrador: los planes disponibles en la plataforma.
+ * Panel de super administrador: telemetria de la plataforma (metricas,
+ * trazas y logs de Sentry) y los planes disponibles.
  *
  * GET /api/v1/platform/plans exige rol SUPER_ADMIN (SecurityConfig lo marca
  * con hasRole en toda la ruta /api/v1/platform/**); cualquier otro rol
@@ -39,7 +42,7 @@ export function PlatformView() {
     <ScreenShell
       eyebrow="RestoHub"
       title="Panel de plataforma"
-      subtitle="Planes disponibles para los restaurantes de RestoHub."
+      subtitle="Salud de la plataforma y planes disponibles para los restaurantes de RestoHub."
     >
       {isSessionLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -55,31 +58,42 @@ export function PlatformView() {
           </AlertDescription>
         </Alert>
       ) : (
-        <QueryState
-          isLoading={plansQuery.isLoading}
-          error={plansQuery.error}
-          isEmpty={plansQuery.data?.length === 0}
-          emptyMessage="Todavía no hay planes registrados."
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {plansQuery.data?.map((plan) => (
-              <Card key={plan.code}>
-                <CardHeader>
-                  <CardDescription className="eyebrow">{plan.code}</CardDescription>
-                  <CardTitle>{plan.name}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2">
-                  <p>
-                    <Money amount={plan.priceMonthly} className="font-display text-[34px]" />
-                    <span className="text-sm text-muted-foreground"> / mes</span>
-                  </p>
-                  <p className="text-sm text-muted-foreground">Hasta {plan.maxUsers} usuarios</p>
-                  <p className="text-sm text-muted-foreground">Hasta {plan.maxTables} mesas</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </QueryState>
+        <Tabs defaultValue="telemetry" className="gap-6">
+          <TabsList>
+            <TabsTrigger value="telemetry">Telemetría</TabsTrigger>
+            <TabsTrigger value="plans">Planes</TabsTrigger>
+          </TabsList>
+          <TabsContent value="telemetry">
+            <TelemetryDashboard />
+          </TabsContent>
+          <TabsContent value="plans">
+            <QueryState
+              isLoading={plansQuery.isLoading}
+              error={plansQuery.error}
+              isEmpty={plansQuery.data?.length === 0}
+              emptyMessage="Todavía no hay planes registrados."
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {plansQuery.data?.map((plan) => (
+                  <Card key={plan.code}>
+                    <CardHeader>
+                      <CardDescription className="eyebrow">{plan.code}</CardDescription>
+                      <CardTitle>{plan.name}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-2">
+                      <p>
+                        <Money amount={plan.priceMonthly} className="font-display text-[34px]" />
+                        <span className="text-sm text-muted-foreground"> / mes</span>
+                      </p>
+                      <p className="text-sm text-muted-foreground">Hasta {plan.maxUsers} usuarios</p>
+                      <p className="text-sm text-muted-foreground">Hasta {plan.maxTables} mesas</p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </QueryState>
+          </TabsContent>
+        </Tabs>
       )}
     </ScreenShell>
   );

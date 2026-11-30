@@ -9,6 +9,8 @@ export const queryKeys = {
   },
   platform: {
     plans: () => ["platform", "plans"] as const,
+    telemetry: (period: string, environment: string) =>
+      ["platform", "telemetry", period, environment] as const,
   },
   settings: {
     detail: () => ["settings"] as const,

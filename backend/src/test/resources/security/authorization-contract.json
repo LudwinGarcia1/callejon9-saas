@@ -787,6 +787,30 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/platform/telemetry",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Telemetria de toda la plataforma desde Sentry; mezcla restaurantes"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/platform/telemetry",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Telemetria de toda la plataforma desde Sentry; mezcla restaurantes"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/products",
     "params": [],
     "headers": [],

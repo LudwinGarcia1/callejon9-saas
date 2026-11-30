@@ -41,6 +41,8 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
       SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+      # Lectura de Sentry para el panel de telemetria; vacio por defecto.
+      SENTRY_API_TOKEN: ${SENTRY_API_TOKEN:-}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     # Sistema de archivos de solo lectura: Tomcat solo escribe en /tmp.

@@ -102,6 +102,34 @@ sentry api organizations/restohub/events/ -X GET -f dataset=ourlogs -f field=mes
 sentry api organizations/restohub/events/ -X GET -f dataset=tracemetrics -f field=metric.name -f 'field=count(metric.name)' -f statsPeriod=24h
 ```
 
+## Panel de telemetría en la web
+
+El super administrador ve los tres pilares en **Plataforma > Telemetría** (`/platform`). La pantalla llama a `GET /api/v1/platform/telemetry?period=24h|7d|30d&environment=production|all`, y la API consulta Sentry con un token que nunca llega al navegador. La CSP no cambia.
+
+| Bloque | Pregunta que responde | Fuente en Sentry |
+|---|---|---|
+| Indicadores clave | ¿Cumplimos el SLA? Peticiones sin 5xx (≥ 99.5 %), peor p95 de rutas críticas (< 800 ms), comandas cobradas, issues abiertos | `spans` por `span.status`, `issues` |
+| Hallazgos | Qué pasa y qué hacer, ordenado por gravedad | Calculado en `frontend/src/lib/telemetry.ts` |
+| Pilar 1 · Métricas | Embudo de comandas, demanda en el tiempo, señales de riesgo (logins fallidos, sesiones vencidas, pedidos sin conexión, rechazos) | `tracemetrics` |
+| Pilar 2 · Trazas | p95 de la API contra el objetivo, tráfico, latencia p95 por ruta | `spans` (`is_transaction:true`) |
+| Pilar 3 · Logs | Volumen por severidad, mensajes de advertencia y error más repetidos, issues por frecuencia | `ourlogs`, `issues` |
+
+- **Éxito según el SLA:** cuenta solo los estados de span de un 5xx (`internal_error`, `unavailable`, etc.). El `failure_rate()` de Sentry también cuenta los 401 y daría 19 % de fallos donde el SLA ve 0.6 %; los 4xx se muestran aparte como rechazos.
+- **Rutas críticas:** las del SLA (login, órdenes, envío a cocina, cobro, estado en cocina y menú QR), listadas en `TelemetryService.CRITICAL_ROUTES`.
+- **Caché:** la API guarda el reporte 60 s por periodo y entorno; la pantalla se refresca cada minuto.
+- **Solo SUPER_ADMIN:** los datos mezclan a todos los restaurantes.
+
+Configuración:
+
+```sh
+# Token de organizacion de solo lectura: Settings > Developer Settings > Organization Tokens,
+# o un token personal con org:read, project:read y event:read.
+export SENTRY_API_TOKEN=<token>        # nunca se versiona
+# Opcionales: SENTRY_ORG (restohub) y SENTRY_API_URL (https://us.sentry.io)
+```
+
+Sin token, el endpoint responde 503 y la pantalla explica qué falta. Si Sentry no responde, 502.
+
 ## Alertas
 
 Cada proyecto tiene la regla **Issue nuevo o regresión en producción**: cuando aparece un issue nuevo o vuelve uno resuelto en eventos con la etiqueta `environment: production`, Sentry envía un correo al equipo `restohub`, como máximo cada 30 minutos. Corresponde a la alerta P3 del plan de monitoreo. Se listan con `sentry alert issues list restohub/`.

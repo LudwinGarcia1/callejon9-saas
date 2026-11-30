@@ -118,6 +118,18 @@ app:
       frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:3000}
       backend-base-url: ${APP_BACKEND_BASE_URL:http://localhost:8080}
 
+  # Panel de telemetria de la plataforma (GET /api/v1/platform/telemetry, solo
+  # SUPER_ADMIN). Lee de Sentry con un token de organizacion de solo lectura
+  # (org:read, project:read, event:read) que vive solo en el servidor. Sin
+  # token, el panel responde 503 y la pantalla explica que falta configurarlo.
+  telemetry:
+    sentry:
+      api-url: ${SENTRY_API_URL:https://us.sentry.io}
+      organization: ${SENTRY_ORG:restohub}
+      api-token: ${SENTRY_API_TOKEN:}
+      cache-ttl: PT60S
+      timeout: PT10S
+
 server:
   port: 8080
 

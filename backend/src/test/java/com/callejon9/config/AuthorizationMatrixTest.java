@@ -68,7 +68,11 @@ class AuthorizationMatrixTest {
             new Rule("/api/v1/inventory/items", 200, EnumSet.of(ADMIN, KITCHEN)),
             new Rule("/api/v1/inventory/movements", 200, EnumSet.of(ADMIN, KITCHEN)),
             new Rule("/api/v1/users", 200, EnumSet.of(ADMIN)),
-            new Rule("/api/v1/platform/plans", 200, EnumSet.of(SUPER_ADMIN)));
+            new Rule("/api/v1/platform/plans", 200, EnumSet.of(SUPER_ADMIN)),
+            // Sin token de Sentry en pruebas: el super administrador llega al
+            // controller y recibe 503; un filtro invalido, 400.
+            new Rule("/api/v1/platform/telemetry", 503, EnumSet.of(SUPER_ADMIN)),
+            new Rule("/api/v1/platform/telemetry?period=1y", 400, EnumSet.of(SUPER_ADMIN)));
 
     private static final String SLUG_PREFIX = "matriz-autorizacion";
 
