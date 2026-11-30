@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, CircleMinus, ExternalLink, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +65,9 @@ export function TelemetryDashboard() {
     queryFn: () =>
       api.get<TelemetryReport>(endpoints.platform.telemetry(), { period, environment }),
     refetchInterval: REFRESH_MS,
+    // Al cambiar de periodo o entorno se queda el reporte anterior en pantalla
+    // (~1 s) en vez de volver al esqueleto; el indicador de abajo avisa que se actualiza.
+    placeholderData: keepPreviousData,
     retry: (failureCount, error) =>
       !(error instanceof ApiError && error.status === 503) && failureCount < 2,
   });
@@ -83,7 +86,8 @@ export function TelemetryDashboard() {
           onChange={setEnvironment}
         />
         {report && (
-          <p className="text-xs text-muted-foreground sm:ml-auto">
+          <p className="text-xs text-muted-foreground sm:ml-auto" aria-live="polite">
+            {telemetryQuery.isPlaceholderData ? "Actualizando… · " : ""}
             Actualizado{" "}
             {new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(
               new Date(report.generatedAt),
