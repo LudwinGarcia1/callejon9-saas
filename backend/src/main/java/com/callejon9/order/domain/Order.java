@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -51,4 +52,18 @@ public class Order extends TenantScopedEntity {
 
     @Column(name = "closed_at")
     private Instant closedAt;
+
+    /**
+     * Identificador publico para que el comensal siga su pedido desde el menu
+     * QR (V19). Aleatorio, no revela el id interno y no cambia.
+     */
+    @Column(name = "tracking_token", nullable = false, updatable = false)
+    private UUID trackingToken;
+
+    @PrePersist
+    void assignTrackingToken() {
+        if (trackingToken == null) {
+            trackingToken = UUID.randomUUID();
+        }
+    }
 }

@@ -29,6 +29,7 @@ import { getFoodVisual, getCategoryEmoji } from "@/lib/food-images";
 import { getSmartPairings, classifyFoodType } from "@/lib/food-pairings";
 import type { KitchenItemStatus, OrderResponse, OrderStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { OrderTrackingCard } from "./order-tracking-card";
 
 export interface DinerMenuViewProps {
   slug: string;
@@ -784,96 +785,21 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         )}
       </header>
 
-      {/* ESTADO DE ORDEN ACTIVA EN COCINA */}
-      {activeOrder && activeOrder.items.length > 0 && (activeOrder.status === "SENT" || activeOrder.status === "READY") && (() => {
-        const allDelivered = activeOrder.items.every((it) => it.kitchenStatus === "DELIVERED");
-        const isReady = activeOrder.status === "READY" && !allDelivered;
-
-        return (
-          <div
-            className={cn(
-              "mx-4 mt-4 p-4 rounded-3xl border transition-all shadow-lg",
-              allDelivered
-                ? "bg-gradient-to-r from-emerald-500/20 via-teal-600/10 to-neutral-900 border-emerald-500/40"
-                : isReady
-                ? "bg-gradient-to-r from-emerald-500/20 via-emerald-600/10 to-neutral-900 border-emerald-500/40"
-                : "bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-neutral-900 border-amber-500/30",
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-2.5 w-2.5 relative">
-                  <span
-                    className={cn(
-                      "animate-ping absolute inline-flex h-full w-full rounded-full opacity-75",
-                      allDelivered
-                        ? "hidden"
-                        : isReady
-                        ? "bg-emerald-400"
-                        : "bg-amber-400",
-                    )}
-                  ></span>
-                  <span
-                    className={cn(
-                      "relative inline-flex rounded-full h-2.5 w-2.5",
-                      allDelivered
-                        ? "bg-emerald-500"
-                        : isReady
-                        ? "bg-emerald-500"
-                        : "bg-amber-500",
-                    )}
-                  ></span>
-                </span>
-                <span
-                  className={cn(
-                    "text-xs font-extrabold uppercase tracking-wide",
-                    allDelivered
-                      ? "text-emerald-400"
-                      : isReady
-                      ? "text-emerald-400"
-                      : "text-amber-400",
-                  )}
-                >
-                  {allDelivered
-                    ? "¡Pedido Entregado!"
-                    : isReady
-                    ? "¡Pedido Listo!"
-                    : "En Preparación"}
-                </span>
-              </div>
-              <span className="text-xs font-mono font-bold text-neutral-400">
-                {activeOrder.folio}
-              </span>
-            </div>
-
-            <p className="text-sm font-semibold text-neutral-200 mt-1.5 flex items-center gap-1.5">
-              {allDelivered ? (
-                <>
-                  <span>✅</span>
-                  <span>¡Buen provecho! Tu pedido ya fue entregado en tu mesa.</span>
-                </>
-              ) : isReady ? (
-                <>
-                  <span>🍽️</span>
-                  <span>¡Tu pedido está listo! El mesero lo está llevando a tu mesa.</span>
-                </>
-              ) : (
-                <>
-                  <span>🍳</span>
-                  <span>Tu pedido está siendo preparado por cocina</span>
-                </>
-              )}
-            </p>
-            <p className="text-xs text-neutral-400 mt-0.5">
-              {allDelivered
-                ? "Si deseas ordenar algo más o pedir tu cuenta, puedes hacerlo desde aquí."
-                : `${activeOrder.items.length} ${
-                    activeOrder.items.length === 1 ? "producto ordenado" : "productos ordenados"
-                  } a la Mesa ${tableNumber}.`}
-            </p>
-          </div>
-        );
-      })()}
+      {/* SEGUIMIENTO DEL PEDIDO: pasos, estado por platillo y tiempo estimado (modelo local) */}
+      {activeOrder && activeOrder.items.length > 0 && (activeOrder.status === "SENT" || activeOrder.status === "READY") && (
+        <OrderTrackingCard
+          slug={slug}
+          tableNumber={tableNumber}
+          folio={activeOrder.folio}
+          token={tableOrderData?.trackingToken}
+          isLight={isLight}
+          items={activeOrder.items.map((it) => ({
+            name: it.item.name,
+            quantity: it.quantity,
+            status: it.kitchenStatus ?? "PENDING",
+          }))}
+        />
+      )}
 
       {/* PLATILLO DESTACADO: el más vendido según las ventas reales (popularProductIds) */}
       {featuredItem && !isLoadingCatalog && (

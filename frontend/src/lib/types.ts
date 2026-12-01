@@ -254,6 +254,28 @@ export interface OrderResponse {
   sentToKitchenAt: string | null;
   closedAt: string | null;
   items: OrderItemResponse[];
+  /** Token publico para seguir el pedido desde el menu QR (V19). */
+  trackingToken?: string;
+}
+
+export type TrackingStage = "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELED";
+
+/**
+ * GET /api/v1/public/{slug}/orders/{token}: avance del pedido para el comensal.
+ * Sin precios ni datos del personal. `estimatedReadyAt` sale del modelo local
+ * de tiempos de cocina; es null cuando ya no queda nada en cocina.
+ */
+export interface PublicOrderTracking {
+  restaurantName: string;
+  folio: string;
+  tableNumber: number | null;
+  stage: TrackingStage;
+  placedAt: string;
+  estimatedReadyAt: string | null;
+  approximate: boolean;
+  basedOnSamples: number;
+  items: Array<{ name: string; quantity: number; status: KitchenItemStatus }>;
+  updatedAt: string;
 }
 
 /**

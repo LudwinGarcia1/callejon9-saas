@@ -27,4 +27,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByStatusOrderBySentToKitchenAtAsc(OrderStatus status);
 
     Optional<Order> findFirstByTableIdAndStatusInOrderByOpenedAtDesc(UUID tableId, Collection<OrderStatus> statuses);
+
+    /** Pedido por su token publico de seguimiento (V19); RLS lo acota al restaurante publicado. */
+    Optional<Order> findByTrackingToken(UUID trackingToken);
 }

@@ -1013,6 +1013,40 @@
     "reason": "Acceso publico exacto: /api/v1/public/{slug}/catalog; menu QR del comensal (#72), RLS acota al tenant del slug"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/public/{slug}/orders/{token}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: seguimiento del pedido del comensal por token aleatorio; sin precios ni personal, RLS acota al tenant del slug"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/public/{slug}/orders/{token}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: seguimiento del pedido del comensal por token aleatorio; sin precios ni personal, RLS acota al tenant del slug"
+  },
+  {
     "method": "HEAD",
     "path": "/api/v1/public/{slug}/catalog",
     "params": [],

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import { DinerMenuView, DEFAULT_MENU_ITEMS } from "../app/m/[slug]/[table]/diner-menu-view";
 
 afterEach(cleanup);
@@ -146,7 +146,8 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
       expect.stringContaining("Pedimos tu cuenta"),
       expect.objectContaining({ description: expect.stringContaining("Mesa 8") }),
     ));
-    expect(await screen.findByText(/Taco Pastor/)).toBeDefined();
+    // Aparece en la cuenta y tambien en la tarjeta de seguimiento del pedido.
+    expect((await screen.findAllByText(/Taco Pastor/)).length).toBeGreaterThan(0);
     get.mockRestore();
     post.mockRestore();
   });
@@ -280,7 +281,7 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     get.mockRestore();
   });
 
-  it("tras un segundo pedido, el aviso de cocina muestra la comanda completa de la mesa", async () => {
+  it("tras un segundo pedido, el seguimiento muestra la comanda completa de la mesa", async () => {
     const { api } = await import("@/lib/api");
     const line = (id: string, productName: string) => ({
       id, productId: id, productName, unitPrice: 50, quantity: 1,
@@ -294,14 +295,19 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     });
     const post = vi.spyOn(api, "post").mockResolvedValue(fullOrder);
     render(<DinerMenuView slug="los-taquitos" tableNumber="3" initialMenuItems={DEFAULT_MENU_ITEMS} />);
-    expect(await screen.findByText(/1 producto ordenado a la Mesa 3/)).toBeDefined();
+    const tracking = await screen.findByRole("region", { name: "Seguimiento de tu pedido" });
+    expect(within(tracking).getAllByRole("listitem").filter((li) => /×/.test(li.textContent ?? ""))).toHaveLength(1);
 
     fireEvent.click(screen.getAllByRole("button", { name: /agregar/i })[0]);
     fireEvent.click(screen.getByText(/ver comanda de la mesa 3/i));
     fireEvent.click(screen.getByRole("button", { name: /Enviar Pedido a Cocina/i }));
 
     await waitFor(() => expect(post).toHaveBeenCalled());
-    expect(await screen.findByText(/2 productos ordenados a la Mesa 3/)).toBeDefined();
+    await waitFor(() => {
+      const card = screen.getByRole("region", { name: "Seguimiento de tu pedido" });
+      expect(within(card).getByText(/Tacos al pastor/)).toBeDefined();
+      expect(within(card).getByText(/Guacamole/)).toBeDefined();
+    });
     get.mockRestore();
     post.mockRestore();
   });

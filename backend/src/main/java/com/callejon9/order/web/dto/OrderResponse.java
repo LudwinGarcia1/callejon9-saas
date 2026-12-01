@@ -17,7 +17,9 @@ public record OrderResponse(
         Instant openedAt,
         Instant sentToKitchenAt,
         Instant closedAt,
-        List<OrderItemResponse> items) {
+        List<OrderItemResponse> items,
+        /** Token publico con el que el comensal sigue el pedido desde el menu QR. */
+        UUID trackingToken) {
 
     public static OrderResponse from(OrderWithItems orderWithItems) {
         var order = orderWithItems.order();
@@ -25,6 +27,6 @@ public record OrderResponse(
         return new OrderResponse(order.getId(), order.getFolio(), order.getTableId(),
                 order.getWaiterId(), order.getGuestCount(), order.getStatus().name(),
                 order.getTotal(), order.getOpenedAt(), order.getSentToKitchenAt(),
-                order.getClosedAt(), items);
+                order.getClosedAt(), items, order.getTrackingToken());
     }
 }

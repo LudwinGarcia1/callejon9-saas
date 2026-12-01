@@ -134,6 +134,8 @@ export const endpoints = {
       `/api/v1/public/${slug}/tables/${tableNumber}/request-bill`,
     tableOrder: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/order`,
+    /** GET: avance y tiempo estimado del pedido con su token publico. */
+    tracking: (slug: string, token: string) => `/api/v1/public/${slug}/orders/${token}`,
     mercadopagoPreference: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/mercadopago/preference`,
     paymentStatus: (slug: string, tableNumber: string | number) =>

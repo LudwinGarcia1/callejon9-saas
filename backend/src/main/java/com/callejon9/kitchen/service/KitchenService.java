@@ -11,6 +11,7 @@ import com.callejon9.order.repository.OrderRepository;
 import com.callejon9.order.service.OrderWithItems;
 import com.callejon9.shared.error.BusinessRuleException;
 import com.callejon9.shared.error.ResourceNotFoundException;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -71,6 +72,7 @@ public class KitchenService {
         validateForwardTransition(item.getKitchenStatus(), newStatus);
 
         item.setKitchenStatus(newStatus);
+        stampTransition(item, newStatus, Instant.now());
         orderItemRepository.save(item);
 
         eventPublisher.publishEvent(new KitchenItemStatusChangedEvent(
@@ -79,6 +81,22 @@ public class KitchenService {
         promoteOrderToReadyIfEveryItemIsReady(item.getOrderId());
 
         return item;
+    }
+
+    /**
+     * Guarda cuando ocurrio cada paso (V19). Son la materia prima del tiempo
+     * estimado que ve el comensal: sin ellos no hay historial de cuanto tarda
+     * cada platillo.
+     */
+    static void stampTransition(OrderItem item, KitchenItemStatus status, Instant at) {
+        switch (status) {
+            case IN_PREPARATION -> item.setPreparingAt(at);
+            case READY -> item.setReadyAt(at);
+            case DELIVERED -> item.setDeliveredAt(at);
+            default -> {
+                // PENDING es el estado inicial: su momento es ordered_at.
+            }
+        }
     }
 
     private void validateForwardTransition(KitchenItemStatus current, KitchenItemStatus next) {
