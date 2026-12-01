@@ -61,6 +61,7 @@ import {
   type ThemePreset,
 } from "@/lib/tenant-theme";
 import type { RestaurantSettingsResponse, UpdateRestaurantSettingsRequest } from "@/lib/types";
+import { evaluateOpenStatus, OPENING_HOURS_PRESETS } from "@/lib/opening-hours";
 import { cn } from "@/lib/utils";
 
 const FONT_OPTIONS: ReadonlyArray<{ id: DisplayFont; label: string; sample: string; desc: string }> = [
@@ -1260,17 +1261,53 @@ export function BrandIdentitySection() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <Label htmlFor="opening-hours" className="text-xs text-muted-foreground flex items-center gap-1">
-                      <ClockIcon className="w-3 h-3" /> Horario de Atención
-                    </Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="opening-hours" className="text-xs text-muted-foreground flex items-center gap-1">
+                        <ClockIcon className="w-3 h-3" /> Horario de Atención
+                      </Label>
+                      {(() => {
+                        const liveStatus = evaluateOpenStatus(activeOpeningHours, saved?.timezone);
+                        if (liveStatus.isOpen === null) return null;
+                        return (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border",
+                              liveStatus.isOpen
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+                                : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "size-1.5 rounded-full",
+                                liveStatus.isOpen ? "bg-emerald-500" : "bg-rose-500",
+                              )}
+                            />
+                            {liveStatus.badgeLabel}
+                          </span>
+                        );
+                      })()}
+                    </div>
                     <Input
                       id="opening-hours"
-                      placeholder="Ej. Mar–Dom · 13:00 a 23:00 hrs"
+                      placeholder="Ej. Mar–Dom · 13:00 a 23:00"
                       value={activeOpeningHours}
                       onChange={(e) => setDraftOpeningHours(e.target.value)}
                       maxLength={255}
                       className="mt-1 text-xs"
                     />
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {OPENING_HOURS_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setDraftOpeningHours(preset.value)}
+                          className="rounded-md border border-border bg-muted/40 hover:bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <div>
                     <Label htmlFor="phone-number" className="text-xs text-muted-foreground flex items-center gap-1">

@@ -31,7 +31,8 @@ public record PublicCatalogResponse(
         String address,
         String googleMapsUrl,
         String phoneNumber,
-        List<Integer> activeTables) {
+        List<Integer> activeTables,
+        String timezone) {
 
     public PublicCatalogResponse(
             String restaurantName,
@@ -65,6 +66,7 @@ public record PublicCatalogResponse(
                 null,
                 null,
                 null,
-                List.of());
+                List.of(),
+                "America/Mexico_City");
     }
 }

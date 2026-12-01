@@ -43,6 +43,7 @@ const SAMPLE_CATALOG: PublicMicrositeCatalog = {
   whatsappNumber: "525598765432",
   wifiSsid: "Brasa_Invitados",
   wifiPassword: "mezquite2026",
+  timezone: "America/Mexico_City",
   activeTables: [1, 3, 7, 10],
   categories: [
     { id: "c-cortes", name: "Cortes" },
@@ -124,5 +125,35 @@ describe("MicrositeView (/m/[slug])", () => {
     fireEvent.change(manualInput, { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: /Abrir menú/i }));
     expect(mockPush).toHaveBeenCalledWith("/m/brasa-humo/12");
+  });
+
+  it("calcula el estado Abierto ahora / Cerrado ahora según el horario y abre el Lightbox de la galería", () => {
+    // Martes 14:00 en Mexico_City (20:00Z) -> dentro de Mar-Dom 13:00 a 23:30
+    const openMoment = new Date("2026-12-01T20:00:00Z");
+    render(<MicrositeView slug="brasa-humo" initialCatalog={SAMPLE_CATALOG} now={openMoment} />);
+
+    expect(screen.getAllByText("Abierto ahora").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Cierra a las 23:30/i).length).toBeGreaterThan(0);
+
+    // Abrir Lightbox desde la Galería de Platillos
+    fireEvent.click(screen.getByRole("button", { name: /Ampliar foto de Rib Eye Prime 400g/i }));
+    expect(screen.getByRole("dialog", { name: /Galería: Rib Eye Prime 400g/i })).toBeDefined();
+
+    // Navegar a la siguiente foto
+    fireEvent.click(screen.getByRole("button", { name: /Foto siguiente/i }));
+    expect(screen.getByRole("dialog", { name: /Galería: Limonada de Frutos Rojos/i })).toBeDefined();
+
+    // Cerrar Lightbox
+    fireEvent.click(screen.getByRole("button", { name: /Cerrar galería/i }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("muestra estado Cerrado ahora fuera del horario laboral", () => {
+    // Lunes 15:00 en Mexico_City (21:00Z) -> día cerrado en Mar-Dom
+    const closedMoment = new Date("2026-11-30T21:00:00Z");
+    render(<MicrositeView slug="brasa-humo" initialCatalog={SAMPLE_CATALOG} now={closedMoment} />);
+
+    expect(screen.getAllByText("Cerrado ahora").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Abre mañana a las 13:00/i).length).toBeGreaterThan(0);
   });
 });

@@ -140,7 +140,8 @@ public class PublicMenuController {
                     tenant.getAddress(),
                     tenant.getGoogleMapsUrl(),
                     tenant.getPhoneNumber(),
-                    activeTables);
+                    activeTables,
+                    tenant.getTimezone());
         }));
     }
 

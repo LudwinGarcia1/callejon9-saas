@@ -155,6 +155,7 @@ class PublicMenuControllerTest {
         assertThat(response.googleMapsUrl()).isEqualTo("https://maps.google.com/?q=Los+Taquitos");
         assertThat(response.phoneNumber()).isEqualTo("+52 55 1234 5678");
         assertThat(response.activeTables()).containsExactly(2, 5);
+        assertThat(response.timezone()).isEqualTo("America/Mexico_City");
     }
 
     @Test

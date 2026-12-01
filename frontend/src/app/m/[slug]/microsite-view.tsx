@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRightIcon,
+  CameraIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   CopyIcon,
   ExternalLinkIcon,
@@ -30,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { getCategoryEmoji, getFoodVisual } from "@/lib/food-images";
+import { evaluateOpenStatus } from "@/lib/opening-hours";
 import { identityStyle, monogramOf, resolveIdentity } from "@/lib/tenant-theme";
 import { cn } from "@/lib/utils";
 
@@ -76,11 +80,14 @@ export interface PublicMicrositeCatalog {
   googleMapsUrl?: string | null;
   phoneNumber?: string | null;
   activeTables?: number[];
+  timezone?: string | null;
 }
 
 export interface MicrositeViewProps {
   slug: string;
   initialCatalog?: PublicMicrositeCatalog | null;
+  /** Permite fijar la hora en pruebas unitarias para validar el estado Abierto/Cerrado. */
+  now?: Date;
 }
 
 interface MappedDish {
@@ -121,7 +128,7 @@ function handleImgFallback(fallback: string) {
   };
 }
 
-export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProps) {
+export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeViewProps) {
   const router = useRouter();
   const [catalog, setCatalog] = useState<PublicMicrositeCatalog | null>(initialCatalog);
   const [isLoading, setIsLoading] = useState<boolean>(!initialCatalog);
@@ -130,6 +137,7 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
     initialCatalog?.themeMode === "dark" ? "dark" : "light",
   );
   const [isPromoDismissed, setIsPromoDismissed] = useState(false);
+  const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
 
   // Filtros de la carta pública exploratoria
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -138,7 +146,15 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
   >("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedDish, setSelectedDish] = useState<MappedDish | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [manualTable, setManualTable] = useState<string>("");
+
+  // Refrescar el estado "Abierto ahora" cada minuto en vivo
+  useEffect(() => {
+    if (now) return;
+    const id = setInterval(() => setClockTick(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, [now]);
 
   // Si no llegó SSR o para mantener datos frescos en cliente
   useEffect(() => {
@@ -230,6 +246,41 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
       )
       .slice(0, 6);
   }, [dishes]);
+
+  // Galería fotográfica de platillos: prioriza fotos reales subidas por el restaurante
+  const galleryDishes = useMemo(() => {
+    const withCustomPhoto = dishes.filter((d) => Boolean(d.imageUrl?.trim()));
+    const withoutCustomPhoto = dishes.filter((d) => !d.imageUrl?.trim());
+    const ordered = [
+      ...withCustomPhoto,
+      ...withoutCustomPhoto.filter((d) => d.featured),
+      ...withoutCustomPhoto.filter((d) => !d.featured),
+    ];
+    return ordered.slice(0, 8);
+  }, [dishes]);
+
+  const openStatus = useMemo(
+    () => evaluateOpenStatus(identity.openingHours, catalog?.timezone, now ?? clockTick),
+    [identity.openingHours, catalog?.timezone, now, clockTick],
+  );
+
+  // Navegación con teclado dentro del Lightbox de la galería
+  useEffect(() => {
+    if (lightboxIndex === null || galleryDishes.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxIndex(null);
+      if (e.key === "ArrowRight") {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % galleryDishes.length));
+      }
+      if (e.key === "ArrowLeft") {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + galleryDishes.length) % galleryDishes.length,
+        );
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxIndex, galleryDishes.length]);
 
   const hasOfferDishes = useMemo(
     () => dishes.some((d) => getDiscountPercent(d.price, d.originalPrice) !== null),
@@ -493,6 +544,28 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
                   >
                     {displayName}
                   </h1>
+                  {openStatus.isOpen !== null && (
+                    <span
+                      role="status"
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-xs",
+                        openStatus.isOpen
+                          ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-400"
+                          : "bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-400",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "size-2 rounded-full",
+                          openStatus.isOpen ? "bg-emerald-500 animate-pulse" : "bg-rose-500",
+                        )}
+                      />
+                      <span>{openStatus.badgeLabel}</span>
+                      {openStatus.detail && (
+                        <span className="font-semibold opacity-80">· {openStatus.detail}</span>
+                      )}
+                    </span>
+                  )}
                 </div>
                 {identity.slogan && (
                   <p className={cn("text-sm sm:text-base font-medium", moodClasses.muted)}>
@@ -657,9 +730,40 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
                   {identity.openingHours && (
                     <div className="flex items-start gap-2.5">
                       <ClockIcon className="w-4 h-4 text-brand mt-0.5 shrink-0" />
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide opacity-70">Horario</p>
-                        <p className="font-medium">{identity.openingHours}</p>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs font-bold uppercase tracking-wide opacity-70">Horario</p>
+                          {openStatus.isOpen !== null && (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border",
+                                openStatus.isOpen
+                                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-400"
+                                  : "bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-400",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  openStatus.isOpen ? "bg-emerald-500" : "bg-rose-500",
+                                )}
+                              />
+                              {openStatus.badgeLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-0.5">
+                          {(openStatus.segments.length > 0 ? openStatus.segments : [identity.openingHours]).map(
+                            (seg, i) => (
+                              <p key={i} className="font-medium leading-snug">
+                                {seg}
+                              </p>
+                            ),
+                          )}
+                        </div>
+                        {openStatus.detail && (
+                          <p className={cn("text-xs", moodClasses.muted)}>{openStatus.detail}</p>
+                        )}
                       </div>
                     </div>
                   )}
@@ -835,6 +939,72 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
                           {dish.glutenFree && <span title="Sin gluten">🌾</span>}
                         </div>
                       </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* GALERÍA VISUAL DE PLATILLOS */}
+        {galleryDishes.length >= 2 && (
+          <section id="galeria" className="scroll-mt-16 space-y-4">
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-black uppercase tracking-widest text-brand flex items-center gap-1.5">
+                  <CameraIcon className="w-3.5 h-3.5" /> Galería de Platillos
+                </span>
+                <h2
+                  className="text-xl sm:text-2xl font-black tracking-tight mt-0.5"
+                  style={{ fontFamily: "var(--font-display-family)" }}
+                >
+                  Así se ve nuestra cocina
+                </h2>
+              </div>
+              <span className={cn("text-xs font-medium", moodClasses.muted)}>
+                Toca una foto para ampliar
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 auto-rows-[135px] sm:auto-rows-[155px]">
+              {galleryDishes.map((dish, idx) => {
+                const visual = getFoodVisual(dish.name, dish.categoryName);
+                const isLead = idx === 0 && galleryDishes.length >= 3;
+                const discountPct = getDiscountPercent(dish.price, dish.originalPrice);
+                return (
+                  <button
+                    key={dish.id}
+                    type="button"
+                    onClick={() => setLightboxIndex(idx)}
+                    aria-label={`Ampliar foto de ${dish.name}`}
+                    style={{ borderRadius: "min(var(--card-radius), 1rem)" }}
+                    className={cn(
+                      "group relative overflow-hidden border border-border/50 bg-neutral-900 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                      isLead && "col-span-2 row-span-2",
+                    )}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveDishImage(dish.imageUrl, visual.image)}
+                      onError={handleImgFallback(visual.image)}
+                      alt={dish.name}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent opacity-85 group-hover:opacity-100 transition-opacity" />
+                    {discountPct !== null && (
+                      <span className="absolute top-2 right-2 rounded-full bg-rose-600 text-white font-black text-[10px] px-2 py-0.5 shadow">
+                        −{discountPct}%
+                      </span>
+                    )}
+                    <div className="absolute bottom-2.5 inset-x-2.5 text-white">
+                      <p className={cn("font-extrabold leading-tight line-clamp-1", isLead ? "text-base sm:text-lg" : "text-xs")}>
+                        {dish.name}
+                      </p>
+                      <p className="text-[11px] font-bold text-white/85">
+                        ${dish.price.toFixed(2)} MXN
+                      </p>
                     </div>
                   </button>
                 );
@@ -1228,6 +1398,106 @@ export function MicrositeView({ slug, initialCatalog = null }: MicrositeViewProp
           </p>
         </div>
       </footer>
+
+      {/* LIGHTBOX DE GALERÍA DE PLATILLOS */}
+      {lightboxIndex !== null && galleryDishes[lightboxIndex] && (() => {
+        const dish = galleryDishes[lightboxIndex];
+        const visual = getFoodVisual(dish.name, dish.categoryName);
+        const discountPct = getDiscountPercent(dish.price, dish.originalPrice);
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Galería: ${dish.name}`}
+            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+            onClick={() => setLightboxIndex(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative max-w-2xl w-full flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between text-white text-xs">
+                <span className="font-bold opacity-80">
+                  {lightboxIndex + 1} / {galleryDishes.length} · {dish.categoryName}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(null)}
+                  aria-label="Cerrar galería"
+                  className="size-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+                >
+                  <XIcon className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="relative rounded-2xl overflow-hidden bg-neutral-950 border border-white/10 shadow-2xl">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveDishImage(dish.imageUrl, visual.image)}
+                  onError={handleImgFallback(visual.image)}
+                  alt={dish.name}
+                  className="w-full max-h-[65vh] object-cover"
+                />
+
+                {galleryDishes.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxIndex((lightboxIndex - 1 + galleryDishes.length) % galleryDishes.length)
+                      }
+                      aria-label="Foto anterior"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 size-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/15"
+                    >
+                      <ChevronLeftIcon className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex((lightboxIndex + 1) % galleryDishes.length)}
+                      aria-label="Foto siguiente"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 size-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/15"
+                    >
+                      <ChevronRightIcon className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 text-white px-1">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-black" style={{ fontFamily: "var(--font-display-family)" }}>
+                    {dish.name}
+                  </h3>
+                  {dish.description && (
+                    <p className="text-xs text-white/75 line-clamp-2 mt-0.5">{dish.description}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right">
+                    {discountPct !== null && dish.originalPrice != null && (
+                      <div className="text-xs line-through text-white/50 tabular-nums">
+                        ${dish.originalPrice.toFixed(2)}
+                      </div>
+                    )}
+                    <span className="text-lg font-black text-brand">${dish.price.toFixed(2)} MXN</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="bg-brand hover:bg-brand/90 text-brand-foreground font-bold"
+                    onClick={() => {
+                      setLightboxIndex(null);
+                      setSelectedDish(dish);
+                    }}
+                  >
+                    Ver platillo
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MODAL QUICK VIEW DEL PLATILLO */}
       {selectedDish && (() => {
