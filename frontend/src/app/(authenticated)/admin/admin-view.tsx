@@ -816,23 +816,59 @@ export function AdminView() {
                           (product.categoryId && categoryNameById.get(product.categoryId)) ||
                           "Sin categoría";
                         const visual = getFoodVisual(product.name ?? "", categoryName);
+                        const imageSrc = product.imageUrl || visual.image;
+                        const hasPromo =
+                          typeof product.originalPrice === "number" &&
+                          product.originalPrice > (product.price ?? 0);
+                        const discountPct = hasPromo
+                          ? Math.round(
+                              (((product.originalPrice ?? 0) - (product.price ?? 0)) /
+                                (product.originalPrice ?? 1)) *
+                                100,
+                            )
+                          : 0;
                         const isActive = product.active !== false;
                         return (
                           <TableRow key={product.id} className={cn(!isActive && "opacity-60")}>
                             <TableCell>
                               <div className="flex items-center gap-3">
-                                <div className="relative size-10 shrink-0 overflow-hidden rounded-xl border border-border/70 bg-muted">
+                                <div className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-border/70 bg-muted">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
-                                    src={visual.image}
+                                    src={imageSrc}
                                     alt={product.name ?? "Platillo"}
                                     className="size-full object-cover"
+                                    onError={(e) => {
+                                      const img = e.currentTarget;
+                                      if (img.src !== visual.image) img.src = visual.image;
+                                    }}
                                   />
+                                  {product.imageUrl && (
+                                    <span
+                                      title="Foto personalizada"
+                                      className="absolute right-0.5 bottom-0.5 size-2 rounded-full bg-emerald-500 ring-1 ring-white"
+                                    />
+                                  )}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="truncate font-semibold text-foreground">
-                                    {product.name ?? "—"}
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="truncate font-semibold text-foreground">
+                                      {product.name ?? "—"}
+                                    </p>
+                                    {product.featured && (
+                                      <span className="rounded-full bg-brand/15 px-1.5 py-0.2 text-[10px] font-bold text-brand">
+                                        ⭐ Chef
+                                      </span>
+                                    )}
+                                    {product.isNew && (
+                                      <span className="rounded-full bg-indigo-500/15 px-1.5 py-0.2 text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+                                        ✨ Nuevo
+                                      </span>
+                                    )}
+                                    {product.spicy && <span title="Picante" className="text-xs">🌶️</span>}
+                                    {product.vegetarian && <span title="Vegetariano" className="text-xs">🌱</span>}
+                                    {product.glutenFree && <span title="Sin gluten" className="text-xs">🌾</span>}
+                                  </div>
                                   <p className="max-w-xs truncate text-xs text-muted-foreground">
                                     {product.description ?? "Sin descripción"}
                                   </p>
@@ -846,10 +882,25 @@ export function AdminView() {
                               </span>
                             </TableCell>
                             <TableCell className="text-right">
-                              <Money
-                                amount={product.price ?? 0}
-                                className="font-mono text-sm font-bold text-brand"
-                              />
+                              <div className="flex flex-col items-end">
+                                <div className="flex items-center gap-1.5">
+                                  {hasPromo && (
+                                    <span className="rounded-full bg-rose-500/15 px-1.5 py-0.2 font-mono text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                                      −{discountPct}%
+                                    </span>
+                                  )}
+                                  <Money
+                                    amount={product.price ?? 0}
+                                    className="font-mono text-sm font-bold text-brand"
+                                  />
+                                </div>
+                                {hasPromo && product.originalPrice !== undefined && product.originalPrice !== null && (
+                                  <Money
+                                    amount={product.originalPrice}
+                                    className="font-mono text-[11px] text-muted-foreground line-through"
+                                  />
+                                )}
+                              </div>
                             </TableCell>
                             <TableCell>
                               <Badge data-tone={isActive ? "green" : "neutral"}>

@@ -33,6 +33,32 @@ public class Product extends TenantScopedEntity {
     @Column(nullable = false)
     private BigDecimal price;
 
+    @Column(name = "original_price")
+    private BigDecimal originalPrice;
+
+    @Column(name = "image_url", columnDefinition = "text")
+    private String imageUrl;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean featured = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean spicy = false;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean vegetarian = false;
+
+    @Builder.Default
+    @Column(name = "gluten_free", nullable = false)
+    private boolean glutenFree = false;
+
+    @Builder.Default
+    @Column(name = "is_new", nullable = false)
+    private boolean newItem = false;
+
     @Column(nullable = false)
     private boolean active;
 }

@@ -11,5 +11,12 @@ public record UpdateProductRequest(
         @NotBlank @Size(max = 160) String name,
         String description,
         @NotNull @DecimalMin(value = "0.00") BigDecimal price,
-        UUID categoryId) {
+        UUID categoryId,
+        @Size(max = 1_500_000) String imageUrl,
+        @DecimalMin(value = "0.00") BigDecimal originalPrice,
+        Boolean featured,
+        Boolean spicy,
+        Boolean vegetarian,
+        Boolean glutenFree,
+        Boolean isNew) {
 }

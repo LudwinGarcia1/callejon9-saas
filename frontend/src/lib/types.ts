@@ -105,6 +105,13 @@ export interface ProductResponse {
   price: number;
   categoryId: string | null;
   active: boolean;
+  imageUrl?: string | null;
+  originalPrice?: number | null;
+  featured?: boolean;
+  spicy?: boolean;
+  vegetarian?: boolean;
+  glutenFree?: boolean;
+  isNew?: boolean;
 }
 
 export interface OrderItemResponse {
@@ -165,6 +172,13 @@ export interface CreateProductRequest {
   description?: string;
   price: number;
   categoryId?: string;
+  imageUrl?: string | null;
+  originalPrice?: number | null;
+  featured?: boolean;
+  spicy?: boolean;
+  vegetarian?: boolean;
+  glutenFree?: boolean;
+  isNew?: boolean;
 }
 
 /** PUT /api/v1/products/{id} — verificado contra UpdateProductRequest. El
@@ -175,6 +189,13 @@ export interface UpdateProductRequest {
   description?: string;
   price: number;
   categoryId?: string;
+  imageUrl?: string | null;
+  originalPrice?: number | null;
+  featured?: boolean;
+  spicy?: boolean;
+  vegetarian?: boolean;
+  glutenFree?: boolean;
+  isNew?: boolean;
 }
 
 /** PATCH /api/v1/products/{id} — verificado contra UpdateProductStatusRequest. */

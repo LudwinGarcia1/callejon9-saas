@@ -22,14 +22,6 @@ public class ProductService {
         this.categoryRepository = categoryRepository;
     }
 
-    /**
-     * Lista el catalogo. Por defecto solo devuelve productos activos: es lo
-     * que necesitan el selector del mesero y cualquier consumidor que no
-     * pida explicitamente lo contrario. La pantalla de administracion pasa
-     * {@code includeInactive = true} para poder ver (y reactivar) los
-     * productos dados de baja, que de otro modo quedarian atrapados sin
-     * forma de deshacerse.
-     */
     @Transactional(readOnly = true)
     public List<Product> listProducts(UUID categoryId, boolean includeInactive) {
         if (categoryId != null) {
@@ -43,55 +35,91 @@ public class ProductService {
     }
 
     @Transactional
-    public Product createProduct(String name, String description, BigDecimal price,
-                                  UUID categoryId) {
+    public Product createProduct(String name, String description, BigDecimal price, UUID categoryId) {
+        return createProduct(name, description, price, categoryId, null, null, false, false, false, false, false);
+    }
+
+    @Transactional
+    public Product createProduct(
+            String name,
+            String description,
+            BigDecimal price,
+            UUID categoryId,
+            String imageUrl,
+            BigDecimal originalPrice,
+            Boolean featured,
+            Boolean spicy,
+            Boolean vegetarian,
+            Boolean glutenFree,
+            Boolean isNew) {
         validatePrice(price);
+        validateOriginalPrice(originalPrice);
         validateCategory(categoryId);
 
         return productRepository.save(Product.builder()
                 .name(name)
                 .description(description)
                 .price(price)
+                .originalPrice(originalPrice)
+                .imageUrl(normalizeBlank(imageUrl))
+                .featured(Boolean.TRUE.equals(featured))
+                .spicy(Boolean.TRUE.equals(spicy))
+                .vegetarian(Boolean.TRUE.equals(vegetarian))
+                .glutenFree(Boolean.TRUE.equals(glutenFree))
+                .newItem(Boolean.TRUE.equals(isNew))
                 .categoryId(categoryId)
                 .active(true)
                 .build());
     }
 
-    /**
-     * Corrige nombre, descripcion, precio o categoria de un producto ya
-     * creado. El precio nuevo NUNCA toca las ordenes existentes: cada linea
-     * de orden guarda su propia copia del precio al momento de agregarse
-     * ({@code OrderService.toOrderItem}), asi que este cambio solo afecta a
-     * las ordenes que se abran de aqui en adelante.
-     */
     @Transactional
-    public Product updateProduct(UUID productId, String name, String description,
-                                  BigDecimal price, UUID categoryId) {
+    public Product updateProduct(UUID productId, String name, String description, BigDecimal price, UUID categoryId) {
+        return updateProduct(productId, name, description, price, categoryId, null, null, null, null, null, null, null);
+    }
+
+    @Transactional
+    public Product updateProduct(
+            UUID productId,
+            String name,
+            String description,
+            BigDecimal price,
+            UUID categoryId,
+            String imageUrl,
+            BigDecimal originalPrice,
+            Boolean featured,
+            Boolean spicy,
+            Boolean vegetarian,
+            Boolean glutenFree,
+            Boolean isNew) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("El producto no existe."));
 
         validatePrice(price);
+        validateOriginalPrice(originalPrice);
         validateCategory(categoryId);
 
         if (productRepository.existsByNameAndIdNot(name, productId)) {
-            throw new BusinessRuleException(
-                    "Ya existe un producto llamado '" + name + "'.");
+            throw new BusinessRuleException("Ya existe un producto llamado '" + name + "'.");
         }
 
         product.setName(name);
         product.setDescription(description);
         product.setPrice(price);
         product.setCategoryId(categoryId);
+        // imageUrl "" limpia la imagen personalizada; null conserva/limpia si viene en request completo
+        if (imageUrl != null) {
+            product.setImageUrl(normalizeBlank(imageUrl));
+        }
+        product.setOriginalPrice(originalPrice);
+        if (featured != null) product.setFeatured(featured);
+        if (spicy != null) product.setSpicy(spicy);
+        if (vegetarian != null) product.setVegetarian(vegetarian);
+        if (glutenFree != null) product.setGlutenFree(glutenFree);
+        if (isNew != null) product.setNewItem(isNew);
+
         return productRepository.save(product);
     }
 
-    /**
-     * Da de alta o de baja un producto. La baja es siempre logica (active =
-     * false): el producto queda referenciado por las lineas de las ordenes
-     * que ya lo incluyeron, y borrarlo perderia esa atribucion. Un producto
-     * dado de baja solo desaparece del catalogo ({@link #listProducts});
-     * las ordenes que ya lo tienen no se ven afectadas.
-     */
     @Transactional
     public Product setActive(UUID productId, boolean active) {
         Product product = productRepository.findById(productId)
@@ -107,9 +135,21 @@ public class ProductService {
         }
     }
 
+    private void validateOriginalPrice(BigDecimal originalPrice) {
+        if (originalPrice != null && originalPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessRuleException("El precio anterior no puede ser negativo.");
+        }
+    }
+
     private void validateCategory(UUID categoryId) {
         if (categoryId != null && !categoryRepository.existsById(categoryId)) {
             throw new BusinessRuleException("La categoria especificada no existe.");
         }
+    }
+
+    private String normalizeBlank(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

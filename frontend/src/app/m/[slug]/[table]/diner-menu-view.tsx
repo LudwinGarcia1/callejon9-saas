@@ -45,9 +45,36 @@ export interface MenuItem {
   name: string;
   description: string;
   price: number;
+  imageUrl?: string | null;
+  originalPrice?: number | null;
   popular?: boolean;
+  featured?: boolean;
   spicy?: boolean;
   vegetarian?: boolean;
+  glutenFree?: boolean;
+  isNew?: boolean;
+}
+
+function getDiscountPercent(price: number, originalPrice?: number | null): number | null {
+  if (originalPrice == null || !Number.isFinite(originalPrice) || originalPrice <= price) {
+    return null;
+  }
+  const pct = Math.round(((originalPrice - price) / originalPrice) * 100);
+  return pct >= 1 ? pct : null;
+}
+
+function resolveDishImage(item: Pick<MenuItem, "imageUrl">, fallbackImage: string): string {
+  const custom = item.imageUrl?.trim();
+  return custom ? custom : fallbackImage;
+}
+
+function handleDishImgError(fallbackImage: string) {
+  return (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fallbackApplied === "1") return;
+    img.dataset.fallbackApplied = "1";
+    img.src = fallbackImage;
+  };
 }
 
 export interface CartItem {
@@ -61,7 +88,20 @@ interface PublicCatalogApiResponse {
   restaurantName: string;
   slug: string;
   categories: { id: string; name: string }[];
-  products: { id: string; name: string; description: string; price: number; categoryId: string }[];
+  products: {
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    categoryId: string;
+    imageUrl?: string | null;
+    originalPrice?: number | null;
+    featured?: boolean;
+    spicy?: boolean;
+    vegetarian?: boolean;
+    glutenFree?: boolean;
+    isNew?: boolean;
+  }[];
   brandHue?: number;
   brandChroma?: number;
   brandHueDark?: number;
@@ -222,7 +262,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
   const [detailQty, setDetailQty] = useState<number>(1);
   const [detailNotes, setDetailNotes] = useState<string>("");
-  const [dietaryFilter, setDietaryFilter] = useState<"ALL" | "POPULAR" | "VEGETARIAN" | "SPICY">("ALL");
+  const [dietaryFilter, setDietaryFilter] = useState<
+    "ALL" | "POPULAR" | "OFFERS" | "VEGETARIAN" | "SPICY" | "GLUTEN_FREE"
+  >("ALL");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
   const [catalogMeta, setCatalogMeta] = useState<PublicCatalogApiResponse | null>(null);
   const [isPromoDismissed, setIsPromoDismissed] = useState(false);
@@ -317,6 +359,14 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             name: p.name,
             description: p.description || "",
             price: Number(p.price),
+            imageUrl: p.imageUrl ?? null,
+            originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
+            popular: Boolean(p.featured),
+            featured: Boolean(p.featured),
+            spicy: Boolean(p.spicy),
+            vegetarian: Boolean(p.vegetarian),
+            glutenFree: Boolean(p.glutenFree),
+            isNew: Boolean(p.isNew),
           }));
           setMenuItems(mapped);
         }
@@ -403,15 +453,26 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         selectedCategory === "ALL" || item.categoryId === selectedCategory;
       const matchesDietary =
         dietaryFilter === "ALL" ||
-        (dietaryFilter === "POPULAR" && item.popular) ||
+        (dietaryFilter === "POPULAR" && (item.popular || item.featured)) ||
+        (dietaryFilter === "OFFERS" && getDiscountPercent(item.price, item.originalPrice) !== null) ||
         (dietaryFilter === "VEGETARIAN" && item.vegetarian) ||
-        (dietaryFilter === "SPICY" && item.spicy);
+        (dietaryFilter === "SPICY" && item.spicy) ||
+        (dietaryFilter === "GLUTEN_FREE" && item.glutenFree);
       const matchesQuery =
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.description.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesDietary && matchesQuery;
     });
   }, [menuItems, selectedCategory, dietaryFilter, searchQuery]);
+
+  const hasOfferItems = useMemo(
+    () => menuItems.some((item) => getDiscountPercent(item.price, item.originalPrice) !== null),
+    [menuItems]
+  );
+  const hasGlutenFreeItems = useMemo(
+    () => menuItems.some((item) => Boolean(item.glutenFree)),
+    [menuItems]
+  );
 
   const cartTotalAmount = useMemo(() => {
     return cart.reduce((acc, line) => acc + line.item.price * line.quantity, 0);
@@ -424,7 +485,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   // Platillo destacado ("Especial de la Casa")
   const featuredItem = useMemo(() => {
     if (searchQuery.trim().length > 0 || selectedCategory !== "ALL" || dietaryFilter !== "ALL") return null;
-    return filteredItems.find((it) => it.popular) || filteredItems[0] || null;
+    return filteredItems.find((it) => it.featured || it.popular) || filteredItems[0] || null;
   }, [filteredItems, searchQuery, selectedCategory, dietaryFilter]);
 
   const handleOpenDetail = (item: MenuItem) => {
@@ -870,9 +931,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           </span>
           {[
             { id: "ALL", label: "Todos", icon: "✨" },
-            { id: "POPULAR", label: "Populares", icon: "🔥" },
+            { id: "POPULAR", label: "Populares", icon: "⭐" },
+            ...(hasOfferItems ? [{ id: "OFFERS", label: "Ofertas", icon: "🏷️" }] : []),
             { id: "VEGETARIAN", label: "Vegetarianos", icon: "🌱" },
             { id: "SPICY", label: "Picantes", icon: "🌶️" },
+            ...(hasGlutenFreeItems ? [{ id: "GLUTEN_FREE", label: "Sin gluten", icon: "🌾" }] : []),
           ].map((f) => (
             <button
               key={f.id}
@@ -986,7 +1049,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       })()}
 
       {/* PLATILLO DESTACADO ("ESPECIAL DE LA CASA") */}
-      {featuredItem && !isLoadingCatalog && (
+      {featuredItem && !isLoadingCatalog && (() => {
+        const featuredVisual = getFoodVisual(featuredItem.name, featuredItem.categoryName);
+        const featuredDiscount = getDiscountPercent(featuredItem.price, featuredItem.originalPrice);
+        return (
         <section className="mx-4 mt-4">
           <div
             onClick={() => handleOpenDetail(featuredItem)}
@@ -1003,7 +1069,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={getFoodVisual(featuredItem.name, featuredItem.categoryName).image}
+                  src={resolveDishImage(featuredItem, featuredVisual.image)}
+                  onError={handleDishImgError(featuredVisual.image)}
                   alt={featuredItem.name}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"
@@ -1012,19 +1079,46 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 <Badge className="absolute top-2 left-2 bg-brand text-brand-foreground font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
                   <StarIcon className="w-3 h-3 fill-current" /> Recomendación
                 </Badge>
+                {featuredDiscount !== null && (
+                  <span className="absolute top-2 right-2 rounded-full bg-rose-600 text-white font-black text-[10px] px-2 py-0.5 shadow-md">
+                    −{featuredDiscount}%
+                  </span>
+                )}
               </div>
 
               <div className="flex-1 w-full flex flex-col justify-between">
                 <div>
-                  <h3
-                    className={cn(
-                      "text-base sm:text-lg font-black leading-snug transition-colors",
-                      isLight ? "text-stone-900 group-hover:text-brand" : "text-white group-hover:text-brand"
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h3
+                      className={cn(
+                        "text-base sm:text-lg font-black leading-snug transition-colors",
+                        isLight ? "text-stone-900 group-hover:text-brand" : "text-white group-hover:text-brand"
+                      )}
+                      style={{ fontFamily: "var(--font-display-family)" }}
+                    >
+                      {featuredItem.name}
+                    </h3>
+                    {featuredItem.isNew && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-violet-500/20 text-violet-600 dark:text-violet-300">
+                        ✨ Nuevo
+                      </span>
                     )}
-                    style={{ fontFamily: "var(--font-display-family)" }}
-                  >
-                    {featuredItem.name}
-                  </h3>
+                    {featuredItem.spicy && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-500/15 text-red-600 dark:text-red-400">
+                        🌶️ Picante
+                      </span>
+                    )}
+                    {featuredItem.vegetarian && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                        🌱 Vegetariano
+                      </span>
+                    )}
+                    {featuredItem.glutenFree && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                        🌾 Sin gluten
+                      </span>
+                    )}
+                  </div>
                   <p className={cn("text-xs mt-1 line-clamp-2 leading-relaxed", isLight ? "text-stone-600" : "text-neutral-300")}>
                     {featuredItem.description || "Deliciosa receta artesanal preparada con ingredientes frescos del día."}
                   </p>
@@ -1036,9 +1130,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     isLight ? "border-stone-200" : "border-neutral-800/80"
                   )}
                 >
-                  <span className="text-lg font-black text-brand">
-                    ${featuredItem.price.toFixed(2)} <span className={cn("text-xs font-normal", isLight ? "text-stone-500" : "text-neutral-400")}>MXN</span>
-                  </span>
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-lg font-black text-brand">
+                      ${featuredItem.price.toFixed(2)} <span className={cn("text-xs font-normal", isLight ? "text-stone-500" : "text-neutral-400")}>MXN</span>
+                    </span>
+                    {featuredDiscount !== null && featuredItem.originalPrice != null && (
+                      <span className={cn("text-xs line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
+                        ${featuredItem.originalPrice.toFixed(2)}
+                      </span>
+                    )}
+                  </div>
 
                   {(() => {
                     const inCart = cart.find((l) => l.item.id === featuredItem.id);
@@ -1092,7 +1193,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             </div>
           </div>
         </section>
-      )}
+        );
+      })()}
 
       {/* LISTADO DE PLATILLOS (GRID ADAPTATIVO: 1 COL EN MÓVIL, 2 COLS EN TABLET) */}
       <main className="p-4">
@@ -1179,6 +1281,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               const inCart = cart.find((l) => l.item.id === item.id);
               const qty = inCart ? inCart.quantity : 0;
               const visual = getFoodVisual(item.name, item.categoryName);
+              const discountPct = getDiscountPercent(item.price, item.originalPrice);
 
               return (
                 <div
@@ -1192,8 +1295,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 >
                   {/* Foto Panorámica Editorial */}
                   <div className="relative h-44 sm:h-56 w-full overflow-hidden bg-neutral-900">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={visual.image}
+                      src={resolveDishImage(item, visual.image)}
+                      onError={handleDishImgError(visual.image)}
                       alt={item.name}
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       loading="lazy"
@@ -1201,20 +1306,42 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
                     {/* Badges Flotantes sobre la Imagen */}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-                      {item.popular && (
-                        <Badge className="bg-brand text-brand-foreground font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
-                          <SparklesIcon className="w-3 h-3" /> Popular
-                        </Badge>
-                      )}
-                      {item.spicy && (
-                        <Badge className="bg-red-500 text-white font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
-                          <FlameIcon className="w-3 h-3" /> Picante
-                        </Badge>
-                      )}
-                      {visual.prepTime && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-900/80 backdrop-blur text-neutral-200 border border-neutral-700/60 shadow">
-                          ⏱️ ~{visual.prepTime}
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {(item.featured || item.popular) && (
+                          <Badge className="bg-brand text-brand-foreground font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
+                            <SparklesIcon className="w-3 h-3" /> Del Chef
+                          </Badge>
+                        )}
+                        {item.isNew && (
+                          <Badge className="bg-violet-600 text-white font-black text-[10px] px-2 py-0.5 border-none shadow-md">
+                            ✨ Nuevo
+                          </Badge>
+                        )}
+                        {item.spicy && (
+                          <Badge className="bg-red-500 text-white font-black text-[10px] px-2 py-0.5 border-none shadow-md flex items-center gap-1">
+                            <FlameIcon className="w-3 h-3" /> Picante
+                          </Badge>
+                        )}
+                        {item.vegetarian && (
+                          <Badge className="bg-emerald-600 text-white font-black text-[10px] px-2 py-0.5 border-none shadow-md">
+                            🌱 Veg
+                          </Badge>
+                        )}
+                        {item.glutenFree && (
+                          <Badge className="bg-amber-600 text-white font-black text-[10px] px-2 py-0.5 border-none shadow-md">
+                            🌾 Sin gluten
+                          </Badge>
+                        )}
+                        {visual.prepTime && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-900/80 backdrop-blur text-neutral-200 border border-neutral-700/60 shadow">
+                            ⏱️ ~{visual.prepTime}
+                          </span>
+                        )}
+                      </div>
+                      {discountPct !== null && (
+                        <span className="shrink-0 rounded-full bg-rose-600 text-white font-black text-[11px] px-2.5 py-0.5 shadow-md">
+                          −{discountPct}%
                         </span>
                       )}
                     </div>
@@ -1237,9 +1364,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         >
                           {item.name}
                         </h3>
-                        <span className="text-base sm:text-xl font-black text-brand shrink-0">
-                          ${item.price.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">MXN</span>
-                        </span>
+                        <div className="flex items-baseline gap-1.5 shrink-0">
+                          {discountPct !== null && item.originalPrice != null && (
+                            <span className={cn("text-xs line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
+                              ${item.originalPrice.toFixed(2)}
+                            </span>
+                          )}
+                          <span className="text-base sm:text-xl font-black text-brand">
+                            ${item.price.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">MXN</span>
+                          </span>
+                        </div>
                       </div>
 
                       <p
@@ -1317,6 +1451,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               const inCart = cart.find((l) => l.item.id === item.id);
               const qty = inCart ? inCart.quantity : 0;
               const visual = getFoodVisual(item.name, item.categoryName);
+              const discountPct = getDiscountPercent(item.price, item.originalPrice);
 
               return (
                 <div
@@ -1333,12 +1468,19 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     style={{ borderRadius: "calc(var(--card-radius) * 0.6)" }}
                     className="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 overflow-hidden bg-neutral-800 border border-border/40 shadow-xs"
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={visual.image}
+                      src={resolveDishImage(item, visual.image)}
+                      onError={handleDishImgError(visual.image)}
                       alt={item.name}
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                       loading="lazy"
                     />
+                    {discountPct !== null && (
+                      <span className="absolute top-0.5 left-0.5 rounded bg-rose-600 text-white font-black text-[9px] px-1 leading-tight shadow">
+                        −{discountPct}%
+                      </span>
+                    )}
                     <span className="absolute bottom-0.5 right-0.5 text-xs filter drop-shadow">
                       {visual.emoji}
                     </span>
@@ -1346,7 +1488,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                   {/* Información central con título y descripción */}
                   <div className="flex-1 min-w-0 pr-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1 flex-wrap">
                       <h3
                         className={cn(
                           "text-xs sm:text-sm font-bold truncate transition-colors",
@@ -1356,14 +1498,29 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                       >
                         {item.name}
                       </h3>
-                      {item.popular && (
+                      {(item.featured || item.popular) && (
                         <span className="text-[9px] font-black text-brand bg-brand/10 border border-brand/20 px-1.5 rounded">
-                          ★ Top
+                          ⭐ Chef
+                        </span>
+                      )}
+                      {item.isNew && (
+                        <span className="text-[9px] font-black text-violet-600 dark:text-violet-300 bg-violet-500/15 border border-violet-500/25 px-1.5 rounded">
+                          ✨ Nuevo
                         </span>
                       )}
                       {item.spicy && (
-                        <span className="text-[9px] font-black text-red-500 bg-red-500/10 border border-red-500/20 px-1.5 rounded">
+                        <span className="text-[9px] font-black text-red-500 bg-red-500/10 border border-red-500/20 px-1 rounded" title="Picante">
                           🌶️
+                        </span>
+                      )}
+                      {item.vegetarian && (
+                        <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1 rounded" title="Vegetariano">
+                          🌱
+                        </span>
+                      )}
+                      {item.glutenFree && (
+                        <span className="text-[9px] font-black text-amber-600 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-1 rounded" title="Sin gluten">
+                          🌾
                         </span>
                       )}
                     </div>
@@ -1380,9 +1537,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                   {/* Precio y Acción rápida */}
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="text-xs sm:text-sm font-black text-brand text-right">
-                      ${item.price.toFixed(2)}
-                    </span>
+                    <div className="text-right">
+                      {discountPct !== null && item.originalPrice != null && (
+                        <div className={cn("text-[10px] line-through tabular-nums leading-none", isLight ? "text-stone-400" : "text-neutral-500")}>
+                          ${item.originalPrice.toFixed(2)}
+                        </div>
+                      )}
+                      <span className="text-xs sm:text-sm font-black text-brand">
+                        ${item.price.toFixed(2)}
+                      </span>
+                    </div>
 
                     {qty === 0 ? (
                       <Button
@@ -1446,6 +1610,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               const inCart = cart.find((l) => l.item.id === item.id);
               const qty = inCart ? inCart.quantity : 0;
               const visual = getFoodVisual(item.name, item.categoryName);
+              const discountPct = getDiscountPercent(item.price, item.originalPrice);
+              const hasCustomBadges = Boolean(
+                item.featured || item.popular || item.isNew || item.spicy || item.vegetarian || item.glutenFree
+              );
 
               return (
                 <div
@@ -1475,17 +1643,32 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                       </div>
 
                       <div className="flex items-center gap-1 mt-1 flex-wrap">
-                        {item.popular && (
+                        {(item.featured || item.popular) && (
                           <Badge className="bg-brand/20 text-brand border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
-                            <SparklesIcon className="w-2.5 h-2.5" /> Popular
+                            <SparklesIcon className="w-2.5 h-2.5" /> Del Chef
+                          </Badge>
+                        )}
+                        {item.isNew && (
+                          <Badge className="bg-violet-500/20 text-violet-600 dark:text-violet-300 border-none px-1.5 py-0 text-[10px] font-bold">
+                            ✨ Nuevo
                           </Badge>
                         )}
                         {item.spicy && (
-                          <Badge className="bg-red-500/20 text-red-500 border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
+                          <Badge className="bg-red-500/20 text-red-600 dark:text-red-400 border-none px-1.5 py-0 text-[10px] font-bold flex items-center gap-0.5">
                             <FlameIcon className="w-2.5 h-2.5" /> Picante
                           </Badge>
                         )}
-                        {visual.badge && !item.popular && (
+                        {item.vegetarian && (
+                          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-none px-1.5 py-0 text-[10px] font-bold">
+                            🌱 Veg
+                          </Badge>
+                        )}
+                        {item.glutenFree && (
+                          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-none px-1.5 py-0 text-[10px] font-bold">
+                            🌾 Sin gluten
+                          </Badge>
+                        )}
+                        {visual.badge && !hasCustomBadges && (
                           <span
                             className={cn(
                               "text-[10px] px-1.5 py-0.5 rounded-md font-medium",
@@ -1519,13 +1702,20 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                     <div
                       className={cn(
-                        "mt-3 pt-2 border-t flex items-center justify-between",
+                        "mt-3 pt-2 border-t flex items-center justify-between gap-2",
                         isLight ? "border-stone-200" : "border-neutral-800/60"
                       )}
                     >
-                      <span className="text-base font-black text-brand">
-                        ${item.price.toFixed(2)}
-                      </span>
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-base font-black text-brand">
+                          ${item.price.toFixed(2)}
+                        </span>
+                        {discountPct !== null && item.originalPrice != null && (
+                          <span className={cn("text-[11px] line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
+                            ${item.originalPrice.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
 
                       {qty === 0 ? (
                         <Button
@@ -1585,12 +1775,18 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={visual.image}
+                      src={resolveDishImage(item, visual.image)}
+                      onError={handleDishImgError(visual.image)}
                       alt={item.name}
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                       loading="lazy"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+                    {discountPct !== null && (
+                      <span className="absolute top-1.5 left-1.5 rounded-full bg-rose-600 text-white font-black text-[10px] px-1.5 py-0.5 shadow-md leading-none">
+                        −{discountPct}%
+                      </span>
+                    )}
                     <span className="absolute bottom-1 right-1 text-sm filter drop-shadow">
                       {visual.emoji}
                     </span>
@@ -1777,7 +1973,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-xl overflow-hidden bg-neutral-800 flex-shrink-0 border border-neutral-700/50">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={visual.image} alt={line.item.name} className="w-full h-full object-cover" />
+                        <img
+                          src={resolveDishImage(line.item, visual.image)}
+                          onError={handleDishImgError(visual.image)}
+                          alt={line.item.name}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
 
                       <div className="flex-1 min-w-0">
@@ -1863,7 +2064,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             )}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={sugVis.image} alt={sug.name} className="w-8 h-8 rounded-lg object-cover flex-shrink-0" />
+                            <img
+                              src={resolveDishImage(sug, sugVis.image)}
+                              onError={handleDishImgError(sugVis.image)}
+                              alt={sug.name}
+                              className="w-8 h-8 rounded-lg object-cover flex-shrink-0"
+                            />
                             <div className="min-w-0 flex-1">
                               <p className={cn("text-[11px] font-bold truncate", isLight ? "text-stone-800" : "text-neutral-200")}>{sug.name}</p>
                               <span className="text-[10px] font-black text-brand">+${sug.price} MXN</span>
@@ -2050,6 +2256,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       {/* MODAL / SHEET DE DETALLE DE PLATILLO (QUICK VIEW CULINARIO) */}
       {selectedDetailItem && (() => {
         const visual = getFoodVisual(selectedDetailItem.name, selectedDetailItem.categoryName);
+        const detailDiscount = getDiscountPercent(selectedDetailItem.price, selectedDetailItem.originalPrice);
         const pairings = getSmartPairings(selectedDetailItem, menuItems, cart.map((c) => c.item.id));
         return (
           <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4">
@@ -2064,7 +2271,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               <div className="relative h-56 sm:h-64 w-full bg-neutral-950 flex-shrink-0 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={visual.image}
+                  src={resolveDishImage(selectedDetailItem, visual.image)}
+                  onError={handleDishImgError(visual.image)}
                   alt={selectedDetailItem.name}
                   className="w-full h-full object-cover"
                 />
@@ -2077,11 +2285,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   <XIcon className="w-4 h-4" />
                 </button>
 
-                <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5 flex-wrap">
+                <div className="absolute top-3.5 left-3.5 right-14 flex items-center gap-1.5 flex-wrap">
                   <span className="text-xs font-black px-2.5 py-1 rounded-full bg-brand text-brand-foreground flex items-center gap-1 shadow-md">
                     <span>{visual.emoji}</span>
                     <span>{visual.badge || "Especialidad"}</span>
                   </span>
+                  {detailDiscount !== null && (
+                    <span className="text-xs font-black px-2.5 py-1 rounded-full bg-rose-600 text-white shadow-md">
+                      −{detailDiscount}% OFF
+                    </span>
+                  )}
                   {visual.prepTime && (
                     <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-900/80 backdrop-blur text-neutral-300 border border-neutral-700/60 flex items-center gap-1">
                       <span>⏱️</span>
@@ -2102,19 +2315,46 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
               {/* CONTENIDO Y PERSONALIZACIÓN */}
               <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className={cn("text-2xl font-black", isLight ? "text-brand-strong" : "text-brand")}>
-                    ${selectedDetailItem.price.toFixed(2)} MXN
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {selectedDetailItem.popular && (
+                <div className="flex items-start justify-between gap-2 flex-wrap">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className={cn("text-2xl font-black", isLight ? "text-brand-strong" : "text-brand")}>
+                      ${selectedDetailItem.price.toFixed(2)} MXN
+                    </span>
+                    {detailDiscount !== null && selectedDetailItem.originalPrice != null && (
+                      <>
+                        <span className={cn("text-sm line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
+                          ${selectedDetailItem.originalPrice.toFixed(2)}
+                        </span>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                          Ahorras ${(selectedDetailItem.originalPrice - selectedDetailItem.price).toFixed(2)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(selectedDetailItem.featured || selectedDetailItem.popular) && (
                       <span className="text-xs font-bold text-brand bg-brand/15 border border-brand/30 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                        <SparklesIcon className="w-3 h-3" /> Popular
+                        <SparklesIcon className="w-3 h-3" /> Del Chef
+                      </span>
+                    )}
+                    {selectedDetailItem.isNew && (
+                      <span className="text-xs font-bold text-violet-600 dark:text-violet-300 bg-violet-500/15 border border-violet-500/30 px-2 py-0.5 rounded-lg">
+                        ✨ Nuevo
                       </span>
                     )}
                     {selectedDetailItem.spicy && (
                       <span className="text-xs font-bold text-red-500 bg-red-500/15 border border-red-500/30 px-2 py-0.5 rounded-lg flex items-center gap-1">
                         <FlameIcon className="w-3 h-3" /> Picante
+                      </span>
+                    )}
+                    {selectedDetailItem.vegetarian && (
+                      <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-lg">
+                        🌱 Vegetariano
+                      </span>
+                    )}
+                    {selectedDetailItem.glutenFree && (
+                      <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-lg">
+                        🌾 Sin gluten
                       </span>
                     )}
                   </div>
@@ -2217,7 +2457,12 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           >
                             <div className="relative w-full h-14 rounded-xl overflow-hidden bg-neutral-800 mb-1.5 flex-shrink-0">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={sugVisual.image} alt={suggested.name} className="w-full h-full object-cover" />
+                              <img
+                                src={resolveDishImage(suggested, sugVisual.image)}
+                                onError={handleDishImgError(sugVisual.image)}
+                                alt={suggested.name}
+                                className="w-full h-full object-cover"
+                              />
                               <span className="absolute bottom-0.5 right-1 text-xs filter drop-shadow">{sugVisual.emoji}</span>
                             </div>
                             <p className={cn("text-[11px] font-bold line-clamp-1", isLight ? "text-stone-800" : "text-neutral-200")}>

@@ -244,4 +244,50 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
 
     get.mockRestore();
   });
+
+  it("muestra foto personalizada, precio tachado con descuento y etiquetas gastronómicas del platillo", async () => {
+    const { api } = await import("@/lib/api");
+    const customImg = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      restaurantName: "Bistró Maya",
+      slug: "bistro-maya",
+      menuLayout: "grid",
+      categories: [{ id: "cat-1", name: "Especiales" }],
+      products: [
+        {
+          id: "p-promo",
+          name: "Tacos de Rib Eye",
+          description: "Con tuétano asado y salsa tatemada",
+          price: 160,
+          originalPrice: 200,
+          imageUrl: customImg,
+          featured: true,
+          spicy: true,
+          vegetarian: true,
+          glutenFree: true,
+          isNew: true,
+          categoryId: "cat-1",
+        },
+      ],
+    });
+
+    render(<DinerMenuView slug="bistro-maya" tableNumber="4" />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Tacos de Rib Eye").length).toBeGreaterThan(0);
+    });
+
+    const imgs = screen.getAllByAltText("Tacos de Rib Eye") as HTMLImageElement[];
+    expect(imgs.some((img) => img.getAttribute("src") === customImg)).toBe(true);
+
+    expect(screen.getAllByText("$200.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("−20%").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Nuevo/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Picante/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sin gluten/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Ofertas/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Sin gluten/i })).toBeDefined();
+
+    get.mockRestore();
+  });
 });

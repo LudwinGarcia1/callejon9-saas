@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -30,20 +31,29 @@ import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { CategoryResponse, CreateProductRequest, ProductResponse } from "@/lib/types";
+import { ProductMediaFields, type ProductMediaState } from "./product-media-fields";
 
-/** Valor centinela para "sin categoria": Radix Select no admite value="". */
 const NO_CATEGORY = "none";
+
+const INITIAL_MEDIA: ProductMediaState = {
+  imageUrl: "",
+  originalPrice: "",
+  featured: false,
+  spicy: false,
+  vegetarian: false,
+  glutenFree: false,
+  isNew: false,
+};
 
 interface CreateProductDialogProps {
   categories: CategoryResponse[];
 }
 
-/** Formulario de alta de producto. `categoryId` viene de un Select de shadcn,
- * que no participa de FormData, asi que se guarda en estado y se combina con
- * el resto del payload al enviar. */
 export function CreateProductDialog({ categories }: CreateProductDialogProps) {
   const [open, setOpen] = useState(false);
   const [categoryId, setCategoryId] = useState<string>(NO_CATEGORY);
+  const [priceStr, setPriceStr] = useState("");
+  const [media, setMedia] = useState<ProductMediaState>(INITIAL_MEDIA);
   const queryClient = useQueryClient();
 
   const createMutation = useMutation({
@@ -51,9 +61,12 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
       api.post<ProductResponse>(endpoints.products.create(), payload),
     onSuccess: (product) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.products.all(true) });
       toast.success(`Producto "${product.name}" creado.`);
       setOpen(false);
       setCategoryId(NO_CATEGORY);
+      setPriceStr("");
+      setMedia(INITIAL_MEDIA);
     },
   });
 
@@ -61,12 +74,20 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const description = String(formData.get("description") ?? "").trim();
+    const originalTrim = media.originalPrice.trim();
 
     createMutation.mutate({
       name: String(formData.get("name") ?? ""),
       description: description === "" ? undefined : description,
-      price: Number(formData.get("price")),
+      price: Number(priceStr || formData.get("price")),
       categoryId: categoryId === NO_CATEGORY ? undefined : categoryId,
+      imageUrl: media.imageUrl.trim() || null,
+      originalPrice: originalTrim === "" ? null : Number(originalTrim),
+      featured: media.featured,
+      spicy: media.spicy,
+      vegetarian: media.vegetarian,
+      glutenFree: media.glutenFree,
+      isNew: media.isNew,
     });
   }
 
@@ -84,12 +105,17 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>Nuevo producto</Button>
+        <Button size="sm" variant="brand" className="gap-1.5 font-semibold shadow-xs">
+          <PlusIcon className="size-4" />
+          Nuevo producto
+        </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Nuevo producto</DialogTitle>
-          <DialogDescription>Agrega un producto al menú.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">Nuevo producto</DialogTitle>
+          <DialogDescription>
+            Agrega un platillo con foto real, insignias gastronómicas o precio de oferta.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {apiError && !hasFieldErrors && (
@@ -106,6 +132,7 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
               name="name"
               required
               maxLength={160}
+              placeholder="Ej. Tacos al Pastor (Orden de 5)"
               disabled={createMutation.isPending}
             />
             <FieldError error={apiError} field="name" />
@@ -113,47 +140,71 @@ export function CreateProductDialog({ categories }: CreateProductDialogProps) {
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="description">Descripción (opcional)</Label>
-            <Textarea id="description" name="description" disabled={createMutation.isPending} />
+            <Textarea
+              id="description"
+              name="description"
+              rows={2}
+              placeholder="Ingredientes, preparación o acompañamiento..."
+              disabled={createMutation.isPending}
+            />
             <FieldError error={apiError} field="description" />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="price">Precio</Label>
-            <Input
-              id="price"
-              name="price"
-              type="number"
-              min={0}
-              step="0.01"
-              required
-              disabled={createMutation.isPending}
-            />
-            <FieldError error={apiError} field="price" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="price">Precio de venta (MXN)</Label>
+              <Input
+                id="price"
+                name="price"
+                type="number"
+                min={0}
+                step="0.01"
+                required
+                value={priceStr}
+                onChange={(e) => setPriceStr(e.target.value)}
+                disabled={createMutation.isPending}
+                className="font-mono font-bold"
+              />
+              <FieldError error={apiError} field="price" />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="categoryId">Categoría (opcional)</Label>
+              <Select
+                value={categoryId}
+                onValueChange={setCategoryId}
+                disabled={createMutation.isPending}
+              >
+                <SelectTrigger id="categoryId" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="categoryId">Categoría (opcional)</Label>
-            <Select
-              value={categoryId}
-              onValueChange={setCategoryId}
-              disabled={createMutation.isPending}
-            >
-              <SelectTrigger id="categoryId" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
-                {categories.map((category) => (
-                  <SelectItem key={category.id} value={category.id}>
-                    {category.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <ProductMediaFields
+            value={media}
+            currentPrice={Number(priceStr || 0)}
+            disabled={createMutation.isPending}
+            onChange={(patch) => setMedia((prev) => ({ ...prev, ...patch }))}
+          />
 
           <DialogFooter>
-            <Button type="submit" size="lg" disabled={createMutation.isPending}>
+            <Button
+              type="submit"
+              size="lg"
+              variant="brand"
+              disabled={createMutation.isPending}
+              className="w-full sm:w-auto font-bold"
+            >
               {createMutation.isPending ? "Guardando…" : "Crear producto"}
             </Button>
           </DialogFooter>

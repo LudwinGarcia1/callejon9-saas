@@ -5,9 +5,14 @@ export interface MenuItemRef {
   name: string;
   description: string;
   price: number;
+  imageUrl?: string | null;
+  originalPrice?: number | null;
   popular?: boolean;
+  featured?: boolean;
   vegetarian?: boolean;
   spicy?: boolean;
+  glutenFree?: boolean;
+  isNew?: boolean;
 }
 
 function normalize(text: string): string {

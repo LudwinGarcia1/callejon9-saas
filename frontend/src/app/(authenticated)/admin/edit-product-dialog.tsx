@@ -29,25 +29,33 @@ import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { CategoryResponse, ProductResponse, UpdateProductRequest } from "@/lib/types";
+import { ProductMediaFields, type ProductMediaState } from "./product-media-fields";
 
-/** Valor centinela para "sin categoria": Radix Select no admite value="". */
 const NO_CATEGORY = "none";
 
 interface EditProductDialogProps {
-  /** Producto a editar, o null si el dialogo esta cerrado. */
   product: ProductResponse | null;
   categories: CategoryResponse[];
   onOpenChange: (open: boolean) => void;
 }
 
-/**
- * Dialogo para corregir nombre, descripcion, precio o categoria de un
- * producto ya existente. El precio nuevo solo aplica hacia adelante: cada
- * linea de orden ya guarda su propia copia del precio al momento de
- * agregarse, asi que editar aqui nunca altera una orden pasada.
- */
 export function EditProductDialog({ product, categories, onOpenChange }: EditProductDialogProps) {
   const [categoryId, setCategoryId] = useState<string>(product?.categoryId ?? NO_CATEGORY);
+  const [priceStr, setPriceStr] = useState<string>(
+    product?.price !== undefined ? String(product.price) : "",
+  );
+  const [media, setMedia] = useState<ProductMediaState>({
+    imageUrl: product?.imageUrl ?? "",
+    originalPrice:
+      product?.originalPrice !== undefined && product?.originalPrice !== null
+        ? String(product.originalPrice)
+        : "",
+    featured: Boolean(product?.featured),
+    spicy: Boolean(product?.spicy),
+    vegetarian: Boolean(product?.vegetarian),
+    glutenFree: Boolean(product?.glutenFree),
+    isNew: Boolean(product?.isNew),
+  });
   const queryClient = useQueryClient();
 
   const updateMutation = useMutation({
@@ -59,6 +67,7 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
     },
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.products.all(true) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.products.all() });
       toast.success(`Producto "${updated.name}" actualizado.`);
       onOpenChange(false);
     },
@@ -73,12 +82,21 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const description = String(formData.get("description") ?? "").trim();
+    const originalTrim = media.originalPrice.trim();
 
     updateMutation.mutate({
       name: String(formData.get("name") ?? ""),
       description: description === "" ? undefined : description,
-      price: Number(formData.get("price")),
+      price: Number(priceStr || formData.get("price")),
       categoryId: categoryId === NO_CATEGORY ? undefined : categoryId,
+      // Mandamos "" cuando el usuario quita la foto para que el backend la limpie
+      imageUrl: media.imageUrl.trim(),
+      originalPrice: originalTrim === "" ? null : Number(originalTrim),
+      featured: media.featured,
+      spicy: media.spicy,
+      vegetarian: media.vegetarian,
+      glutenFree: media.glutenFree,
+      isNew: media.isNew,
     });
   }
 
@@ -95,17 +113,15 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
         }
       }}
     >
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Editar producto</DialogTitle>
-          <DialogDescription>Corrige los datos del producto.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">Editar producto</DialogTitle>
+          <DialogDescription>
+            Actualiza datos, sube su foto real, configura precio en oferta o insignias del Menú QR.
+          </DialogDescription>
         </DialogHeader>
         {product && (
-          <form
-            key={product.id}
-            onSubmit={handleSubmit}
-            className="flex flex-col gap-4"
-          >
+          <form key={product.id} onSubmit={handleSubmit} className="flex flex-col gap-4">
             {apiError && !hasFieldErrors && (
               <Alert variant="destructive">
                 <AlertTitle>No se pudo actualizar el producto</AlertTitle>
@@ -131,50 +147,68 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
               <Textarea
                 id="edit-product-description"
                 name="description"
+                rows={2}
                 defaultValue={product.description ?? ""}
                 disabled={updateMutation.isPending}
               />
               <FieldError error={apiError} field="description" />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="edit-product-price">Precio</Label>
-              <Input
-                id="edit-product-price"
-                name="price"
-                type="number"
-                min={0}
-                step="0.01"
-                required
-                defaultValue={product.price}
-                disabled={updateMutation.isPending}
-              />
-              <FieldError error={apiError} field="price" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-product-price">Precio de venta (MXN)</Label>
+                <Input
+                  id="edit-product-price"
+                  name="price"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  required
+                  value={priceStr}
+                  onChange={(e) => setPriceStr(e.target.value)}
+                  disabled={updateMutation.isPending}
+                  className="font-mono font-bold"
+                />
+                <FieldError error={apiError} field="price" />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-product-category">Categoría (opcional)</Label>
+                <Select
+                  value={categoryId}
+                  onValueChange={setCategoryId}
+                  disabled={updateMutation.isPending}
+                >
+                  <SelectTrigger id="edit-product-category" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
+                    {categories.map((category) => (
+                      <SelectItem key={category.id} value={category.id}>
+                        {category.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="edit-product-category">Categoría (opcional)</Label>
-              <Select
-                value={categoryId}
-                onValueChange={setCategoryId}
-                disabled={updateMutation.isPending}
-              >
-                <SelectTrigger id="edit-product-category" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_CATEGORY}>Sin categoría</SelectItem>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.id}>
-                      {category.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <ProductMediaFields
+              value={media}
+              currentPrice={Number(priceStr || 0)}
+              disabled={updateMutation.isPending}
+              onChange={(patch) => setMedia((prev) => ({ ...prev, ...patch }))}
+            />
 
             <DialogFooter>
-              <Button type="submit" size="lg" disabled={updateMutation.isPending}>
+              <Button
+                type="submit"
+                size="lg"
+                variant="brand"
+                disabled={updateMutation.isPending}
+                className="w-full sm:w-auto font-bold"
+              >
                 {updateMutation.isPending ? "Guardando…" : "Guardar cambios"}
               </Button>
             </DialogFooter>
