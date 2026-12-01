@@ -98,17 +98,6 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     expect(screen.getByRole("button", { name: /cambiar a modo oscuro/i })).toBeDefined();
   });
 
-  it("muestra sugerencias de maridaje culinario dentro del modal de detalle de platillo", () => {
-    render(<DinerMenuView slug="los-taquitos" tableNumber="5" initialMenuItems={DEFAULT_MENU_ITEMS} />);
-
-    // Tocar el primer platillo
-    const itemCards = screen.getAllByText("Guacamole Tradicional con Totopos");
-    fireEvent.click(itemCards[0]);
-
-    // Debe mostrar la sección de maridaje sugerido
-    expect(screen.getByText(/¿Algo refrescante para beber\?/i)).toBeDefined();
-  });
-
   const openOrder = {
     id: "o8",
     folio: "FOL-8",
@@ -208,6 +197,24 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     await screen.findAllByText("Chile relleno");
     return get;
   }
+
+  it("sugiere «Suele pedirse con» solo con acompañantes reales del catálogo", async () => {
+    const get = await renderWithCatalog(catalog({ frequentlyOrderedWith: { "p-taco": ["p-sopa"] } }));
+
+    fireEvent.click(screen.getAllByText("Taco al pastor")[0]);
+    const section = await screen.findByText("Suele pedirse con");
+    expect(section).toBeDefined();
+    expect(screen.getAllByText("Sopa de tortilla").length).toBeGreaterThan(1);
+    get.mockRestore();
+  });
+
+  it("sin evidencia de pedidos no sugiere acompañantes", async () => {
+    const get = await renderWithCatalog(catalog());
+
+    fireEvent.click(screen.getAllByText("Chile relleno")[0]);
+    expect(screen.queryByText("Suele pedirse con")).toBeNull();
+    get.mockRestore();
+  });
 
   it("filtra con las marcas reales del catálogo: picante, vegetariano y popular por ventas", async () => {
     const get = await renderWithCatalog(catalog());

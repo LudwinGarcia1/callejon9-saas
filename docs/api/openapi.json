@@ -1444,6 +1444,16 @@
             },
             "type" : "array"
           },
+          "frequentlyOrderedWith" : {
+            "additionalProperties" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "type" : "array"
+            },
+            "type" : "object"
+          },
           "popularProductIds" : {
             "items" : {
               "format" : "uuid",

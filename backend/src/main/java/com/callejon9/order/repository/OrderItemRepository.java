@@ -88,4 +88,31 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
 
     /** Platillos que la cocina dejo listos desde {@code since}: su ritmo real. */
     long countByReadyAtAfter(Instant since);
+
+    /**
+     * Pares de productos que aparecen juntos en cuentas cobradas desde
+     * {@code since}. Cada fila: producto_a, producto_b, cuentas_juntos,
+     * cuentas_con_a, cuentas_con_b, cuentas_totales. RLS acota al restaurante
+     * de la transaccion.
+     */
+    @Query(nativeQuery = true, value = """
+            WITH baskets AS (
+                SELECT DISTINCT s.order_id, oi.product_id
+                  FROM sales s
+                  JOIN order_items oi ON oi.order_id = s.order_id
+                 WHERE s.status = 'COMPLETED' AND s.created_at >= :since AND oi.product_id IS NOT NULL
+            ), counts AS (
+                SELECT product_id, count(*) AS n FROM baskets GROUP BY product_id
+            ), total AS (
+                SELECT count(DISTINCT order_id) AS t FROM baskets
+            )
+            SELECT a.product_id, b.product_id, count(*) AS together, ca.n, cb.n, (SELECT t FROM total)
+              FROM baskets a
+              JOIN baskets b ON a.order_id = b.order_id AND a.product_id <> b.product_id
+              JOIN counts ca ON ca.product_id = a.product_id
+              JOIN counts cb ON cb.product_id = b.product_id
+             GROUP BY a.product_id, b.product_id, ca.n, cb.n
+            HAVING count(*) >= :minTogether
+            """)
+    List<Object[]> coOrderedPairs(@Param("since") Instant since, @Param("minTogether") long minTogether);
 }

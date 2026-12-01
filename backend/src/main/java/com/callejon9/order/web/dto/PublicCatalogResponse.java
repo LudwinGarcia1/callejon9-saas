@@ -3,6 +3,7 @@ package com.callejon9.order.web.dto;
 import com.callejon9.catalog.web.dto.CategoryResponse;
 import com.callejon9.catalog.web.dto.ProductResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -15,5 +16,11 @@ public record PublicCatalogResponse(
         String slug,
         List<CategoryResponse> categories,
         List<ProductResponse> products,
-        List<UUID> popularProductIds) {
+        List<UUID> popularProductIds,
+        /**
+         * "Suele pedirse con": por producto, otros que aparecen juntos en cuentas
+         * cobradas reales (ProductCompanionService). Sin datos suficientes, no
+         * hay entrada.
+         */
+        Map<UUID, List<UUID>> frequentlyOrderedWith) {
 }
