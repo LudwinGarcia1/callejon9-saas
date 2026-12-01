@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -22,14 +23,17 @@ import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { CreateInventoryItemRequest, InventoryItemResponse } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const UNIT_PRESETS = ["kg", "g", "litro", "ml", "pieza", "caja", "paquete"];
 
 /**
- * Alta de insumo. El stock inicial es opcional: si se captura, el backend
- * registra su movimiento IN "Stock inicial", de modo que ni el alta cambia el
- * stock sin dejar una fila que lo explique.
+ * Alta de insumo con chips rapidos de unidad y stock inicial opcional
+ * (registrado automaticamente como movimiento IN en el backend).
  */
 export function CreateItemDialog() {
   const [open, setOpen] = useState(false);
+  const [unit, setUnit] = useState("");
   const queryClient = useQueryClient();
 
   const createMutation = useMutation({
@@ -39,6 +43,7 @@ export function CreateItemDialog() {
       queryClient.invalidateQueries({ queryKey: queryKeys.inventory.items(true) });
       queryClient.invalidateQueries({ queryKey: ["inventory", "movements"] });
       toast.success(`Insumo "${item.name}" creado.`);
+      setUnit("");
       setOpen(false);
     },
   });
@@ -49,7 +54,7 @@ export function CreateItemDialog() {
 
     createMutation.mutate({
       name: String(formData.get("name") ?? ""),
-      unit: String(formData.get("unit") ?? ""),
+      unit: unit.trim() || String(formData.get("unit") ?? ""),
       minStock: optionalNumber(formData.get("minStock")),
       unitCost: optionalNumber(formData.get("unitCost")),
       initialStock: optionalNumber(formData.get("initialStock")),
@@ -66,17 +71,21 @@ export function CreateItemDialog() {
         setOpen(nextOpen);
         if (!nextOpen) {
           createMutation.reset();
+          setUnit("");
         }
       }}
     >
       <DialogTrigger asChild>
-        <Button>Nuevo insumo</Button>
+        <Button size="sm" variant="brand" className="gap-1.5 font-semibold shadow-xs">
+          <PlusIcon className="size-4" />
+          Nuevo insumo
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Nuevo insumo</DialogTitle>
+          <DialogTitle className="font-display text-2xl">Nuevo insumo</DialogTitle>
           <DialogDescription>
-            La unidad queda fija en cuanto el insumo tenga movimientos, asi que conviene elegirla
+            La unidad queda fija en cuanto el insumo tenga movimientos, así que conviene elegirla
             con cuidado.
           </DialogDescription>
         </DialogHeader>
@@ -89,46 +98,74 @@ export function CreateItemDialog() {
           )}
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="name">Nombre</Label>
-            <Input id="name" name="name" required maxLength={160} disabled={createMutation.isPending} />
+            <Label htmlFor="name">Nombre del insumo</Label>
+            <Input
+              id="name"
+              name="name"
+              required
+              maxLength={160}
+              placeholder="Ej. Queso Oaxaca, Aceite vegetal, Café en grano"
+              disabled={createMutation.isPending}
+            />
             <FieldError error={apiError} field="name" />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="unit">Unidad</Label>
+            <Label htmlFor="unit">Unidad de medida</Label>
             <Input
               id="unit"
               name="unit"
               required
               maxLength={20}
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
               placeholder="kg, litro, pieza"
               disabled={createMutation.isPending}
             />
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {UNIT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setUnit(preset)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
+                    unit === preset
+                      ? "border-brand bg-brand/15 font-semibold text-brand"
+                      : "border-border/80 bg-muted/25 text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                  )}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
             <FieldError error={apiError} field="unit" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="minStock">Minimo (opcional)</Label>
+              <Label htmlFor="minStock">Stock mínimo (alerta)</Label>
               <Input
                 id="minStock"
                 name="minStock"
                 type="number"
                 min={0}
                 step="0.001"
+                placeholder="0"
                 disabled={createMutation.isPending}
               />
               <FieldError error={apiError} field="minStock" />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="unitCost">Costo unitario (opcional)</Label>
+              <Label htmlFor="unitCost">Costo unitario (MXN)</Label>
               <Input
                 id="unitCost"
                 name="unitCost"
                 type="number"
                 min={0}
                 step="0.01"
+                placeholder="0.00"
                 disabled={createMutation.isPending}
               />
               <FieldError error={apiError} field="unitCost" />
@@ -143,17 +180,18 @@ export function CreateItemDialog() {
               type="number"
               min={0}
               step="0.001"
+              placeholder="0"
               disabled={createMutation.isPending}
             />
             <p className="text-xs text-muted-foreground">
-              Si lo capturas, queda registrado como una entrada en el historial.
+              Si lo capturas, queda registrado automáticamente como una entrada en el historial.
             </p>
             <FieldError error={apiError} field="initialStock" />
           </div>
 
           <DialogFooter>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Guardando..." : "Crear insumo"}
+            <Button type="submit" variant="brand" disabled={createMutation.isPending} className="font-bold">
+              {createMutation.isPending ? "Guardando…" : "Crear insumo"}
             </Button>
           </DialogFooter>
         </form>
@@ -162,8 +200,7 @@ export function CreateItemDialog() {
   );
 }
 
-/** Un campo numerico vacio debe viajar como undefined, no como 0 ni NaN. */
-function optionalNumber(value: FormDataEntryValue | null): number | undefined {
-  const text = String(value ?? "").trim();
-  return text === "" ? undefined : Number(text);
+function optionalNumber(raw: FormDataEntryValue | null): number | undefined {
+  const trimmed = String(raw ?? "").trim();
+  return trimmed === "" ? undefined : Number(trimmed);
 }
