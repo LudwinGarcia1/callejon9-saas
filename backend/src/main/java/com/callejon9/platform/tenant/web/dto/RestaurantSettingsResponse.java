@@ -25,7 +25,12 @@ public record RestaurantSettingsResponse(
         String taxId,
         String promoBannerText,
         String instagramHandle,
-        String whatsappNumber) {
+        String whatsappNumber,
+        String storyText,
+        String openingHours,
+        String address,
+        String googleMapsUrl,
+        String phoneNumber) {
 
     public static RestaurantSettingsResponse from(Tenant tenant) {
         return new RestaurantSettingsResponse(
@@ -50,6 +55,11 @@ public record RestaurantSettingsResponse(
                 tenant.getTaxId(),
                 tenant.getPromoBannerText(),
                 tenant.getInstagramHandle(),
-                tenant.getWhatsappNumber());
+                tenant.getWhatsappNumber(),
+                tenant.getStoryText(),
+                tenant.getOpeningHours(),
+                tenant.getAddress(),
+                tenant.getGoogleMapsUrl(),
+                tenant.getPhoneNumber());
     }
 }

@@ -46,6 +46,16 @@ export interface TenantIdentity {
   instagramHandle?: string | null;
   /** Número de WhatsApp de atención del restaurante. */
   whatsappNumber?: string | null;
+  /** Historia o bienvenida editorial para el micro-sitio público (/m/[slug]). */
+  storyText?: string | null;
+  /** Horario de atención del restaurante. */
+  openingHours?: string | null;
+  /** Dirección física del restaurante. */
+  address?: string | null;
+  /** Enlace a Google Maps ("Cómo llegar"). */
+  googleMapsUrl?: string | null;
+  /** Teléfono de contacto o reservaciones. */
+  phoneNumber?: string | null;
 }
 
 /** Lista cerrada de tipografias de display permitidas. */
@@ -208,6 +218,11 @@ export const DEFAULT_IDENTITY: TenantIdentity = {
   promoBannerText: null,
   instagramHandle: null,
   whatsappNumber: null,
+  storyText: null,
+  openingHours: null,
+  address: null,
+  googleMapsUrl: null,
+  phoneNumber: null,
 };
 
 /**
@@ -426,6 +441,11 @@ export type IdentitySource =
       promoBannerText?: string | null;
       instagramHandle?: string | null;
       whatsappNumber?: string | null;
+      storyText?: string | null;
+      openingHours?: string | null;
+      address?: string | null;
+      googleMapsUrl?: string | null;
+      phoneNumber?: string | null;
     }
   | null
   | undefined;
@@ -464,6 +484,11 @@ export function resolveIdentity(source: IdentitySource): TenantIdentity {
   const promoBannerText = source.promoBannerText ?? slugFallback?.promoBannerText ?? null;
   const instagramHandle = source.instagramHandle ?? slugFallback?.instagramHandle ?? null;
   const whatsappNumber = source.whatsappNumber ?? slugFallback?.whatsappNumber ?? null;
+  const storyText = source.storyText ?? slugFallback?.storyText ?? null;
+  const openingHours = source.openingHours ?? slugFallback?.openingHours ?? null;
+  const address = source.address ?? slugFallback?.address ?? null;
+  const googleMapsUrl = source.googleMapsUrl ?? slugFallback?.googleMapsUrl ?? null;
+  const phoneNumber = source.phoneNumber ?? slugFallback?.phoneNumber ?? null;
 
   return {
     hue,
@@ -485,6 +510,11 @@ export function resolveIdentity(source: IdentitySource): TenantIdentity {
     promoBannerText,
     instagramHandle,
     whatsappNumber,
+    storyText,
+    openingHours,
+    address,
+    googleMapsUrl,
+    phoneNumber,
   };
 }
 

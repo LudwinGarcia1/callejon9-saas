@@ -127,6 +127,37 @@ class PublicMenuControllerTest {
     }
 
     @Test
+    @DisplayName("getCatalog expone perfil de micro-sitio y mesas activas reales del restaurante")
+    void getCatalog_ExposesMicrositeProfileAndActiveTables() {
+        Tenant tenant = Tenant.builder()
+                .slug(slug)
+                .name("Los Taquitos")
+                .storyText("Cocina tradicional al carbón desde 2018.")
+                .openingHours("Mar-Dom · 13:00 a 23:00")
+                .address("Av. Reforma 240, CDMX")
+                .googleMapsUrl("https://maps.google.com/?q=Los+Taquitos")
+                .phoneNumber("+52 55 1234 5678")
+                .build();
+        tenant.setId(tenantId);
+        when(tenantRepository.findBySlug(slug)).thenReturn(Optional.of(tenant));
+        when(categoryRepository.findAllByOrderBySortOrderAscNameAsc()).thenReturn(List.of());
+        when(productRepository.findByActiveTrueOrderByName()).thenReturn(List.of());
+
+        RestaurantTable t2 = RestaurantTable.builder().number(2).capacity(4).status(TableStatus.FREE).active(true).build();
+        RestaurantTable t5 = RestaurantTable.builder().number(5).capacity(6).status(TableStatus.OCCUPIED).active(true).build();
+        when(tableRepository.findByActiveTrueOrderByNumber()).thenReturn(List.of(t2, t5));
+
+        PublicCatalogResponse response = controller.getCatalog(slug);
+
+        assertThat(response.storyText()).isEqualTo("Cocina tradicional al carbón desde 2018.");
+        assertThat(response.openingHours()).isEqualTo("Mar-Dom · 13:00 a 23:00");
+        assertThat(response.address()).isEqualTo("Av. Reforma 240, CDMX");
+        assertThat(response.googleMapsUrl()).isEqualTo("https://maps.google.com/?q=Los+Taquitos");
+        assertThat(response.phoneNumber()).isEqualTo("+52 55 1234 5678");
+        assertThat(response.activeTables()).containsExactly(2, 5);
+    }
+
+    @Test
     @DisplayName("getCatalog lanza ResourceNotFoundException cuando el slug no existe")
     void getCatalog_NotFound() {
         when(tenantRepository.findBySlug("no-existe")).thenReturn(Optional.empty());

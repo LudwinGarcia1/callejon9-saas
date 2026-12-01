@@ -316,6 +316,11 @@ export interface RestaurantSettingsResponse {
   promoBannerText?: string | null;
   instagramHandle?: string | null;
   whatsappNumber?: string | null;
+  storyText?: string | null;
+  openingHours?: string | null;
+  address?: string | null;
+  googleMapsUrl?: string | null;
+  phoneNumber?: string | null;
 }
 
 /** PATCH /api/v1/settings. Actualizacion de zona horaria e identidad de marca (CAL-180). */
@@ -340,6 +345,11 @@ export interface UpdateRestaurantSettingsRequest {
   promoBannerText?: string | null;
   instagramHandle?: string | null;
   whatsappNumber?: string | null;
+  storyText?: string | null;
+  openingHours?: string | null;
+  address?: string | null;
+  googleMapsUrl?: string | null;
+  phoneNumber?: string | null;
 }
 
 // ---------------------------------------------------------------------------

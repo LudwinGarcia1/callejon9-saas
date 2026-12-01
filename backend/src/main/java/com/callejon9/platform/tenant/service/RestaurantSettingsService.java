@@ -108,6 +108,21 @@ public class RestaurantSettingsService {
         if (request.whatsappNumber() != null) {
             tenant.setWhatsappNumber(request.whatsappNumber().isBlank() ? null : request.whatsappNumber().trim());
         }
+        if (request.storyText() != null) {
+            tenant.setStoryText(request.storyText().isBlank() ? null : request.storyText().trim());
+        }
+        if (request.openingHours() != null) {
+            tenant.setOpeningHours(request.openingHours().isBlank() ? null : request.openingHours().trim());
+        }
+        if (request.address() != null) {
+            tenant.setAddress(request.address().isBlank() ? null : request.address().trim());
+        }
+        if (request.googleMapsUrl() != null) {
+            tenant.setGoogleMapsUrl(request.googleMapsUrl().isBlank() ? null : request.googleMapsUrl().trim());
+        }
+        if (request.phoneNumber() != null) {
+            tenant.setPhoneNumber(request.phoneNumber().isBlank() ? null : request.phoneNumber().trim());
+        }
 
         return tenantRepository.saveAndFlush(tenant);
     }

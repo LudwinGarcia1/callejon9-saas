@@ -32,9 +32,14 @@ public record UpdateRestaurantSettingsRequest(
         @Size(max = 64) String taxId,
         @Size(max = 255) String promoBannerText,
         @Size(max = 128) String instagramHandle,
-        @Size(max = 64) String whatsappNumber) {
+        @Size(max = 64) String whatsappNumber,
+        @Size(max = 1200) String storyText,
+        @Size(max = 255) String openingHours,
+        @Size(max = 255) String address,
+        @Size(max = 500) String googleMapsUrl,
+        @Size(max = 64) String phoneNumber) {
 
     public UpdateRestaurantSettingsRequest(String timezone) {
-        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

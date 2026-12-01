@@ -132,4 +132,24 @@ public class Tenant extends BaseEntity {
     /** Número de WhatsApp de atención del restaurante. */
     @Column(name = "whatsapp_number", length = 64)
     private String whatsappNumber;
+
+    /** Historia o texto de bienvenida para el micro-sitio público (/m/[slug]). */
+    @Column(name = "story_text", columnDefinition = "text")
+    private String storyText;
+
+    /** Horario de atención visible al público (ej. Mar-Dom 13:00 a 23:00). */
+    @Column(name = "opening_hours", length = 255)
+    private String openingHours;
+
+    /** Dirección física del restaurante. */
+    @Column(name = "address", length = 255)
+    private String address;
+
+    /** Enlace directo a Google Maps ("Cómo llegar"). */
+    @Column(name = "google_maps_url", length = 500)
+    private String googleMapsUrl;
+
+    /** Teléfono de contacto o reservaciones del restaurante. */
+    @Column(name = "phone_number", length = 64)
+    private String phoneNumber;
 }

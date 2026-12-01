@@ -109,6 +109,9 @@ public class PublicMenuController {
             List<ProductResponse> products = productRepository.findByActiveTrueOrderByName().stream()
                     .map(ProductResponse::from)
                     .toList();
+            List<Integer> activeTables = tableRepository.findByActiveTrueOrderByNumber().stream()
+                    .map(RestaurantTable::getNumber)
+                    .toList();
 
             return new PublicCatalogResponse(
                     tenant.getName(),
@@ -131,7 +134,13 @@ public class PublicMenuController {
                     tenant.getInstagramHandle(),
                     tenant.getWhatsappNumber(),
                     tenant.getWifiSsid(),
-                    tenant.getWifiPassword());
+                    tenant.getWifiPassword(),
+                    tenant.getStoryText(),
+                    tenant.getOpeningHours(),
+                    tenant.getAddress(),
+                    tenant.getGoogleMapsUrl(),
+                    tenant.getPhoneNumber(),
+                    activeTables);
         }));
     }
 

@@ -25,13 +25,46 @@ public record PublicCatalogResponse(
         String instagramHandle,
         String whatsappNumber,
         String wifiSsid,
-        String wifiPassword) {
+        String wifiPassword,
+        String storyText,
+        String openingHours,
+        String address,
+        String googleMapsUrl,
+        String phoneNumber,
+        List<Integer> activeTables) {
 
     public PublicCatalogResponse(
             String restaurantName,
             String slug,
             List<CategoryResponse> categories,
             List<ProductResponse> products) {
-        this(restaurantName, slug, categories, products, 34, 0.13, 45, 0.14, "light", "serif", "grid", "organic", "neutral", null, null, null, null, null, null, null, null);
+        this(
+                restaurantName,
+                slug,
+                categories,
+                products,
+                34,
+                0.13,
+                45,
+                0.14,
+                "light",
+                "serif",
+                "grid",
+                "organic",
+                "neutral",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of());
     }
 }

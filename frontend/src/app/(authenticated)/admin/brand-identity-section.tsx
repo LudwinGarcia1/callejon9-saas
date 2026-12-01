@@ -25,6 +25,12 @@ import {
   MegaphoneIcon,
   Share2Icon,
   PipetteIcon,
+  GlobeIcon,
+  ClockIcon,
+  MapPinIcon,
+  PhoneIcon,
+  CopyIcon,
+  ExternalLinkIcon,
 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -192,6 +198,11 @@ export function BrandIdentitySection() {
   const [draftPromoBannerText, setDraftPromoBannerText] = useState<string | null>(null);
   const [draftInstagramHandle, setDraftInstagramHandle] = useState<string | null>(null);
   const [draftWhatsappNumber, setDraftWhatsappNumber] = useState<string | null>(null);
+  const [draftStoryText, setDraftStoryText] = useState<string | null>(null);
+  const [draftOpeningHours, setDraftOpeningHours] = useState<string | null>(null);
+  const [draftAddress, setDraftAddress] = useState<string | null>(null);
+  const [draftGoogleMapsUrl, setDraftGoogleMapsUrl] = useState<string | null>(null);
+  const [draftPhoneNumber, setDraftPhoneNumber] = useState<string | null>(null);
 
   // Estados de carga de imagen
   const [isOptimizingLogo, setIsOptimizingLogo] = useState(false);
@@ -221,6 +232,11 @@ export function BrandIdentitySection() {
   const activePromoBannerText = draftPromoBannerText !== null ? draftPromoBannerText : (saved?.promoBannerText ?? "");
   const activeInstagramHandle = draftInstagramHandle !== null ? draftInstagramHandle : (saved?.instagramHandle ?? "");
   const activeWhatsappNumber = draftWhatsappNumber !== null ? draftWhatsappNumber : (saved?.whatsappNumber ?? "");
+  const activeStoryText = draftStoryText !== null ? draftStoryText : (saved?.storyText ?? "");
+  const activeOpeningHours = draftOpeningHours !== null ? draftOpeningHours : (saved?.openingHours ?? "");
+  const activeAddress = draftAddress !== null ? draftAddress : (saved?.address ?? "");
+  const activeGoogleMapsUrl = draftGoogleMapsUrl !== null ? draftGoogleMapsUrl : (saved?.googleMapsUrl ?? "");
+  const activePhoneNumber = draftPhoneNumber !== null ? draftPhoneNumber : (saved?.phoneNumber ?? "");
 
   const currentIdentity: TenantIdentity = useMemo(
     () => ({
@@ -243,6 +259,11 @@ export function BrandIdentitySection() {
       promoBannerText: activePromoBannerText,
       instagramHandle: activeInstagramHandle,
       whatsappNumber: activeWhatsappNumber,
+      storyText: activeStoryText,
+      openingHours: activeOpeningHours,
+      address: activeAddress,
+      googleMapsUrl: activeGoogleMapsUrl,
+      phoneNumber: activePhoneNumber,
     }),
     [
       activeHue,
@@ -264,6 +285,11 @@ export function BrandIdentitySection() {
       activePromoBannerText,
       activeInstagramHandle,
       activeWhatsappNumber,
+      activeStoryText,
+      activeOpeningHours,
+      activeAddress,
+      activeGoogleMapsUrl,
+      activePhoneNumber,
     ],
   );
 
@@ -289,7 +315,12 @@ export function BrandIdentitySection() {
     draftTaxId !== null ||
     draftPromoBannerText !== null ||
     draftInstagramHandle !== null ||
-    draftWhatsappNumber !== null;
+    draftWhatsappNumber !== null ||
+    draftStoryText !== null ||
+    draftOpeningHours !== null ||
+    draftAddress !== null ||
+    draftGoogleMapsUrl !== null ||
+    draftPhoneNumber !== null;
 
   const saveMutation = useMutation({
     mutationFn: (body: UpdateRestaurantSettingsRequest) =>
@@ -317,6 +348,11 @@ export function BrandIdentitySection() {
       setDraftPromoBannerText(null);
       setDraftInstagramHandle(null);
       setDraftWhatsappNumber(null);
+      setDraftStoryText(null);
+      setDraftOpeningHours(null);
+      setDraftAddress(null);
+      setDraftGoogleMapsUrl(null);
+      setDraftPhoneNumber(null);
 
       // Refrescar sesión para actualizar layout del personal inmediatamente
       queryClient.invalidateQueries({ queryKey: queryKeys.session.me() });
@@ -361,6 +397,11 @@ export function BrandIdentitySection() {
     setDraftPromoBannerText(null);
     setDraftInstagramHandle(null);
     setDraftWhatsappNumber(null);
+    setDraftStoryText(null);
+    setDraftOpeningHours(null);
+    setDraftAddress(null);
+    setDraftGoogleMapsUrl(null);
+    setDraftPhoneNumber(null);
   };
 
   const handleSave = () => {
@@ -384,6 +425,11 @@ export function BrandIdentitySection() {
       promoBannerText: activePromoBannerText.trim(),
       instagramHandle: activeInstagramHandle.trim(),
       whatsappNumber: activeWhatsappNumber.trim(),
+      storyText: activeStoryText.trim(),
+      openingHours: activeOpeningHours.trim(),
+      address: activeAddress.trim(),
+      googleMapsUrl: activeGoogleMapsUrl.trim(),
+      phoneNumber: activePhoneNumber.trim(),
     });
   };
 
@@ -1144,6 +1190,127 @@ export function BrandIdentitySection() {
                       value={activeWhatsappNumber}
                       onChange={(e) => setDraftWhatsappNumber(e.target.value)}
                       maxLength={64}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 10. Micro-sitio / Portada Pública del Restaurante (/m/[slug]) */}
+              <div className="space-y-3 pt-2 border-t">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Label className="text-sm font-semibold flex items-center gap-1.5">
+                      <GlobeIcon className="w-4 h-4 text-brand" />
+                      Micro-sitio y Portada Pública
+                    </Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Tu página oficial para compartir en bio de Instagram, WhatsApp y Google Maps.
+                    </p>
+                  </div>
+                  {saved?.slug && (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-[11px]"
+                        onClick={() => {
+                          const url =
+                            typeof window !== "undefined"
+                              ? `${window.location.origin}/m/${saved.slug}`
+                              : `/m/${saved.slug}`;
+                          navigator.clipboard?.writeText(url);
+                          toast.success("Enlace del micro-sitio copiado al portapapeles.");
+                        }}
+                      >
+                        <CopyIcon className="w-3 h-3 mr-1" />
+                        Copiar link
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-[11px] border-brand/40 text-brand hover:bg-brand/10"
+                        asChild
+                      >
+                        <a href={`/m/${saved.slug}`} target="_blank" rel="noopener noreferrer">
+                          <ExternalLinkIcon className="w-3 h-3 mr-1" />
+                          Ver /m/{saved.slug}
+                        </a>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <Label htmlFor="microsite-story" className="text-xs text-muted-foreground">
+                    Nuestra Historia / Bienvenida
+                  </Label>
+                  <textarea
+                    id="microsite-story"
+                    rows={3}
+                    maxLength={1200}
+                    placeholder="Cuenta la esencia de tu cocina, tus ingredientes o tu ambiente. Ej. Desde 2018 cocinando al carbón con ingredientes locales de temporada..."
+                    value={activeStoryText}
+                    onChange={(e) => setDraftStoryText(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="opening-hours" className="text-xs text-muted-foreground flex items-center gap-1">
+                      <ClockIcon className="w-3 h-3" /> Horario de Atención
+                    </Label>
+                    <Input
+                      id="opening-hours"
+                      placeholder="Ej. Mar–Dom · 13:00 a 23:00 hrs"
+                      value={activeOpeningHours}
+                      onChange={(e) => setDraftOpeningHours(e.target.value)}
+                      maxLength={255}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="phone-number" className="text-xs text-muted-foreground flex items-center gap-1">
+                      <PhoneIcon className="w-3 h-3" /> Teléfono / Reservaciones
+                    </Label>
+                    <Input
+                      id="phone-number"
+                      placeholder="Ej. +52 55 1234 5678"
+                      value={activePhoneNumber}
+                      onChange={(e) => setDraftPhoneNumber(e.target.value)}
+                      maxLength={64}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="restaurant-address" className="text-xs text-muted-foreground flex items-center gap-1">
+                      <MapPinIcon className="w-3 h-3" /> Dirección Física
+                    </Label>
+                    <Input
+                      id="restaurant-address"
+                      placeholder="Ej. Av. Reforma 240, Col. Centro"
+                      value={activeAddress}
+                      onChange={(e) => setDraftAddress(e.target.value)}
+                      maxLength={255}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="google-maps-url" className="text-xs text-muted-foreground">
+                      Enlace de Google Maps (&ldquo;Cómo llegar&rdquo;)
+                    </Label>
+                    <Input
+                      id="google-maps-url"
+                      placeholder="https://maps.google.com/?q=..."
+                      value={activeGoogleMapsUrl}
+                      onChange={(e) => setDraftGoogleMapsUrl(e.target.value)}
+                      maxLength={500}
                       className="mt-1 text-xs"
                     />
                   </div>
