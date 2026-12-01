@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AdminView } from "@/app/(authenticated)/admin/admin-view";
@@ -91,4 +91,28 @@ it("says there are no sales yet instead of showing empty cards", () => {
 
   const insights = within(screen.getByRole("region", { name: "Indicadores de hoy" }));
   expect(insights.getAllByText("Sin ventas cobradas hoy todavía.").length).toBeGreaterThanOrEqual(2);
+});
+
+it("renders interactive table cards with QR links and allows switching to table list view", () => {
+  client.setQueryData(queryKeys.session.me(), session);
+  client.setQueryData(queryKeys.tables.all(true), [
+    { id: "m1", number: 1, capacity: 4, status: "FREE", waiterId: null, active: true },
+    { id: "m2", number: 2, capacity: 6, status: "OCCUPIED", waiterId: null, active: true },
+  ]);
+  client.setQueryData(queryKeys.categories.all(), []);
+  client.setQueryData(queryKeys.products.all(true), []);
+  client.setQueryData(queryKeys.users.all(), []);
+  client.setQueryData(queryKeys.sales.history(today, today, 0, 1), { content: [], summary: { count: 0, total: 0 } });
+  client.setQueryData(queryKeys.analytics.summary(today, today), { pareto: [], salesByDay: [], paymentMix: [], topProducts: [] });
+
+  mount();
+
+  expect(screen.getByText("Mesa 1")).toBeTruthy();
+  expect(screen.getByText("Mesa 2")).toBeTruthy();
+  expect(screen.getByText(/2 activas · 10 lugares/i)).toBeTruthy();
+  expect(screen.getAllByText(/Menú QR/i).length).toBe(2);
+
+  // Alternar a vista lista
+  fireEvent.click(screen.getByRole("button", { name: /vista de tabla de mesas/i }));
+  expect(screen.getByText("Capacidad")).toBeTruthy();
 });
