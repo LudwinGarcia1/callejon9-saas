@@ -145,7 +145,14 @@ public class AuthController {
                 tenant.getSurfaceMood(),
                 tenant.getSlogan(),
                 tenant.getLogoUrl(),
-                tenant.getBannerUrl()));
+                tenant.getBannerUrl(),
+                tenant.getTicketFooterMessage(),
+                tenant.getWifiSsid(),
+                tenant.getWifiPassword(),
+                tenant.getTaxId(),
+                tenant.getPromoBannerText(),
+                tenant.getInstagramHandle(),
+                tenant.getWhatsappNumber()));
     }
 
     /**

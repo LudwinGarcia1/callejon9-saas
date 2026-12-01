@@ -18,7 +18,14 @@ public record RestaurantSettingsResponse(
         String surfaceMood,
         String slogan,
         String logoUrl,
-        String bannerUrl) {
+        String bannerUrl,
+        String ticketFooterMessage,
+        String wifiSsid,
+        String wifiPassword,
+        String taxId,
+        String promoBannerText,
+        String instagramHandle,
+        String whatsappNumber) {
 
     public static RestaurantSettingsResponse from(Tenant tenant) {
         return new RestaurantSettingsResponse(
@@ -36,6 +43,13 @@ public record RestaurantSettingsResponse(
                 tenant.getSurfaceMood(),
                 tenant.getSlogan(),
                 tenant.getLogoUrl(),
-                tenant.getBannerUrl());
+                tenant.getBannerUrl(),
+                tenant.getTicketFooterMessage(),
+                tenant.getWifiSsid(),
+                tenant.getWifiPassword(),
+                tenant.getTaxId(),
+                tenant.getPromoBannerText(),
+                tenant.getInstagramHandle(),
+                tenant.getWhatsappNumber());
     }
 }

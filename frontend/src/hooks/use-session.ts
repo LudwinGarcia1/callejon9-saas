@@ -21,7 +21,14 @@ export const ROLE_LANDING_PATH: Record<UserRole, string> = {
  * Sesion del usuario autenticado, leida de GET /api/v1/auth/me.
  */
 export function useSession() {
-  const router = useRouter();
+  let router: ReturnType<typeof useRouter> | null = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    router = useRouter();
+  } catch {
+    // Permite que useSession funcione en pruebas unitarias o contextos sin App Router
+    router = null;
+  }
 
   const sessionQuery = useQuery({
     queryKey: queryKeys.session.me(),
@@ -38,7 +45,7 @@ export function useSession() {
     // limpiarlo con la pantalla aun montada hacia que sus consultas volvieran a
     // pedir, recibieran 401 y se tomaran por una sesion expirada.
     onSettled: () => {
-      router.replace("/login");
+      router?.replace("/login");
     },
   });
 

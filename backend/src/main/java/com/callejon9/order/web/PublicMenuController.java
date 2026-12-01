@@ -126,7 +126,12 @@ public class PublicMenuController {
                     tenant.getSurfaceMood(),
                     tenant.getSlogan(),
                     tenant.getLogoUrl(),
-                    tenant.getBannerUrl());
+                    tenant.getBannerUrl(),
+                    tenant.getPromoBannerText(),
+                    tenant.getInstagramHandle(),
+                    tenant.getWhatsappNumber(),
+                    tenant.getWifiSsid(),
+                    tenant.getWifiPassword());
         }));
     }
 

@@ -15,6 +15,8 @@ vi.mock("@/hooks/use-session", () => ({
       tenantId: "tenant-demo",
       slug: "tacos-demo",
       restaurantName: "Tacos el Rey",
+      wifiSsid: "TacosElRey_Invitados",
+      wifiPassword: "tacosdeliciosos",
     },
     isLoading: false,
     logout: vi.fn(),
@@ -59,7 +61,42 @@ describe("PrintTablesQrDialog", () => {
       expect(screen.queryByText("MESA 3")).toBeNull();
     });
 
+    // Debe mostrar la red Wi-Fi configurada en el restaurante
+    expect(screen.getAllByText(/TacosElRey_Invitados/i).length).toBeGreaterThan(0);
+
     // Debe haber botón para mandar a imprimir
     expect(screen.getByRole("button", { name: /mandar a imprimir/i })).toBeDefined();
+  });
+
+  it("permite alternar entre formatos de carpa plegable y sticker de esquina", async () => {
+    render(<PrintTablesQrDialog tables={mockTables} />);
+    fireEvent.click(screen.getByRole("button", { name: /imprimir qr de mesas/i }));
+
+    const tentBtn = screen.getByRole("button", { name: /carpa plegable/i });
+    const stickerBtn = screen.getByRole("button", { name: /sticker de esquina/i });
+
+    expect(tentBtn).toBeDefined();
+    expect(stickerBtn).toBeDefined();
+
+    // Cambiar a Carpa Plegable
+    fireEvent.click(tentBtn);
+    await waitFor(() => {
+      expect(screen.getAllByText(/1. Escanea · 2. Ordena platillos/i).length).toBeGreaterThan(0);
+    });
+
+    // Cambiar a Sticker
+    fireEvent.click(stickerBtn);
+    expect(stickerBtn.className).toContain("bg-brand");
+  });
+
+  it("permite activar el conmutador de QR en color de marca", async () => {
+    render(<PrintTablesQrDialog tables={mockTables} />);
+    fireEvent.click(screen.getByRole("button", { name: /imprimir qr de mesas/i }));
+
+    const brandColorCheckbox = screen.getByLabelText(/QR en color de marca/i) as HTMLInputElement;
+    expect(brandColorCheckbox.checked).toBe(false);
+
+    fireEvent.click(brandColorCheckbox);
+    expect(brandColorCheckbox.checked).toBe(true);
   });
 });

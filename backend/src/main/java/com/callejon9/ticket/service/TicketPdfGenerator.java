@@ -30,6 +30,17 @@ public class TicketPdfGenerator {
     }
 
     public byte[] generate(Ticket ticket, String restaurantName, String slogan) {
+        return generate(ticket, restaurantName, slogan, null, null, null, null);
+    }
+
+    public byte[] generate(
+            Ticket ticket,
+            String restaurantName,
+            String slogan,
+            String taxId,
+            String ticketFooterMessage,
+            String wifiSsid,
+            String wifiPassword) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Document document = new Document();
@@ -40,10 +51,15 @@ public class TicketPdfGenerator {
             Font normalFont = FontFactory.getFont(FontFactory.HELVETICA, 10);
             Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10);
             Font sloganFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9);
+            Font footerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10);
+            Font wifiFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9);
 
             document.add(new Paragraph(restaurantName, titleFont));
             if (slogan != null && !slogan.isBlank()) {
                 document.add(new Paragraph(slogan.trim(), sloganFont));
+            }
+            if (taxId != null && !taxId.isBlank()) {
+                document.add(new Paragraph("RFC / ID Fiscal: " + taxId.trim(), normalFont));
             }
             document.add(new Paragraph("Folio: " + ticket.getFolio(), normalFont));
             document.add(new Paragraph("Fecha: " + DATE_FORMAT.format(ticket.getClosedAt()), normalFont));
@@ -62,6 +78,22 @@ public class TicketPdfGenerator {
                         + " | Recibido: $" + payment.receivedAmount().toPlainString(), normalFont));
             }
             document.add(new Paragraph("Cambio: $" + ticket.getChange().toPlainString(), normalFont));
+
+            if (wifiSsid != null && !wifiSsid.isBlank()) {
+                document.add(new Paragraph(" "));
+                String wifiText = "Wi-Fi Clientes: " + wifiSsid.trim();
+                if (wifiPassword != null && !wifiPassword.isBlank()) {
+                    wifiText += " | Clave: " + wifiPassword.trim();
+                }
+                document.add(new Paragraph(wifiText, wifiFont));
+            }
+
+            document.add(new Paragraph(" "));
+            if (ticketFooterMessage != null && !ticketFooterMessage.isBlank()) {
+                document.add(new Paragraph(ticketFooterMessage.trim(), footerFont));
+            } else {
+                document.add(new Paragraph("¡Gracias por su compra!", footerFont));
+            }
 
             document.close();
             return out.toByteArray();

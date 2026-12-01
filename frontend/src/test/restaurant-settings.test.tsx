@@ -43,6 +43,13 @@ const cancun: RestaurantSettingsResponse = {
   slogan: null,
   logoUrl: null,
   bannerUrl: null,
+  ticketFooterMessage: null,
+  wifiSsid: null,
+  wifiPassword: null,
+  taxId: null,
+  promoBannerText: null,
+  instagramHandle: null,
+  whatsappNumber: null,
 };
 
 beforeEach(() => {

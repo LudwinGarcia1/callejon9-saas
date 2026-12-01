@@ -127,7 +127,14 @@ class RestaurantBrandingTest {
                   "surfaceMood": "warm_paper",
                   "slogan": "Café fresco de altura",
                   "logoUrl": "https://example.com/logo.svg",
-                  "bannerUrl": "https://example.com/banner.webp"
+                  "bannerUrl": "https://example.com/banner.webp",
+                  "ticketFooterMessage": "¡Gracias por visitarnos! Síguenos en @cafedemo",
+                  "wifiSsid": "CafeDemo_WiFi",
+                  "wifiPassword": "cafedemopassword",
+                  "taxId": "DEMO010101XYZ",
+                  "promoBannerText": "🎉 2x1 en repostería después de las 18:00 h",
+                  "instagramHandle": "@cafedemo",
+                  "whatsappNumber": "+529981234567"
                 }
                 """;
 
@@ -147,7 +154,14 @@ class RestaurantBrandingTest {
                 .andExpect(jsonPath("$.surfaceMood").value("warm_paper"))
                 .andExpect(jsonPath("$.slogan").value("Café fresco de altura"))
                 .andExpect(jsonPath("$.logoUrl").value("https://example.com/logo.svg"))
-                .andExpect(jsonPath("$.bannerUrl").value("https://example.com/banner.webp"));
+                .andExpect(jsonPath("$.bannerUrl").value("https://example.com/banner.webp"))
+                .andExpect(jsonPath("$.ticketFooterMessage").value("¡Gracias por visitarnos! Síguenos en @cafedemo"))
+                .andExpect(jsonPath("$.wifiSsid").value("CafeDemo_WiFi"))
+                .andExpect(jsonPath("$.wifiPassword").value("cafedemopassword"))
+                .andExpect(jsonPath("$.taxId").value("DEMO010101XYZ"))
+                .andExpect(jsonPath("$.promoBannerText").value("🎉 2x1 en repostería después de las 18:00 h"))
+                .andExpect(jsonPath("$.instagramHandle").value("@cafedemo"))
+                .andExpect(jsonPath("$.whatsappNumber").value("+529981234567"));
 
         // Comprobar persistencia real en PostgreSQL
         Integer savedHue = jdbcTemplate.queryForObject(
@@ -208,5 +222,18 @@ class RestaurantBrandingTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"brandHue\": 200}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Acepta las nuevas tipografias gastronomicas playfair, outfit y cinzel")
+    void acceptsExpandedGastronomicFonts() throws Exception {
+        for (String font : new String[]{"playfair", "outfit", "cinzel"}) {
+            mockMvc.perform(patch("/api/v1/settings")
+                            .cookie(cookieFor(admin))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"displayFont\": \"" + font + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.displayFont").value(font));
+        }
     }
 }

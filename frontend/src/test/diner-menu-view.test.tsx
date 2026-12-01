@@ -21,7 +21,7 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
   it("renderiza correctamente el slug del restaurante y el número de mesa", () => {
     render(<DinerMenuView slug="los-taquitos" tableNumber="5" initialMenuItems={DEFAULT_MENU_ITEMS} />);
 
-    expect(screen.getByText("los taquitos")).toBeDefined();
+    expect(screen.getAllByText("los taquitos").length).toBeGreaterThan(0);
     expect(screen.getByText("Mesa 5")).toBeDefined();
     expect(screen.getAllByText(/RestoHub/i)[0]).toBeDefined();
   });
@@ -141,7 +141,7 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     render(<DinerMenuView slug="parrilla-norte" tableNumber="12" />);
 
     await waitFor(() => {
-      expect(screen.getByText("Parrilla del Norte")).toBeDefined();
+      expect(screen.getAllByText("Parrilla del Norte").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Rib Eye Prime 400g").length).toBeGreaterThan(0);
       expect(screen.getAllByText(/Asado a la leña/i).length).toBeGreaterThan(0);
     });
@@ -166,10 +166,48 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
     render(<DinerMenuView slug="cafe-bistro" tableNumber="2" />);
 
     await waitFor(() => {
-      expect(screen.getByText("Café Bistró París")).toBeDefined();
+      expect(screen.getAllByText("Café Bistró París").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Croissant de Mantequilla").length).toBeGreaterThan(0);
       expect(screen.getAllByText("$65.00").length).toBeGreaterThan(0);
     });
+
+    get.mockRestore();
+  });
+
+  it("renderiza banner promocional destacado, credenciales Wi-Fi y redes sociales en el menú", async () => {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      restaurantName: "La Pergola Ristorante",
+      slug: "la-pergola",
+      slogan: "Auténtica pasta italiana",
+      promoBannerText: "🔥 2x1 en Pizzas Artesanales todos los Martes",
+      instagramHandle: "lapergola_mx",
+      whatsappNumber: "525512345678",
+      wifiSsid: "Pergola_Invitados",
+      wifiPassword: "pastaitaliana",
+      categories: [{ id: "c-1", name: "Pastas" }],
+      products: [{ id: "p-1", name: "Fettuccine Alfredo", description: "Salsa cremosa con parmesano", price: 180, categoryId: "c-1" }],
+    });
+
+    render(<DinerMenuView slug="la-pergola" tableNumber="7" />);
+
+    // Verificar Banner Promocional
+    await waitFor(() => {
+      expect(screen.getByText(/2x1 en Pizzas Artesanales/i)).toBeDefined();
+    });
+
+    // Cerrar el banner promocional
+    const closePromoBtn = screen.getByRole("button", { name: /cerrar banner de promoción/i });
+    fireEvent.click(closePromoBtn);
+    expect(screen.queryByText(/2x1 en Pizzas Artesanales/i)).toBeNull();
+
+    // Verificar Wi-Fi en el footer
+    expect(screen.getByText(/Pergola_Invitados/i)).toBeDefined();
+    expect(screen.getByText(/pastaitaliana/i)).toBeDefined();
+
+    // Verificar Redes Sociales
+    expect(screen.getByText("@lapergola_mx")).toBeDefined();
+    expect(screen.getByText("WhatsApp")).toBeDefined();
 
     get.mockRestore();
   });

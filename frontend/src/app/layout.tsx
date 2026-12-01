@@ -4,6 +4,9 @@ import {
   Geist_Mono,
   Instrument_Serif,
   Space_Grotesk,
+  Playfair_Display,
+  Outfit,
+  Cinzel,
 } from "next/font/google";
 import { headers } from "next/headers";
 
@@ -36,6 +39,24 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
 });
 
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+});
+
+const cinzel = Cinzel({
+  variable: "--font-cinzel",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+
 export const metadata: Metadata = {
   title: "RestoHub",
   description: "Plataforma para operar restaurantes: mesas, pedidos, cocina, caja, inventario y reportes.",
@@ -65,7 +86,7 @@ export default async function RootLayout({
       lang="es"
       className={`${geistSans.variable} ${geistMono.variable} ${
         instrumentSerif.variable
-      } ${spaceGrotesk.variable}${
+      } ${spaceGrotesk.variable} ${playfair.variable} ${outfit.variable} ${cinzel.variable}${
         isDarkRoute(pathname) ? " dark" : ""
       }`}
     >

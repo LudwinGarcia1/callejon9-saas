@@ -23,5 +23,12 @@ public record MeResponse(
         String surfaceMood,
         String slogan,
         String logoUrl,
-        String bannerUrl) {
+        String bannerUrl,
+        String ticketFooterMessage,
+        String wifiSsid,
+        String wifiPassword,
+        String taxId,
+        String promoBannerText,
+        String instagramHandle,
+        String whatsappNumber) {
 }

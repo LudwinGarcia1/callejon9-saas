@@ -104,4 +104,32 @@ public class Tenant extends BaseEntity {
     /** URL o data-uri de la imagen de portada/banner para el menu digital QR. */
     @Column(name = "banner_url", columnDefinition = "text")
     private String bannerUrl;
+
+    /** Mensaje de despedida personalizado al pie del ticket de cobro. */
+    @Column(name = "ticket_footer_message", columnDefinition = "text")
+    private String ticketFooterMessage;
+
+    /** Nombre de la red Wi-Fi para clientes. */
+    @Column(name = "wifi_ssid", length = 128)
+    private String wifiSsid;
+
+    /** Contraseña de la red Wi-Fi para clientes. */
+    @Column(name = "wifi_password", length = 128)
+    private String wifiPassword;
+
+    /** Identificación fiscal del establecimiento (RFC / NIT / CIF). */
+    @Column(name = "tax_id", length = 64)
+    private String taxId;
+
+    /** Texto de aviso o promoción destacada en la cabecera del menú QR. */
+    @Column(name = "promo_banner_text", length = 255)
+    private String promoBannerText;
+
+    /** Usuario o enlace de Instagram del restaurante. */
+    @Column(name = "instagram_handle", length = 128)
+    private String instagramHandle;
+
+    /** Número de WhatsApp de atención del restaurante. */
+    @Column(name = "whatsapp_number", length = 64)
+    private String whatsappNumber;
 }

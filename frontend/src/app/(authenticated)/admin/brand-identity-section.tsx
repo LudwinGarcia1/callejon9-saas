@@ -20,6 +20,11 @@ import {
   ListIcon,
   SquareIcon,
   XIcon,
+  ReceiptTextIcon,
+  WifiIcon,
+  MegaphoneIcon,
+  Share2Icon,
+  PipetteIcon,
 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,9 +41,12 @@ import {
   DEFAULT_IDENTITY,
   THEME_PRESETS,
   CURATED_BANNER_PRESETS,
+  DISPLAY_FONT_STACK,
   identityStyle,
   monogramOf,
   optimizeImageFile,
+  hueToHex,
+  hexToHue,
   type DisplayFont,
   type MenuLayout,
   type CornerRadius,
@@ -52,21 +60,39 @@ import { cn } from "@/lib/utils";
 const FONT_OPTIONS: ReadonlyArray<{ id: DisplayFont; label: string; sample: string; desc: string }> = [
   {
     id: "serif",
-    label: "Serif Clásica",
-    sample: "Instrument Serif",
-    desc: "Artesanal, sofisticada y tradicional. Para cocina de autor, asadores y vinos.",
+    label: "Instrument Serif",
+    sample: "Arte & Sabor",
+    desc: "Artesanal, sofisticada y literaria. Para bistros, cocina de autor y pastas.",
+  },
+  {
+    id: "playfair",
+    label: "Playfair Display",
+    sample: "Cortes Finos",
+    desc: "Imponente, noble y refinada. Ideal para asadores, cortes finos y cavas.",
   },
   {
     id: "grotesk",
-    label: "Grotesk Moderna",
-    sample: "Space Grotesk",
-    desc: "Vibrante, actual y de alto impacto. Ideal para bistros, cafeterías y bares.",
+    label: "Space Grotesk",
+    sample: "Urban Burger",
+    desc: "Vibrante, geométrica y con carácter técnico. Smash burgers, breweries y tacos.",
+  },
+  {
+    id: "outfit",
+    label: "Outfit",
+    sample: "Café & Brunch",
+    desc: "Juvenil, limpia y fresca. Cafeterías de especialidad, brunch y repostería.",
+  },
+  {
+    id: "cinzel",
+    label: "Cinzel",
+    sample: "ALTA COCINA",
+    desc: "Romana clásica en mayúsculas majestuosas. Marisquerías finas y cocina mediterránea.",
   },
   {
     id: "sans",
-    label: "Sans Minimalista",
-    sample: "Geist Sans",
-    desc: "Limpia, geométrica y funcional. Excelente para cevicherías y cocina contemporánea.",
+    label: "Geist Sans",
+    sample: "Omakase Bar",
+    desc: "Limpia, sobria y vanguardista. Sushi bars y alta gastronomía conceptual.",
   },
 ];
 
@@ -159,6 +185,13 @@ export function BrandIdentitySection() {
   const [draftSlogan, setDraftSlogan] = useState<string | null>(null);
   const [draftLogoUrl, setDraftLogoUrl] = useState<string | null>(null);
   const [draftBannerUrl, setDraftBannerUrl] = useState<string | null>(null);
+  const [draftTicketFooterMessage, setDraftTicketFooterMessage] = useState<string | null>(null);
+  const [draftWifiSsid, setDraftWifiSsid] = useState<string | null>(null);
+  const [draftWifiPassword, setDraftWifiPassword] = useState<string | null>(null);
+  const [draftTaxId, setDraftTaxId] = useState<string | null>(null);
+  const [draftPromoBannerText, setDraftPromoBannerText] = useState<string | null>(null);
+  const [draftInstagramHandle, setDraftInstagramHandle] = useState<string | null>(null);
+  const [draftWhatsappNumber, setDraftWhatsappNumber] = useState<string | null>(null);
 
   // Estados de carga de imagen
   const [isOptimizingLogo, setIsOptimizingLogo] = useState(false);
@@ -181,6 +214,13 @@ export function BrandIdentitySection() {
   const activeSlogan = draftSlogan !== null ? draftSlogan : (saved?.slogan ?? "");
   const activeLogoUrl = draftLogoUrl !== null ? draftLogoUrl : (saved?.logoUrl ?? "");
   const activeBannerUrl = draftBannerUrl !== null ? draftBannerUrl : (saved?.bannerUrl ?? "");
+  const activeTicketFooterMessage = draftTicketFooterMessage !== null ? draftTicketFooterMessage : (saved?.ticketFooterMessage ?? "");
+  const activeWifiSsid = draftWifiSsid !== null ? draftWifiSsid : (saved?.wifiSsid ?? "");
+  const activeWifiPassword = draftWifiPassword !== null ? draftWifiPassword : (saved?.wifiPassword ?? "");
+  const activeTaxId = draftTaxId !== null ? draftTaxId : (saved?.taxId ?? "");
+  const activePromoBannerText = draftPromoBannerText !== null ? draftPromoBannerText : (saved?.promoBannerText ?? "");
+  const activeInstagramHandle = draftInstagramHandle !== null ? draftInstagramHandle : (saved?.instagramHandle ?? "");
+  const activeWhatsappNumber = draftWhatsappNumber !== null ? draftWhatsappNumber : (saved?.whatsappNumber ?? "");
 
   const currentIdentity: TenantIdentity = useMemo(
     () => ({
@@ -196,6 +236,13 @@ export function BrandIdentitySection() {
       slogan: activeSlogan,
       logoUrl: activeLogoUrl,
       bannerUrl: activeBannerUrl,
+      ticketFooterMessage: activeTicketFooterMessage,
+      wifiSsid: activeWifiSsid,
+      wifiPassword: activeWifiPassword,
+      taxId: activeTaxId,
+      promoBannerText: activePromoBannerText,
+      instagramHandle: activeInstagramHandle,
+      whatsappNumber: activeWhatsappNumber,
     }),
     [
       activeHue,
@@ -210,6 +257,13 @@ export function BrandIdentitySection() {
       activeSlogan,
       activeLogoUrl,
       activeBannerUrl,
+      activeTicketFooterMessage,
+      activeWifiSsid,
+      activeWifiPassword,
+      activeTaxId,
+      activePromoBannerText,
+      activeInstagramHandle,
+      activeWhatsappNumber,
     ],
   );
 
@@ -228,7 +282,14 @@ export function BrandIdentitySection() {
     draftSurfaceMood !== null ||
     draftSlogan !== null ||
     draftLogoUrl !== null ||
-    draftBannerUrl !== null;
+    draftBannerUrl !== null ||
+    draftTicketFooterMessage !== null ||
+    draftWifiSsid !== null ||
+    draftWifiPassword !== null ||
+    draftTaxId !== null ||
+    draftPromoBannerText !== null ||
+    draftInstagramHandle !== null ||
+    draftWhatsappNumber !== null;
 
   const saveMutation = useMutation({
     mutationFn: (body: UpdateRestaurantSettingsRequest) =>
@@ -249,6 +310,13 @@ export function BrandIdentitySection() {
       setDraftSlogan(null);
       setDraftLogoUrl(null);
       setDraftBannerUrl(null);
+      setDraftTicketFooterMessage(null);
+      setDraftWifiSsid(null);
+      setDraftWifiPassword(null);
+      setDraftTaxId(null);
+      setDraftPromoBannerText(null);
+      setDraftInstagramHandle(null);
+      setDraftWhatsappNumber(null);
 
       // Refrescar sesión para actualizar layout del personal inmediatamente
       queryClient.invalidateQueries({ queryKey: queryKeys.session.me() });
@@ -286,6 +354,13 @@ export function BrandIdentitySection() {
     setDraftSlogan(null);
     setDraftLogoUrl(null);
     setDraftBannerUrl(null);
+    setDraftTicketFooterMessage(null);
+    setDraftWifiSsid(null);
+    setDraftWifiPassword(null);
+    setDraftTaxId(null);
+    setDraftPromoBannerText(null);
+    setDraftInstagramHandle(null);
+    setDraftWhatsappNumber(null);
   };
 
   const handleSave = () => {
@@ -302,6 +377,13 @@ export function BrandIdentitySection() {
       slogan: activeSlogan.trim(),
       logoUrl: activeLogoUrl.trim(),
       bannerUrl: activeBannerUrl.trim(),
+      ticketFooterMessage: activeTicketFooterMessage.trim(),
+      wifiSsid: activeWifiSsid.trim(),
+      wifiPassword: activeWifiPassword.trim(),
+      taxId: activeTaxId.trim(),
+      promoBannerText: activePromoBannerText.trim(),
+      instagramHandle: activeInstagramHandle.trim(),
+      whatsappNumber: activeWhatsappNumber.trim(),
     });
   };
 
@@ -437,6 +519,75 @@ export function BrandIdentitySection() {
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Selector Libre de Color HEX & Saturación */}
+                <div className="p-3.5 rounded-xl border bg-muted/20 space-y-3 mt-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                      <PipetteIcon className="w-3.5 h-3.5 text-brand" />
+                      Color de Marca Libre (HEX / Cuentagotas)
+                    </Label>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Color: {activeHue}° · Chroma: {activeChroma.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Cuentagotas y Código Hex */}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={hueToHex(activeHue)}
+                        onChange={(e) => {
+                          const h = hexToHue(e.target.value);
+                          setDraftHue(h);
+                          setDraftHueDark(h);
+                        }}
+                        className="size-9 rounded-lg cursor-pointer border border-border bg-transparent p-0.5 shadow-xs"
+                        title="Seleccionar color con cuentagotas"
+                      />
+                      <Input
+                        type="text"
+                        value={hueToHex(activeHue).toUpperCase()}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val.startsWith("#") && (val.length === 4 || val.length === 7)) {
+                            const h = hexToHue(val);
+                            setDraftHue(h);
+                            setDraftHueDark(h);
+                          }
+                        }}
+                        className="w-24 font-mono text-xs uppercase h-9"
+                        placeholder="#C86D3B"
+                        maxLength={7}
+                      />
+                    </div>
+
+                    {/* Deslizador de Tono Hue */}
+                    <div className="flex-1 min-w-[160px] space-y-1">
+                      <div className="flex justify-between text-[10px] text-muted-foreground">
+                        <span>Rueda Cromática</span>
+                        <span className="font-mono">{activeHue}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="360"
+                        value={activeHue}
+                        onChange={(e) => {
+                          const h = Number(e.target.value);
+                          setDraftHue(h);
+                          setDraftHueDark(h);
+                        }}
+                        className="w-full h-2 rounded-lg cursor-pointer accent-brand"
+                        style={{
+                          background:
+                            "linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%)",
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -784,7 +935,7 @@ export function BrandIdentitySection() {
                   <TypeIcon className="w-4 h-4 text-muted-foreground" />
                   Tipografía para títulos y encabezados
                 </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {FONT_OPTIONS.map((font) => {
                     const isSelected = activeFont === font.id;
                     return (
@@ -793,15 +944,25 @@ export function BrandIdentitySection() {
                         type="button"
                         onClick={() => setDraftFont(font.id)}
                         className={cn(
-                          "p-3 rounded-lg border text-left transition-all flex flex-col justify-between gap-2 hover:border-brand/60",
+                          "p-3 rounded-lg border text-left transition-all flex flex-col justify-between gap-2.5 hover:border-brand/60",
                           isSelected
                             ? "border-brand bg-brand-tint/20 ring-1 ring-brand"
                             : "border-border hover:bg-muted/50",
                         )}
                       >
                         <div>
-                          <div className="text-base font-semibold leading-none">{font.label}</div>
-                          <div className="text-xs text-muted-foreground mt-1">{font.sample}</div>
+                          <div
+                            className="text-[17px] font-semibold leading-none text-foreground"
+                            style={{ fontFamily: DISPLAY_FONT_STACK[font.id] }}
+                          >
+                            {font.label}
+                          </div>
+                          <div
+                            className="text-xs text-brand font-medium mt-1.5"
+                            style={{ fontFamily: DISPLAY_FONT_STACK[font.id] }}
+                          >
+                            &ldquo;{font.sample}&rdquo;
+                          </div>
                         </div>
                         <p className="text-[11px] text-muted-foreground leading-snug">{font.desc}</p>
                       </button>
@@ -855,6 +1016,133 @@ export function BrandIdentitySection() {
                     maxLength={200}
                     className="mt-1"
                   />
+                </div>
+              </div>
+
+              {/* 8. Personalización de Tickets Térmicos & Datos Fiscales */}
+              <div className="space-y-3 pt-2 border-t">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <ReceiptTextIcon className="w-4 h-4 text-brand" />
+                    Comprobantes & Tickets de Cobro (80mm / 58mm)
+                  </Label>
+                  <span className="text-xs text-muted-foreground">Caja e impresoras de sala</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="tax-id" className="text-xs text-muted-foreground">
+                      Identificación Fiscal (RFC / NIT / CIF)
+                    </Label>
+                    <Input
+                      id="tax-id"
+                      placeholder="Ej. CAL090815XYZ"
+                      value={activeTaxId}
+                      onChange={(e) => setDraftTaxId(e.target.value)}
+                      maxLength={64}
+                      className="mt-1 uppercase font-mono text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="ticket-footer" className="text-xs text-muted-foreground">
+                      Mensaje de Despedida al Pie del Ticket
+                    </Label>
+                    <Input
+                      id="ticket-footer"
+                      placeholder="Ej. ¡Gracias por tu visita! Síguenos en @elcallejon9"
+                      value={activeTicketFooterMessage}
+                      onChange={(e) => setDraftTicketFooterMessage(e.target.value)}
+                      maxLength={500}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Red Wi-Fi para Clientes */}
+                <div className="p-3 rounded-lg border bg-muted/20 space-y-2">
+                  <Label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                    <WifiIcon className="w-3.5 h-3.5 text-brand" />
+                    Datos de Red Wi-Fi para Clientes (Impreso en Ticket y Menú QR)
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-[11px] text-muted-foreground">Nombre de Red (SSID)</span>
+                      <Input
+                        id="wifi-ssid"
+                        placeholder="Ej. Callejon9_Clientes"
+                        value={activeWifiSsid}
+                        onChange={(e) => setDraftWifiSsid(e.target.value)}
+                        maxLength={128}
+                        className="mt-0.5 text-xs h-8"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-muted-foreground">Contraseña de Red</span>
+                      <Input
+                        id="wifi-password"
+                        placeholder="Ej. papasricas2026"
+                        value={activeWifiPassword}
+                        onChange={(e) => setDraftWifiPassword(e.target.value)}
+                        maxLength={128}
+                        className="mt-0.5 text-xs h-8"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 9. Promociones en Vivo & Redes Sociales en Menú QR */}
+              <div className="space-y-3 pt-2 border-t">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-semibold flex items-center gap-1.5">
+                    <MegaphoneIcon className="w-4 h-4 text-amber-500" />
+                    Promociones en Vivo & Redes Sociales
+                  </Label>
+                  <span className="text-xs text-muted-foreground">Visibles en el Menú QR del Comensal</span>
+                </div>
+
+                <div>
+                  <Label htmlFor="promo-banner" className="text-xs text-muted-foreground">
+                    Banner de Anuncio Destacado (Cinta Superior en Menú Móvil)
+                  </Label>
+                  <Input
+                    id="promo-banner"
+                    placeholder="Ej. 🎉 Hoy 2x1 en cócteles de la casa de 18:00 a 20:00 h"
+                    value={activePromoBannerText}
+                    onChange={(e) => setDraftPromoBannerText(e.target.value)}
+                    maxLength={255}
+                    className="mt-1 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="instagram-handle" className="text-xs text-muted-foreground">
+                      Instagram del Restaurante
+                    </Label>
+                    <Input
+                      id="instagram-handle"
+                      placeholder="Ej. @elcallejon9"
+                      value={activeInstagramHandle}
+                      onChange={(e) => setDraftInstagramHandle(e.target.value)}
+                      maxLength={128}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="whatsapp-number" className="text-xs text-muted-foreground">
+                      WhatsApp de Atención / Reservas
+                    </Label>
+                    <Input
+                      id="whatsapp-number"
+                      placeholder="Ej. +52 998 123 4567"
+                      value={activeWhatsappNumber}
+                      onChange={(e) => setDraftWhatsappNumber(e.target.value)}
+                      maxLength={64}
+                      className="mt-1 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1005,6 +1293,14 @@ export function BrandIdentitySection() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Banner promocional destacado si existe */}
+                  {activePromoBannerText && (
+                    <div className="mt-2 py-1 px-2 rounded-md bg-brand/15 border border-brand/30 flex items-center gap-1.5 text-[10px] text-brand font-medium">
+                      <MegaphoneIcon className="size-3 shrink-0" />
+                      <span className="truncate">{activePromoBannerText}</span>
+                    </div>
+                  )}
 
                   {/* Barra de categorías en el teléfono */}
                   <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1 no-scrollbar text-[11px]">
@@ -1223,6 +1519,14 @@ export function BrandIdentitySection() {
                             + Agregar
                           </button>
                         </div>
+                      </div>
+                    )}
+
+                    {/* Redes y Wi-Fi en simulador */}
+                    {(activeInstagramHandle || activeWhatsappNumber || activeWifiSsid) && (
+                      <div className="mt-2.5 pt-1.5 border-t border-border/40 text-[9px] text-muted-foreground flex flex-wrap gap-2 items-center justify-between">
+                        {activeInstagramHandle && <span className="truncate">📷 {activeInstagramHandle}</span>}
+                        {activeWifiSsid && <span className="truncate">📶 Wi-Fi: {activeWifiSsid}</span>}
                       </div>
                     )}
                   </div>

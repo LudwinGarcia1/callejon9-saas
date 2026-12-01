@@ -87,6 +87,27 @@ public class RestaurantSettingsService {
         if (request.bannerUrl() != null) {
             tenant.setBannerUrl(request.bannerUrl().isBlank() ? null : request.bannerUrl().trim());
         }
+        if (request.ticketFooterMessage() != null) {
+            tenant.setTicketFooterMessage(request.ticketFooterMessage().isBlank() ? null : request.ticketFooterMessage().trim());
+        }
+        if (request.wifiSsid() != null) {
+            tenant.setWifiSsid(request.wifiSsid().isBlank() ? null : request.wifiSsid().trim());
+        }
+        if (request.wifiPassword() != null) {
+            tenant.setWifiPassword(request.wifiPassword().isBlank() ? null : request.wifiPassword().trim());
+        }
+        if (request.taxId() != null) {
+            tenant.setTaxId(request.taxId().isBlank() ? null : request.taxId().trim());
+        }
+        if (request.promoBannerText() != null) {
+            tenant.setPromoBannerText(request.promoBannerText().isBlank() ? null : request.promoBannerText().trim());
+        }
+        if (request.instagramHandle() != null) {
+            tenant.setInstagramHandle(request.instagramHandle().isBlank() ? null : request.instagramHandle().trim());
+        }
+        if (request.whatsappNumber() != null) {
+            tenant.setWhatsappNumber(request.whatsappNumber().isBlank() ? null : request.whatsappNumber().trim());
+        }
 
         return tenantRepository.saveAndFlush(tenant);
     }

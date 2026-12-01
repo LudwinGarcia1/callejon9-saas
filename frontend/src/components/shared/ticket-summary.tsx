@@ -103,11 +103,13 @@ export function TicketSummary({ ticket }: TicketSummaryProps) {
         </div>
       </div>
 
-      <ThermalReceiptDialog
-        ticket={ticket}
-        isOpen={isThermalOpen}
-        onClose={() => setIsThermalOpen(false)}
-      />
+      {isThermalOpen && (
+        <ThermalReceiptDialog
+          ticket={ticket}
+          isOpen={isThermalOpen}
+          onClose={() => setIsThermalOpen(false)}
+        />
+      )}
     </>
   );
 }

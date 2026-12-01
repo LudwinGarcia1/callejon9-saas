@@ -20,13 +20,18 @@ public record PublicCatalogResponse(
         String surfaceMood,
         String slogan,
         String logoUrl,
-        String bannerUrl) {
+        String bannerUrl,
+        String promoBannerText,
+        String instagramHandle,
+        String whatsappNumber,
+        String wifiSsid,
+        String wifiPassword) {
 
     public PublicCatalogResponse(
             String restaurantName,
             String slug,
             List<CategoryResponse> categories,
             List<ProductResponse> products) {
-        this(restaurantName, slug, categories, products, 34, 0.13, 45, 0.14, "light", "serif", "grid", "organic", "neutral", null, null, null);
+        this(restaurantName, slug, categories, products, 34, 0.13, 45, 0.14, "light", "serif", "grid", "organic", "neutral", null, null, null, null, null, null, null, null);
     }
 }

@@ -104,4 +104,40 @@ class TicketPdfGeneratorTest {
                     .contains("TCK-SLOGAN-1");
         }
     }
+
+    @Test
+    @DisplayName("El recibo incluye RFC fiscal, mensaje de despedida y red Wi-Fi")
+    void receiptContainsTaxIdFooterMessageAndWifi() throws Exception {
+        var ticket = Ticket.builder()
+                .folio("TCK-CUSTOM-99")
+                .closedAt(Instant.now())
+                .itemsSnapshot(List.of())
+                .subtotal(new BigDecimal("250.00"))
+                .tip(BigDecimal.ZERO)
+                .total(new BigDecimal("250.00"))
+                .paymentMethod(PaymentMethod.CASH)
+                .change(BigDecimal.ZERO)
+                .paymentsSnapshot(List.of())
+                .build();
+
+        byte[] pdf = new TicketPdfGenerator().generate(
+                ticket,
+                "Taquería Los Compadres",
+                "Los mejores tacos al pastor",
+                "XAXX010101000",
+                "¡Vuelve pronto por más tacos!",
+                "LosCompadres_WiFi",
+                "pastor123"
+        );
+
+        try (var reader = new PdfReader(pdf)) {
+            var text = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertThat(text)
+                    .contains("Taquería Los Compadres")
+                    .contains("Los mejores tacos al pastor")
+                    .contains("RFC / ID Fiscal: XAXX010101000")
+                    .contains("Wi-Fi Clientes: LosCompadres_WiFi | Clave: pastor123")
+                    .contains("¡Vuelve pronto por más tacos!");
+        }
+    }
 }

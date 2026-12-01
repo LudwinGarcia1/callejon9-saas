@@ -45,9 +45,17 @@ public class TicketService {
         Tenant tenant = tenantRepository.findById(TenantContext.require()).orElse(null);
         String restaurantName = tenant != null ? tenant.getName() : "";
         String slogan = tenant != null ? tenant.getSlogan() : null;
-        if (slogan != null && !slogan.isBlank()) {
-            return pdfGenerator.generate(ticket, restaurantName, slogan);
-        }
-        return pdfGenerator.generate(ticket, restaurantName);
+        String taxId = tenant != null ? tenant.getTaxId() : null;
+        String ticketFooterMessage = tenant != null ? tenant.getTicketFooterMessage() : null;
+        String wifiSsid = tenant != null ? tenant.getWifiSsid() : null;
+        String wifiPassword = tenant != null ? tenant.getWifiPassword() : null;
+        return pdfGenerator.generate(
+                ticket,
+                restaurantName,
+                slogan,
+                taxId,
+                ticketFooterMessage,
+                wifiSsid,
+                wifiPassword);
     }
 }

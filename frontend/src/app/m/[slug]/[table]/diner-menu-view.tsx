@@ -16,6 +16,7 @@ import {
   StarIcon,
   SunIcon,
   MoonIcon,
+  WifiIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -66,13 +67,18 @@ interface PublicCatalogApiResponse {
   brandHueDark?: number;
   brandChromaDark?: number;
   themeMode?: "light" | "dark";
-  displayFont?: "serif" | "grotesk" | "sans";
+  displayFont?: "serif" | "grotesk" | "sans" | "playfair" | "outfit" | "cinzel";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
   menuLayout?: "grid" | "editorial" | "bistro";
   cornerRadius?: "organic" | "classic" | "sharp";
   surfaceMood?: "neutral" | "warm_paper" | "obsidian";
+  promoBannerText?: string | null;
+  instagramHandle?: string | null;
+  whatsappNumber?: string | null;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
 }
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = [
@@ -219,6 +225,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [dietaryFilter, setDietaryFilter] = useState<"ALL" | "POPULAR" | "VEGETARIAN" | "SPICY">("ALL");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
   const [catalogMeta, setCatalogMeta] = useState<PublicCatalogApiResponse | null>(null);
+  const [isPromoDismissed, setIsPromoDismissed] = useState(false);
 
   const identity = useMemo(() => resolveIdentity(catalogMeta ?? slug), [catalogMeta, slug]);
 
@@ -598,6 +605,33 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+        </div>
+      )}
+
+      {/* BANNER PROMOCIONAL / ANUNCIOS EN VIVO */}
+      {identity.promoBannerText && !isPromoDismissed && (
+        <div
+          role="region"
+          aria-label="Promoción especial"
+          className="relative z-40 px-4 py-2 text-xs flex items-center justify-between font-bold backdrop-blur-md transition-all shadow-xs"
+          style={{
+            backgroundColor: "var(--brand-muted, rgba(234, 88, 12, 0.15))",
+            color: "var(--brand-strong, #ea580c)",
+            borderBottom: "1px solid var(--brand-border, rgba(234, 88, 12, 0.3))",
+          }}
+        >
+          <div className="flex items-center gap-2 truncate">
+            <FlameIcon className="w-4 h-4 text-brand shrink-0 animate-pulse" />
+            <span className="truncate">{identity.promoBannerText}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsPromoDismissed(true)}
+            aria-label="Cerrar banner de promoción"
+            className="p-1 rounded-md opacity-70 hover:opacity-100 transition-opacity ml-2"
+          >
+            <XIcon className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -1516,6 +1550,112 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           </div>
         )}
       </main>
+
+      {/* FOOTER DEL RESTAURANTE (Wi-Fi, Redes Sociales e Identidad) */}
+      <footer
+        className={cn(
+          "mt-8 mx-4 p-5 border text-center space-y-4 mb-4 transition-colors",
+          isLight
+            ? "bg-white/80 border-stone-200 text-stone-700 shadow-sm"
+            : "bg-neutral-900/60 border-neutral-800 text-neutral-300 shadow-lg"
+        )}
+        style={{ borderRadius: "var(--card-radius)" }}
+      >
+        {/* Logotipo / Monograma & Nombre */}
+        <div className="flex flex-col items-center justify-center space-y-1">
+          {identity.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={identity.logoUrl}
+              alt={restaurantTitle}
+              className="w-10 h-10 rounded-xl object-contain border bg-white p-1 mb-1 shadow-sm"
+            />
+          ) : (
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg shadow-sm text-brand-foreground bg-brand mb-1"
+              style={{ fontFamily: "var(--font-display-family)" }}
+            >
+              {monogramOf(restaurantTitle)}
+            </div>
+          )}
+          <p
+            className="font-extrabold text-sm tracking-wide"
+            style={{ fontFamily: "var(--font-display-family)" }}
+          >
+            {restaurantTitle}
+          </p>
+          {identity.slogan && (
+            <p className="text-xs text-muted-foreground italic">
+              &ldquo;{identity.slogan}&rdquo;
+            </p>
+          )}
+        </div>
+
+        {/* Credenciales Wi-Fi */}
+        {identity.wifiSsid && (
+          <div
+            className={cn(
+              "inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-2 rounded-xl border text-xs mx-auto",
+              isLight
+                ? "bg-stone-50 border-stone-200 text-stone-800"
+                : "bg-neutral-950/80 border-neutral-800 text-neutral-200"
+            )}
+          >
+            <WifiIcon className="w-3.5 h-3.5 text-brand shrink-0" />
+            <span>
+              Wi-Fi Clientes: <strong className={isLight ? "text-stone-900" : "text-white"}>{identity.wifiSsid}</strong>
+            </span>
+            {identity.wifiPassword && (
+              <span className="text-muted-foreground">
+                · Clave: <strong className={isLight ? "text-stone-900" : "text-white"}>{identity.wifiPassword}</strong>
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Redes Sociales (Instagram & WhatsApp) */}
+        {(identity.instagramHandle || identity.whatsappNumber) && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {identity.instagramHandle && (
+              <a
+                href={`https://instagram.com/${identity.instagramHandle.replace("@", "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all active:scale-95",
+                  isLight
+                    ? "bg-pink-50 border-pink-200 text-pink-700 hover:bg-pink-100"
+                    : "bg-pink-950/30 border-pink-500/30 text-pink-300 hover:bg-pink-900/40"
+                )}
+              >
+                <span className="text-xs">📸</span>
+                <span>@{identity.instagramHandle.replace("@", "")}</span>
+              </a>
+            )}
+
+            {identity.whatsappNumber && (
+              <a
+                href={`https://wa.me/${identity.whatsappNumber.replace(/[^0-9]/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all active:scale-95",
+                  isLight
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                    : "bg-emerald-950/30 border-emerald-500/30 text-emerald-300 hover:bg-emerald-900/40"
+                )}
+              >
+                <span className="text-xs">💬</span>
+                <span>WhatsApp</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        <p className="text-[10px] text-muted-foreground pt-1">
+          Menú digital interactivo impulsado por RestoHub
+        </p>
+      </footer>
 
       {/* BARRA FLOTANTE DE COMANDA (GLASSMORPHISM) */}
       {cartTotalItems > 0 && (

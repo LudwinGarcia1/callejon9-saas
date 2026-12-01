@@ -19,15 +19,22 @@ public record UpdateRestaurantSettingsRequest(
         @Min(0) @Max(360) Integer brandHueDark,
         @DecimalMin("0.0") @DecimalMax("0.4") Double brandChromaDark,
         @Pattern(regexp = "^(light|dark)$", message = "themeMode debe ser 'light' o 'dark'") String themeMode,
-        @Pattern(regexp = "^(serif|grotesk|sans)$", message = "displayFont debe ser 'serif', 'grotesk' o 'sans'") String displayFont,
+        @Pattern(regexp = "^(serif|grotesk|sans|playfair|outfit|cinzel)$", message = "displayFont debe ser 'serif', 'grotesk', 'sans', 'playfair', 'outfit' o 'cinzel'") String displayFont,
         @Pattern(regexp = "^(grid|editorial|bistro)$", message = "menuLayout debe ser 'grid', 'editorial' o 'bistro'") String menuLayout,
         @Pattern(regexp = "^(organic|classic|sharp)$", message = "cornerRadius debe ser 'organic', 'classic' o 'sharp'") String cornerRadius,
         @Pattern(regexp = "^(neutral|warm_paper|obsidian)$", message = "surfaceMood debe ser 'neutral', 'warm_paper' u 'obsidian'") String surfaceMood,
         @Size(max = 200) String slogan,
         @Size(max = 2_000_000, message = "logoUrl no puede exceder 2MB") String logoUrl,
-        @Size(max = 2_000_000, message = "bannerUrl no puede exceder 2MB") String bannerUrl) {
+        @Size(max = 2_000_000, message = "bannerUrl no puede exceder 2MB") String bannerUrl,
+        @Size(max = 1000) String ticketFooterMessage,
+        @Size(max = 128) String wifiSsid,
+        @Size(max = 128) String wifiPassword,
+        @Size(max = 64) String taxId,
+        @Size(max = 255) String promoBannerText,
+        @Size(max = 128) String instagramHandle,
+        @Size(max = 64) String whatsappNumber) {
 
     public UpdateRestaurantSettingsRequest(String timezone) {
-        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null);
+        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

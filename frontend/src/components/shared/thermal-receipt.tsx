@@ -1,7 +1,9 @@
 "use client";
 
-import { PrinterIcon, XIcon } from "lucide-react";
+import { PrinterIcon, XIcon, WifiIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSession } from "@/hooks/use-session";
+import { resolveIdentity } from "@/lib/tenant-theme";
 import { formatShortTime } from "@/lib/format";
 import type { TicketResponse } from "@/lib/types";
 import { PAYMENT_METHOD_LABELS } from "@/lib/types";
@@ -13,6 +15,10 @@ interface ThermalReceiptProps {
 }
 
 export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceiptProps) {
+  const { user } = useSession();
+  const identity = resolveIdentity(user);
+  const restaurantName = user?.restaurantName || "RestoHub";
+
   if (!isOpen) return null;
 
   function handlePrint() {
@@ -69,7 +75,23 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
           className="bg-neutral-50 text-neutral-900 font-mono text-[11px] p-5 rounded-lg border border-neutral-300 shadow-inner space-y-2 select-text"
         >
           <div className="text-center space-y-0.5 border-b border-dashed border-neutral-400 pb-2">
-            <p className="font-extrabold text-[13px] tracking-wider uppercase">RESTOHUB · CALLEJÓN 9</p>
+            {identity.logoUrl && (
+              <div className="flex justify-center mb-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={identity.logoUrl}
+                  alt={restaurantName}
+                  className="max-h-12 max-w-[140px] object-contain filter grayscale contrast-200"
+                />
+              </div>
+            )}
+            <p className="font-extrabold text-[13px] tracking-wider uppercase">{restaurantName}</p>
+            {identity.slogan && (
+              <p className="text-[9px] italic text-neutral-600">&ldquo;{identity.slogan}&rdquo;</p>
+            )}
+            {user?.taxId && (
+              <p className="text-[9px] text-neutral-700 font-bold">RFC: {user.taxId}</p>
+            )}
             <p className="text-[10px] text-neutral-600">Comprobante de Consumo</p>
             <p className="text-[10px]">Folio: <strong>{ticket.folio}</strong></p>
             <p className="text-[10px] text-neutral-500">{formatShortTime(ticket.closedAt)}</p>
@@ -129,8 +151,23 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
             )}
           </div>
 
+          {user?.wifiSsid && (
+            <div className="text-center text-[9px] border-b border-dashed border-neutral-400 py-1.5 text-neutral-700">
+              <p className="font-bold flex items-center justify-center gap-1">
+                <WifiIcon className="w-2.5 h-2.5" />
+                WI-FI CLIENTES
+              </p>
+              <p>Red: <strong className="text-neutral-900">{user.wifiSsid}</strong></p>
+              {user.wifiPassword && (
+                <p>Clave: <strong className="text-neutral-900">{user.wifiPassword}</strong></p>
+              )}
+            </div>
+          )}
+
           <div className="text-center pt-2 text-[9px] text-neutral-600 space-y-0.5">
-            <p className="font-bold">¡GRACIAS POR SU PREFERENCIA!</p>
+            <p className="font-bold uppercase">
+              {user?.ticketFooterMessage || "¡GRACIAS POR SU PREFERENCIA!"}
+            </p>
             <p>Sistema RestoHub POS</p>
           </div>
         </div>

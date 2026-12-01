@@ -255,13 +255,20 @@ export interface SessionResponse {
   brandHueDark?: number;
   brandChromaDark?: number;
   themeMode?: "light" | "dark";
-  displayFont?: "serif" | "grotesk" | "sans";
+  displayFont?: "serif" | "grotesk" | "sans" | "playfair" | "outfit" | "cinzel";
   menuLayout?: "grid" | "editorial" | "bistro";
   cornerRadius?: "organic" | "classic" | "sharp";
   surfaceMood?: "neutral" | "warm_paper" | "obsidian";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  ticketFooterMessage?: string | null;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
+  taxId?: string | null;
+  promoBannerText?: string | null;
+  instagramHandle?: string | null;
+  whatsappNumber?: string | null;
 }
 
 /** GET/PATCH /api/v1/settings — verificado contra RestaurantSettingsResponse. Solo ADMIN. */
@@ -274,13 +281,20 @@ export interface RestaurantSettingsResponse {
   brandHueDark: number;
   brandChromaDark: number;
   themeMode: "light" | "dark";
-  displayFont: "serif" | "grotesk" | "sans";
+  displayFont: "serif" | "grotesk" | "sans" | "playfair" | "outfit" | "cinzel";
   menuLayout: "grid" | "editorial" | "bistro";
   cornerRadius: "organic" | "classic" | "sharp";
   surfaceMood: "neutral" | "warm_paper" | "obsidian";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  ticketFooterMessage?: string | null;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
+  taxId?: string | null;
+  promoBannerText?: string | null;
+  instagramHandle?: string | null;
+  whatsappNumber?: string | null;
 }
 
 /** PATCH /api/v1/settings. Actualizacion de zona horaria e identidad de marca (CAL-180). */
@@ -291,13 +305,20 @@ export interface UpdateRestaurantSettingsRequest {
   brandHueDark?: number;
   brandChromaDark?: number;
   themeMode?: "light" | "dark";
-  displayFont?: "serif" | "grotesk" | "sans";
+  displayFont?: "serif" | "grotesk" | "sans" | "playfair" | "outfit" | "cinzel";
   menuLayout?: "grid" | "editorial" | "bistro";
   cornerRadius?: "organic" | "classic" | "sharp";
   surfaceMood?: "neutral" | "warm_paper" | "obsidian";
   slogan?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  ticketFooterMessage?: string | null;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
+  taxId?: string | null;
+  promoBannerText?: string | null;
+  instagramHandle?: string | null;
+  whatsappNumber?: string | null;
 }
 
 // ---------------------------------------------------------------------------
