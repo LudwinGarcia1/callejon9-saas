@@ -31,17 +31,22 @@ export function ScreenShell({
 }: ScreenShellProps) {
   return (
     <div className={cn("flex min-h-full flex-1 flex-col", className)}>
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b px-[18px] pt-3.5 pb-4 sm:px-5 sm:pt-[18px] lg:px-8 lg:pt-[26px] lg:pb-5">
-        <div className="min-w-0">
+      <header className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b px-[18px] pt-3.5 pb-4 sm:px-5 sm:pt-[18px] lg:px-8 lg:pt-[26px] lg:pb-5 overflow-hidden">
+        <div
+          className="pointer-events-none absolute -top-12 -right-12 h-36 w-72 rounded-full blur-3xl opacity-[0.08] transition-all"
+          style={{ backgroundColor: "var(--brand)" }}
+          aria-hidden
+        />
+        <div className="relative min-w-0">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1 className="font-display text-[28px] leading-[1.02] font-normal lg:text-[36px]">
+          <h1 className="font-display text-[28px] leading-[1.02] font-medium tracking-tight text-foreground lg:text-[36px]">
             {title}
           </h1>
           {subtitle && (
             <p className="mt-1 text-sm text-muted-foreground text-pretty">{subtitle}</p>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-end gap-x-[26px] gap-y-3">{actions}</div>}
+        {actions && <div className="relative flex flex-wrap items-end gap-x-[26px] gap-y-3">{actions}</div>}
       </header>
 
       <div

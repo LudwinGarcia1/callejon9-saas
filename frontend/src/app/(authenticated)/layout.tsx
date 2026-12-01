@@ -80,6 +80,10 @@ export default function AuthenticatedLayout({
       root.style.setProperty(name, value);
     }
     root.classList.toggle("dark", isDark);
+    const surfaceMood = identity.surfaceMood || "neutral";
+    const cornerRadius = identity.cornerRadius || "classic";
+    root.setAttribute("data-surface-mood", surfaceMood);
+    root.setAttribute("data-corner-radius", cornerRadius);
 
     // Fuera de las pantallas autenticadas (login y alta) el sistema vuelve a su
     // identidad propia: la marca de la plataforma no es la del restaurante.
@@ -88,8 +92,10 @@ export default function AuthenticatedLayout({
         root.style.removeProperty(name);
       }
       root.classList.remove("dark");
+      root.removeAttribute("data-surface-mood");
+      root.removeAttribute("data-corner-radius");
     };
-  }, [style, isDark]);
+  }, [style, isDark, identity.surfaceMood, identity.cornerRadius]);
 
   const themeValue = useMemo(
     () => ({ preference, setPreference, resolved, systemDefault }),
@@ -99,9 +105,11 @@ export default function AuthenticatedLayout({
   return (
     <ThemePreferenceContext.Provider value={themeValue}>
       <div
+        data-surface-mood={identity.surfaceMood || "neutral"}
+        data-corner-radius={identity.cornerRadius || "classic"}
         style={style}
         className={cn(
-          "flex min-h-screen flex-col bg-background text-foreground xl:flex-row",
+          "flex min-h-screen flex-col bg-background text-foreground transition-colors duration-200 xl:flex-row",
           isDark && "dark",
         )}
       >

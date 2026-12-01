@@ -41,7 +41,8 @@ export function AppSidebar() {
   const orderId = pathname.match(/^\/waiter\/order\/([^/]+)/)?.[1];
 
   return (
-    <aside className="hidden w-[248px] shrink-0 flex-col border-r bg-sidebar px-[18px] py-[26px] xl:flex">
+    <aside className="relative hidden w-[248px] shrink-0 flex-col border-r bg-sidebar px-[18px] py-[26px] xl:flex overflow-hidden">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-brand via-brand/70 to-transparent" />
       <TenantBadge
         restaurantName={user?.restaurantName}
         slug={orderId ? undefined : user?.slug}
@@ -99,15 +100,24 @@ function NavRail() {
             href={item.href}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "focus-sala flex items-center justify-between rounded-md border-l-2 p-2.5 text-sm",
+              "focus-sala flex items-center justify-between rounded-md border-l-2 p-2.5 text-sm transition-colors",
               isActive
-                ? "border-l-brand bg-sidebar-accent font-medium text-foreground"
+                ? "border-l-brand bg-brand/10 font-semibold text-brand"
                 : "border-l-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
             )}
           >
             <span>{item.label}</span>
             {count !== undefined && (
-              <span className="font-mono text-[11px] text-muted-foreground">{count}</span>
+              <span
+                className={cn(
+                  "font-mono text-[11px] px-1.5 py-0.5 rounded-full transition-colors",
+                  isActive
+                    ? "bg-brand text-brand-foreground font-semibold"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {count}
+              </span>
             )}
           </Link>
         );

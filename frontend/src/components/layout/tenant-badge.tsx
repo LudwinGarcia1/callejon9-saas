@@ -32,9 +32,9 @@ export function TenantBadge({
   if (isLoading) {
     return (
       <div className={cn("flex items-center gap-2.5", className)}>
-        <Skeleton className={isSmall ? "size-[34px] rounded-md" : "size-9 rounded-md"} />
+        <Skeleton className={isSmall ? "size-9 rounded-[var(--radius-lg)]" : "size-11 rounded-[var(--radius-lg)]"} />
         <div className="flex flex-col gap-1.5">
-          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-4 w-32" />
           <Skeleton className="h-2.5 w-20" />
         </div>
       </div>
@@ -42,39 +42,39 @@ export function TenantBadge({
   }
 
   return (
-    <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
+    <div className={cn("flex min-w-0 items-center gap-3", className)}>
       {logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={logoUrl}
           alt={restaurantName ?? "Logo"}
           className={cn(
-            "shrink-0 rounded-md object-cover border border-brand/20 shadow-xs",
-            isSmall ? "size-[34px]" : "size-9",
+            "shrink-0 rounded-[var(--radius-lg)] object-cover bg-card p-0.5 border border-brand/30 shadow-xs transition-transform duration-200 hover:scale-105",
+            isSmall ? "size-9" : "size-11",
           )}
         />
       ) : (
         <div
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-md bg-brand font-display text-brand-foreground shadow-xs",
-            isSmall ? "size-[34px] text-[18px]" : "size-9 text-[20px]",
+            "flex shrink-0 items-center justify-center rounded-[var(--radius-lg)] bg-brand font-display font-semibold text-brand-foreground shadow-xs transition-transform duration-200 hover:scale-105",
+            isSmall ? "size-9 text-[18px]" : "size-11 text-[22px]",
           )}
           aria-hidden
         >
           {monogramOf(restaurantName)}
         </div>
       )}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p
           className={cn(
-            "truncate font-display leading-[1.15]",
-            isSmall ? "text-[16px]" : "text-[17px]",
+            "truncate font-display font-semibold tracking-tight text-foreground leading-[1.15]",
+            isSmall ? "text-[15px]" : "text-[18px]",
           )}
         >
           {restaurantName ?? "RestoHub"}
         </p>
         {slogan ? (
-          <p className="eyebrow truncate tracking-[0.06em] text-muted-foreground italic text-[11px]">
+          <p className="truncate text-[11px] font-medium text-brand/90 italic tracking-tight">
             {slogan}
           </p>
         ) : slug ? (

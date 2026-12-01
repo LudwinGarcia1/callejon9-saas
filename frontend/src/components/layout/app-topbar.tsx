@@ -25,7 +25,8 @@ export function AppTopbar() {
   const counts = useNavCounts(user?.role);
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b bg-sidebar px-5 py-3.5 xl:hidden">
+    <header className="relative flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b bg-sidebar px-5 py-3.5 xl:hidden overflow-hidden">
+      <div className="pointer-events-none absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-brand via-brand/70 to-transparent" />
       <div className="flex min-w-0 items-center gap-3">
         <TenantBadge
           restaurantName={user?.restaurantName}

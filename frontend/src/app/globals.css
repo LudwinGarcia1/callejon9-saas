@@ -117,15 +117,15 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Radios deliberadamente cerrados: la jerarquia la construyen la superficie
-   * y el borde de 1px, no la curvatura ni la sombra. */
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
-  --radius-xl: 5px;
-  --radius-2xl: 6px;
-  --radius-3xl: 8px;
-  --radius-4xl: 8px;
+  /* Radios vinculados a la geometria de marca elegida por el restaurante:
+   * organic (24px), classic (12px) o sharp (4px). Derivan en cascada. */
+  --radius-sm: calc(var(--card-radius, 0.75rem) * 0.35);
+  --radius-md: calc(var(--card-radius, 0.75rem) * 0.55);
+  --radius-lg: var(--card-radius, 0.75rem);
+  --radius-xl: calc(var(--card-radius, 0.75rem) * 1.25);
+  --radius-2xl: calc(var(--card-radius, 0.75rem) * 1.5);
+  --radius-3xl: calc(var(--card-radius, 0.75rem) * 1.8);
+  --radius-4xl: calc(var(--card-radius, 0.75rem) * 2.2);
 }
 
 :root {
@@ -169,7 +169,8 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --card-radius: 0.75rem;
+  --radius: var(--card-radius, 0.75rem);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -286,6 +287,90 @@
   --state-warning-foreground: oklch(0.15 0 0);
   --state-ready: oklch(0.68 0.12 150);
   --state-ready-foreground: oklch(0.15 0 0);
+}
+
+/*
+ * --- Atmósferas de sala y lienzo de restaurante ------------------------
+ * warm_paper: lino y papel kraft cálido, perfecto para bistros, panaderías y cafeterías.
+ * obsidian: grafito y noche profunda para alta gastronomía, coctelerías y mariscos.
+ * neutral: sala estándar con neutros equilibrados de pizarra.
+ */
+[data-surface-mood="warm_paper"] {
+  --background: #faf6ee;
+  --foreground: #2c241d;
+  --card: #fffdf9;
+  --card-foreground: #2c241d;
+  --popover: #fffdf9;
+  --popover-foreground: #2c241d;
+  --surface-alt: #f3ece0;
+  --sidebar: #f5eee2;
+  --sidebar-foreground: #2c241d;
+  --border: #e8dfcf;
+  --border-strong: #d9cdba;
+  --input: #e2d7c4;
+  --sidebar-border: #e8dfcf;
+  --sidebar-accent: #ece3d4;
+  --sidebar-accent-foreground: #2c241d;
+}
+
+:where(.dark)[data-surface-mood="warm_paper"],
+:where(.dark) [data-surface-mood="warm_paper"],
+[data-surface-mood="warm_paper"]:where(.dark),
+[data-surface-mood="warm_paper"] :where(.dark) {
+  --background: #141210;
+  --foreground: #f4eee6;
+  --card: #1c1815;
+  --card-foreground: #f4eee6;
+  --popover: #1c1815;
+  --popover-foreground: #f4eee6;
+  --surface-alt: #100e0c;
+  --sidebar: #100e0c;
+  --sidebar-foreground: #f4eee6;
+  --border: #2e2620;
+  --border-strong: #3d332b;
+  --input: #2e2620;
+  --sidebar-border: #2e2620;
+  --sidebar-accent: #231f1b;
+  --sidebar-accent-foreground: #f4eee6;
+}
+
+[data-surface-mood="obsidian"] {
+  --background: #fafafa;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --surface-alt: #f4f4f5;
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #09090b;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --input: #e4e4e7;
+  --sidebar-border: #e4e4e7;
+  --sidebar-accent: #e4e4e7;
+  --sidebar-accent-foreground: #09090b;
+}
+
+:where(.dark)[data-surface-mood="obsidian"],
+:where(.dark) [data-surface-mood="obsidian"],
+[data-surface-mood="obsidian"]:where(.dark),
+[data-surface-mood="obsidian"] :where(.dark) {
+  --background: #060607;
+  --foreground: #f4f4f5;
+  --card: #0f0f12;
+  --card-foreground: #f4f4f5;
+  --popover: #0f0f12;
+  --popover-foreground: #f4f4f5;
+  --surface-alt: #0a0a0c;
+  --sidebar: #0a0a0c;
+  --sidebar-foreground: #f4f4f5;
+  --border: #232328;
+  --border-strong: #2f2f36;
+  --input: #232328;
+  --sidebar-border: #1a1a1e;
+  --sidebar-accent: #17171b;
+  --sidebar-accent-foreground: #f4f4f5;
 }
 
 /*

@@ -27,7 +27,23 @@ function mount(settings: RestaurantSettingsResponse) {
   vi.mocked(api.get).mockResolvedValue(settings);
   render(<QueryClientProvider client={client}><RestaurantSettingsSection /></QueryClientProvider>);
 }
-const cancun: RestaurantSettingsResponse = { name: "Tacos", slug: "tacos", timezone: "America/Cancun" };
+const cancun: RestaurantSettingsResponse = {
+  name: "Tacos",
+  slug: "tacos",
+  timezone: "America/Cancun",
+  brandHue: 34,
+  brandChroma: 0.13,
+  brandHueDark: 45,
+  brandChromaDark: 0.14,
+  themeMode: "light",
+  displayFont: "serif",
+  menuLayout: "grid",
+  cornerRadius: "classic",
+  surfaceMood: "neutral",
+  slogan: null,
+  logoUrl: null,
+  bannerUrl: null,
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
