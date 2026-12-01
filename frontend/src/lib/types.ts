@@ -826,3 +826,24 @@ export interface PublicStatusResponse {
     days: Array<{ date: string; availability: number | null; p95Ms: number | null }>;
   };
 }
+
+/**
+ * GET /api/v1/analytics/insights (solo ADMIN): pronostico de la proxima semana,
+ * horas pico y alertas. Calculado en el servidor con datos del propio
+ * restaurante; nada sale a servicios externos.
+ */
+export interface AnalyticsInsights {
+  generatedAt: string;
+  forecast: {
+    available: boolean;
+    reason: string | null;
+    days: Array<{ date: string; weekday: string; expected: number; low: number; high: number }>;
+    expectedWeekTotal: number;
+    /** Dias atipicos (mas de 3 veces su mediana) que no entraron al promedio. */
+    excludedOutliers: number;
+  };
+  peakHours: Array<{ hour: number; averageSales: number }>;
+  alerts: Array<{ severity: "WARNING" | "INFO" | "GOOD"; title: string; detail: string }>;
+  /** Dias con mas de 3 veces la mediana de ventas; no cuentan para horas pico ni tendencias. */
+  atypicalDays: number;
+}

@@ -104,6 +104,8 @@ export const endpoints = {
   analytics: {
     /** GET; acepta los query params opcionales `from`/`to` (fechas ISO). Default: ultimos 7 dias. */
     summary: () => "/api/v1/analytics",
+    /** GET: pronostico de la proxima semana, horas pico y alertas (modelo local). */
+    insights: () => "/api/v1/analytics/insights",
   },
   inventory: {
     items: () => "/api/v1/inventory/items",

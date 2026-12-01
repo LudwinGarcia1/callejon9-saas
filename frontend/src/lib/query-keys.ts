@@ -78,6 +78,7 @@ export const queryKeys = {
     all: () => ["analytics"] as const,
     /** Igual criterio que `sales.history`: el rango es parte de la clave. */
     summary: (from: string, to: string) => ["analytics", { from, to }] as const,
+    insights: () => ["analytics", "insights"] as const,
   },
   inventory: {
     /** Mismo criterio que {@link products.all}: la pantalla pide

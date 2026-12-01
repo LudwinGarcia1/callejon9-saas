@@ -157,6 +157,30 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/analytics/insights",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN"
+    ],
+    "reason": "Pronostico y alertas del restaurante; solo ADMIN, RLS acota al tenant de la sesion"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/analytics/insights",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN"
+    ],
+    "reason": "Pronostico y alertas del restaurante; solo ADMIN, RLS acota al tenant de la sesion"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/analytics",
     "params": [],
     "headers": [],

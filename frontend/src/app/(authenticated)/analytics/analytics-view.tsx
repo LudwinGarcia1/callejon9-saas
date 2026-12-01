@@ -18,6 +18,7 @@ import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
 import type { AnalyticsResponse } from "@/lib/types";
 import styles from "./analytics.module.css";
+import { InsightsPanel } from "./insights-panel";
 
 /**
  * Pantalla de analitica: Pareto de productos, ventas por dia y mezcla de
@@ -66,10 +67,12 @@ export function AnalyticsView() {
   return (
     <ScreenShell
       title="Analítica"
-      subtitle="Pareto de productos, ventas por día y mezcla de métodos de pago del rango seleccionado."
+      subtitle="Pronóstico de la semana, alertas, Pareto de productos, ventas por día y mezcla de métodos de pago."
       className={styles.scope}
       contentClassName="flex flex-col gap-6"
     >
+      <InsightsPanel />
+
       <Card>
         <CardHeader>
           <CardTitle>Rango de fechas</CardTitle>

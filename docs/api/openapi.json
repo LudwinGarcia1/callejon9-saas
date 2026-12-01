@@ -35,6 +35,21 @@
         },
         "type" : "object"
       },
+      "Alert" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "enum" : [ "WARNING", "INFO", "GOOD" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AnalyticsResponse" : {
         "properties" : {
           "pareto" : {
@@ -494,6 +509,55 @@
         },
         "type" : "object"
       },
+      "Forecast" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastDay"
+            },
+            "type" : "array"
+          },
+          "excludedOutliers" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "expectedWeekTotal" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ForecastDay" : {
+        "properties" : {
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "expected" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "high" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "low" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "weekday" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "History" : {
         "properties" : {
           "availability90d" : {
@@ -516,6 +580,34 @@
           "sloPercent" : {
             "format" : "double",
             "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "Insights" : {
+        "properties" : {
+          "alerts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Alert"
+            },
+            "type" : "array"
+          },
+          "atypicalDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "forecast" : {
+            "$ref" : "#/components/schemas/Forecast"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "peakHours" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PeakHour"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -1196,6 +1288,19 @@
           },
           "ticketFolio" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PeakHour" : {
+        "properties" : {
+          "averageSales" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "hour" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -2273,6 +2378,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AnalyticsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "analytics-controller" ]
+      }
+    },
+    "/api/v1/analytics/insights" : {
+      "get" : {
+        "operationId" : "insights",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Insights"
                 }
               }
             },
