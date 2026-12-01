@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScreenMetric, ScreenShell } from "@/components/layout/screen-shell";
 import { Money } from "@/components/shared/money";
 import { QueryState } from "@/components/shared/query-state";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -97,41 +98,25 @@ export function InventoryView() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold">Inventario</h1>
-        <p className="text-sm text-muted-foreground">
-          Insumos, entradas, salidas, mermas y ajustes por conteo fisico.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardDescription>Insumos</CardDescription>
-            <CardTitle className="text-2xl">
-              {itemsQuery.isLoading ? "…" : items.length}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>En alerta</CardDescription>
-            <CardTitle className="text-2xl">
-              {itemsQuery.isLoading ? "…" : alertCount}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardDescription>Valor del inventario</CardDescription>
-            <CardTitle className="text-2xl">
-              {itemsQuery.isLoading ? "…" : <Money amount={inventoryValue} />}
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-
+    <ScreenShell
+      title="Inventario"
+      subtitle="Insumos, entradas, salidas, mermas y ajustes por conteo físico."
+      actions={
+        <>
+          <ScreenMetric label="Insumos" value={itemsQuery.isLoading ? "—" : items.length} />
+          <ScreenMetric
+            label="En alerta"
+            value={itemsQuery.isLoading ? "—" : alertCount}
+            accent={alertCount > 0}
+          />
+          <ScreenMetric
+            label="Valor del inventario"
+            value={itemsQuery.isLoading ? "—" : <Money amount={inventoryValue} />}
+          />
+        </>
+      }
+      contentClassName="flex flex-col gap-6"
+    >
       <Tabs defaultValue="items">
         <TabsList>
           <TabsTrigger value="items">Insumos</TabsTrigger>
@@ -152,8 +137,8 @@ export function InventoryView() {
                 isEmpty={items.length === 0}
                 emptyMessage={
                   canManageCatalog
-                    ? "Todavia no hay insumos. Crea el primero con el boton de arriba."
-                    : "Todavia no hay insumos. Pide a un administrador que los de de alta."
+                    ? "Todavía no hay insumos. Crea el primero con el botón de arriba."
+                    : "Todavía no hay insumos. Pide a un administrador que los dé de alta."
                 }
               >
                 <Table>
@@ -165,7 +150,7 @@ export function InventoryView() {
                           si la celda alinea por el mismo borde. */}
                       <TableHead className="text-right">Stock</TableHead>
                       <TableHead>Nivel</TableHead>
-                      <TableHead className="text-right">Minimo</TableHead>
+                      <TableHead className="text-right">Mínimo</TableHead>
                       <TableHead className="text-right">Costo</TableHead>
                       {canManageCatalog && <TableHead>Alta</TableHead>}
                       <TableHead />
@@ -182,21 +167,21 @@ export function InventoryView() {
                           className={cn(item.level === "NEGATIVE" && "bg-destructive/10")}
                         >
                           <TableCell>{item.name}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right font-mono text-[13px] tabular-nums">
                             {item.stock} {item.unit}
                           </TableCell>
                           <TableCell>
                             <StatusBadge kind="stock" status={item.level} />
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right font-mono text-[13px] tabular-nums">
                             {item.minStock > 0 ? `${item.minStock} ${item.unit}` : "—"}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right font-mono text-[13px] tabular-nums">
                             <Money amount={item.unitCost} />
                           </TableCell>
                           {canManageCatalog && (
                             <TableCell>
-                              <Badge variant={item.active ? "secondary" : "outline"}>
+                              <Badge data-tone={item.active ? "green" : "neutral"}>
                                 {item.active ? "Activo" : "Inactivo"}
                               </Badge>
                             </TableCell>
@@ -279,7 +264,7 @@ export function InventoryView() {
           }
         }}
       />
-    </div>
+    </ScreenShell>
   );
 }
 
@@ -377,7 +362,7 @@ function MovementsPanel({ items }: MovementsPanelProps) {
                   <TableHead>Fecha</TableHead>
                   <TableHead>Insumo</TableHead>
                   <TableHead>Tipo</TableHead>
-                  <TableHead>Cantidad</TableHead>
+                  <TableHead className="text-right">Cantidad</TableHead>
                   <TableHead>Motivo</TableHead>
                   <TableHead>Registro</TableHead>
                 </TableRow>
@@ -385,7 +370,7 @@ function MovementsPanel({ items }: MovementsPanelProps) {
               <TableBody>
                 {movements.map((movement) => (
                   <TableRow key={movement.id}>
-                    <TableCell>
+                    <TableCell className="font-mono text-[13px] tabular-nums">
                       {formatShortDate(movement.createdAt)} {formatShortTime(movement.createdAt)}
                     </TableCell>
                     <TableCell>{movement.itemName}</TableCell>
@@ -394,6 +379,7 @@ function MovementsPanel({ items }: MovementsPanelProps) {
                     </TableCell>
                     <TableCell
                       className={cn(
+                        "text-right font-mono text-[13px] tabular-nums",
                         movement.signedQuantity < 0 ? "text-destructive" : "text-foreground",
                       )}
                     >
