@@ -61,8 +61,12 @@ export default async function RootLayout({
     // Las variables de fuente van en <html>, no en <body>: `globals.css`
     // declara `--font-display-family` sobre `:root` a partir de ellas, y una
     // custom property solo puede resolver otra que exista en el mismo elemento.
+    // suppressHydrationWarning solo cubre los atributos de <html>: el layout
+    // autenticado le pone la clase `dark` en el cliente, y extensiones como
+    // Dark Reader le agregan sus propios atributos antes de que React hidrate.
     <html
       lang="es"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${
         instrumentSerif.variable
       } ${spaceGrotesk.variable}${

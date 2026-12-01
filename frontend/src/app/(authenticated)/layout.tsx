@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
 import { PageAccess } from "@/components/layout/page-access";
+import { usePrefersDark } from "@/hooks/use-prefers-dark";
 import { ThemePreferenceContext } from "@/hooks/use-theme-preference";
 import { useSession } from "@/hooks/use-session";
 import { identityStyle, resolveIdentity } from "@/lib/tenant-theme";
 import {
+  autoThemeMode,
   readStoredPreference,
   resolveThemeMode,
   storePreference,
@@ -64,11 +66,12 @@ export default function AuthenticatedLayout({
     storePreference(next);
   }, []);
 
-  const systemDefault: "light" | "dark" =
-    DARK_BY_DEFAULT_ROUTES.some((route) => pathname.startsWith(route)) ||
-    identity.mode === "dark"
-      ? "dark"
-      : "light";
+  const prefersDark = usePrefersDark();
+  const systemDefault = autoThemeMode({
+    prefersDark,
+    darkStation: DARK_BY_DEFAULT_ROUTES.some((route) => pathname.startsWith(route)),
+    restaurantDark: identity.mode === "dark",
+  });
   const resolved = resolveThemeMode(preference, systemDefault);
   const isDark = resolved === "dark";
 

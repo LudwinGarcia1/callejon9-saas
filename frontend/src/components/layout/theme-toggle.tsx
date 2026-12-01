@@ -13,8 +13,9 @@ const ICONS: Record<ThemePreference, typeof SunIcon> = {
 };
 
 /**
- * Selector de modo. `Auto` deja decidir al sistema —el modo del restaurante,
- * con caja y cocina en oscuro—; las otras dos lo fijan para este navegador.
+ * Selector de modo. `Auto` deja decidir al sistema: oscuro si lo pide el
+ * sistema operativo, en caja y cocina, o si el restaurante eligio oscuro (ver
+ * `autoThemeMode`). Las otras dos lo fijan para este navegador.
  *
  * `compact` deja solo los iconos, para el header horizontal de tablet donde no
  * hay ancho para las tres etiquetas.
