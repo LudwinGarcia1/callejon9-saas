@@ -809,3 +809,20 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   KITCHEN: "Cocina",
   CASHIER: "Cajero",
 };
+
+/** GET /api/v1/public/status: estado publico de la plataforma (solo agregados). */
+export type PublicServiceStatus = "OPERATIONAL" | "DEGRADED" | "OUTAGE";
+
+export interface PublicStatusResponse {
+  overall: PublicServiceStatus;
+  checkedAt: string;
+  components: Array<{ name: string; status: PublicServiceStatus; detail: string }>;
+  history: {
+    available: boolean;
+    sloPercent: number;
+    availability90d: number | null;
+    availabilityLast24h: number | null;
+    /** `availability` y `p95Ms` son null en un dia sin trafico. */
+    days: Array<{ date: string; availability: number | null; p95Ms: number | null }>;
+  };
+}

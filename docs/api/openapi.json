@@ -291,6 +291,21 @@
         "required" : [ "countedCash" ],
         "type" : "object"
       },
+      "Component" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "OPERATIONAL", "DEGRADED", "OUTAGE" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CreateCategoryRequest" : {
         "properties" : {
           "name" : {
@@ -440,6 +455,23 @@
         "required" : [ "role" ],
         "type" : "object"
       },
+      "Day" : {
+        "properties" : {
+          "availability" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "p95Ms" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "EndpointRow" : {
         "properties" : {
           "component" : {
@@ -456,6 +488,32 @@
             "type" : "string"
           },
           "p95Ms" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "History" : {
+        "properties" : {
+          "availability90d" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "availabilityLast24h" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "available" : {
+            "type" : "boolean"
+          },
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Day"
+            },
+            "type" : "array"
+          },
+          "sloPercent" : {
             "format" : "double",
             "type" : "number"
           }
@@ -1361,6 +1419,28 @@
               "type" : "integer"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicStatus" : {
+        "properties" : {
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "components" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Component"
+            },
+            "type" : "array"
+          },
+          "history" : {
+            "$ref" : "#/components/schemas/History"
+          },
+          "overall" : {
+            "enum" : [ "OPERATIONAL", "DEGRADED", "OUTAGE" ],
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -3653,6 +3733,24 @@
           }
         },
         "tags" : [ "product-controller" ]
+      }
+    },
+    "/api/v1/public/status" : {
+      "get" : {
+        "operationId" : "status",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-status-controller" ]
       }
     },
     "/api/v1/public/{slug}/catalog" : {

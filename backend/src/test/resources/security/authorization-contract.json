@@ -1047,6 +1047,40 @@
     "reason": "Acceso publico exacto: seguimiento del pedido del comensal por token aleatorio; sin precios ni personal, RLS acota al tenant del slug"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/public/status",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: pagina de estado; solo disponibilidad y latencia agregadas por dia, sin datos de restaurantes"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/public/status",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: pagina de estado; solo disponibilidad y latencia agregadas por dia, sin datos de restaurantes"
+  },
+  {
     "method": "HEAD",
     "path": "/api/v1/public/{slug}/catalog",
     "params": [],
