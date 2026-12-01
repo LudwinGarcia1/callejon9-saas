@@ -1,5 +1,6 @@
 package com.callejon9.analytics.repository;
 
+import com.callejon9.analytics.web.dto.CategoryRevenueAggregate;
 import com.callejon9.analytics.web.dto.PaymentMixAggregate;
 import com.callejon9.analytics.web.dto.ProductRevenueAggregate;
 import com.callejon9.analytics.web.dto.TopProductRow;
@@ -109,4 +110,58 @@ public interface AnalyticsRepository extends JpaRepository<Sale, UUID> {
             """, nativeQuery = true)
     List<DailySalesProjection> dailySales(
             @Param("from") Instant from, @Param("to") Instant to, @Param("timezone") String timezone);
+
+    /** Totales de ventas completadas, ingresos y propinas en un periodo. */
+    @Query(value = """
+            select count(*) as cnt,
+                   coalesce(sum(s.total), 0) as total,
+                   coalesce(sum(s.tip), 0) as tips
+            from sales s
+            where s.status = 'COMPLETED'
+              and s.created_at >= :from
+              and s.created_at < :to
+            """, nativeQuery = true)
+    PeriodTotalsProjection periodTotals(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** Ventas completadas agrupadas por hora del dia (0-23) en la zona horaria del negocio. */
+    @Query(value = """
+            select extract(hour from (s.created_at at time zone cast(:timezone as text)))::int as hour,
+                   count(*) as cnt,
+                   coalesce(sum(s.total), 0) as total
+            from sales s
+            where s.status = 'COMPLETED'
+              and s.created_at >= :from
+              and s.created_at < :to
+            group by 1
+            order by 1
+            """, nativeQuery = true)
+    List<HourlySalesProjection> hourlySales(
+            @Param("from") Instant from, @Param("to") Instant to, @Param("timezone") String timezone);
+
+    /** Total de unidades (platillos y bebidas) vendidas en cuentas completadas del rango. */
+    @Query("""
+            select coalesce(sum(oi.quantity), 0)
+            from Sale s
+            join com.callejon9.order.domain.OrderItem oi on oi.orderId = s.orderId
+            where s.status = com.callejon9.sale.domain.SaleStatus.COMPLETED
+              and s.createdAt >= :from and s.createdAt < :to
+            """)
+    Long totalUnitsSold(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** Ingresos y unidades vendidas agrupados por categoria del menu. */
+    @Query("""
+            select new com.callejon9.analytics.web.dto.CategoryRevenueAggregate(
+                coalesce(c.name, 'Sin categoría'),
+                sum(oi.quantity),
+                sum(oi.unitPrice * oi.quantity))
+            from Sale s
+            join com.callejon9.order.domain.OrderItem oi on oi.orderId = s.orderId
+            left join com.callejon9.catalog.domain.Product p on p.id = oi.productId
+            left join com.callejon9.catalog.domain.Category c on c.id = p.categoryId
+            where s.status = com.callejon9.sale.domain.SaleStatus.COMPLETED
+              and s.createdAt >= :from and s.createdAt < :to
+            group by coalesce(c.name, 'Sin categoría')
+            order by sum(oi.unitPrice * oi.quantity) desc
+            """)
+    List<CategoryRevenueAggregate> categoryRevenue(@Param("from") Instant from, @Param("to") Instant to);
 }

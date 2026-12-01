@@ -13,5 +13,8 @@ public record AnalyticsResponse(
         List<ParetoRow> pareto,
         List<SalesByDayRow> salesByDay,
         List<PaymentMixRow> paymentMix,
-        List<TopProductRow> topProducts) {
+        List<TopProductRow> topProducts,
+        AnalyticsSummary summary,
+        List<SalesByHourRow> salesByHour,
+        List<CategoryRevenueRow> categoryBreakdown) {
 }

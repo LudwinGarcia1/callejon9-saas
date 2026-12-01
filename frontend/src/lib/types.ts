@@ -563,6 +563,36 @@ export interface TopProductRow {
   revenue: number;
 }
 
+/** Resumen ejecutivo con comparativa automatica contra el periodo anterior. */
+export interface AnalyticsSummary {
+  totalRevenue: number;
+  previousRevenue: number;
+  revenueChangePercent: number | null;
+  totalTips: number;
+  salesCount: number;
+  previousSalesCount: number;
+  salesCountChangePercent: number | null;
+  averageTicket: number;
+  previousAverageTicket: number;
+  averageTicketChangePercent: number | null;
+  totalUnitsSold: number;
+}
+
+/** Ventas agrupadas por hora del dia (0-23) en la zona horaria del negocio. */
+export interface SalesByHourRow {
+  hour: number;
+  total: number;
+  count: number;
+}
+
+/** Participacion de ingresos y unidades por categoria del menu. */
+export interface CategoryRevenueRow {
+  categoryName: string;
+  units: number;
+  revenue: number;
+  share: number;
+}
+
 /** GET /api/v1/analytics — verificado contra AnalyticsResponse. */
 export interface AnalyticsResponse {
   pareto: ParetoRow[];
@@ -570,6 +600,12 @@ export interface AnalyticsResponse {
   paymentMix: PaymentMixRow[];
   /** Hasta cinco productos con mas unidades vendidas del rango. */
   topProducts: TopProductRow[];
+  /** KPIs agregados del periodo y comparativa vs periodo anterior. */
+  summary?: AnalyticsSummary;
+  /** Distribucion de ventas por hora del dia (0-23). */
+  salesByHour?: SalesByHourRow[];
+  /** Desglose de ingresos y unidades por categoria del menu. */
+  categoryBreakdown?: CategoryRevenueRow[];
 }
 
 /** GET /api/v1/inventory/items — verificado contra InventoryItemResponse. */

@@ -2,12 +2,18 @@ package com.callejon9.analytics.service;
 
 import com.callejon9.analytics.repository.AnalyticsRepository;
 import com.callejon9.analytics.repository.DailySalesProjection;
+import com.callejon9.analytics.repository.HourlySalesProjection;
+import com.callejon9.analytics.repository.PeriodTotalsProjection;
 import com.callejon9.analytics.web.dto.AnalyticsResponse;
+import com.callejon9.analytics.web.dto.AnalyticsSummary;
+import com.callejon9.analytics.web.dto.CategoryRevenueAggregate;
+import com.callejon9.analytics.web.dto.CategoryRevenueRow;
 import com.callejon9.analytics.web.dto.PaymentMixAggregate;
 import com.callejon9.analytics.web.dto.PaymentMixRow;
 import com.callejon9.analytics.web.dto.ParetoRow;
 import com.callejon9.analytics.web.dto.ProductRevenueAggregate;
 import com.callejon9.analytics.web.dto.SalesByDayRow;
+import com.callejon9.analytics.web.dto.SalesByHourRow;
 import com.callejon9.analytics.web.dto.TopProductRow;
 import com.callejon9.shared.time.BusinessCalendar;
 import com.callejon9.shared.time.InstantRange;
@@ -16,6 +22,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -64,11 +71,19 @@ public class AnalyticsService {
 
         InstantRange range = calendar.toInstantRange(effectiveFrom, effectiveTo);
 
+        long spanDays = Math.max(1L, ChronoUnit.DAYS.between(effectiveFrom, effectiveTo) + 1L);
+        LocalDate previousTo = effectiveFrom.minusDays(1);
+        LocalDate previousFrom = previousTo.minusDays(spanDays - 1L);
+        InstantRange previousRange = calendar.toInstantRange(previousFrom, previousTo);
+
         return new AnalyticsResponse(
                 buildPareto(range),
                 buildSalesByDay(range, effectiveFrom, effectiveTo, calendar.zone()),
                 buildPaymentMix(range),
-                buildTopProducts(range));
+                buildTopProducts(range),
+                buildSummary(range, previousRange),
+                buildSalesByHour(range, calendar.zone()),
+                buildCategoryBreakdown(range));
     }
 
     /** Los {@value #TOP_SELLERS_LIMIT} productos con mas unidades vendidas del rango. */
@@ -170,5 +185,96 @@ public class AnalyticsService {
             result.add(new PaymentMixRow(aggregate.method(), aggregate.count(), aggregate.total(), share));
         }
         return result;
+    }
+
+    private AnalyticsSummary buildSummary(InstantRange currentRange, InstantRange previousRange) {
+        PeriodTotalsProjection current = analyticsRepository.periodTotals(currentRange.start(), currentRange.endExclusive());
+        PeriodTotalsProjection previous = analyticsRepository.periodTotals(previousRange.start(), previousRange.endExclusive());
+
+        BigDecimal totalRevenue = safeAmount(current != null ? current.getTotal() : null);
+        BigDecimal previousRevenue = safeAmount(previous != null ? previous.getTotal() : null);
+        BigDecimal totalTips = safeAmount(current != null ? current.getTips() : null);
+        long salesCount = current != null && current.getCnt() != null ? current.getCnt() : 0L;
+        long previousSalesCount = previous != null && previous.getCnt() != null ? previous.getCnt() : 0L;
+
+        BigDecimal averageTicket = salesCount > 0
+                ? totalRevenue.divide(BigDecimal.valueOf(salesCount), SHARE_SCALE, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(SHARE_SCALE, RoundingMode.UNNECESSARY);
+        BigDecimal previousAverageTicket = previousSalesCount > 0
+                ? previousRevenue.divide(BigDecimal.valueOf(previousSalesCount), SHARE_SCALE, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(SHARE_SCALE, RoundingMode.UNNECESSARY);
+
+        Long units = analyticsRepository.totalUnitsSold(currentRange.start(), currentRange.endExclusive());
+        long totalUnitsSold = units != null ? units : 0L;
+
+        return new AnalyticsSummary(
+                totalRevenue,
+                previousRevenue,
+                percentChange(totalRevenue, previousRevenue),
+                totalTips,
+                salesCount,
+                previousSalesCount,
+                percentChange(BigDecimal.valueOf(salesCount), BigDecimal.valueOf(previousSalesCount)),
+                averageTicket,
+                previousAverageTicket,
+                percentChange(averageTicket, previousAverageTicket),
+                totalUnitsSold);
+    }
+
+    /** 24 renglones (0-23h) en la zona horaria del negocio, rellenando horas sin venta con cero. */
+    private List<SalesByHourRow> buildSalesByHour(InstantRange range, ZoneId zone) {
+        List<HourlySalesProjection> rows = analyticsRepository.hourlySales(range.start(), range.endExclusive(), zone.getId());
+        Map<Integer, HourlySalesProjection> byHour = new HashMap<>();
+        if (rows != null) {
+            for (HourlySalesProjection row : rows) {
+                if (row.getHour() != null) {
+                    byHour.put(row.getHour(), row);
+                }
+            }
+        }
+        List<SalesByHourRow> result = new ArrayList<>(24);
+        for (int hour = 0; hour < 24; hour++) {
+            HourlySalesProjection row = byHour.get(hour);
+            BigDecimal total = row != null && row.getTotal() != null
+                    ? row.getTotal()
+                    : BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+            long count = row != null && row.getCnt() != null ? row.getCnt() : 0L;
+            result.add(new SalesByHourRow(hour, total, count));
+        }
+        return result;
+    }
+
+    private List<CategoryRevenueRow> buildCategoryBreakdown(InstantRange range) {
+        List<CategoryRevenueAggregate> aggregates =
+                analyticsRepository.categoryRevenue(range.start(), range.endExclusive());
+        if (aggregates == null || aggregates.isEmpty()) {
+            return List.of();
+        }
+        BigDecimal grandTotal = aggregates.stream()
+                .map(CategoryRevenueAggregate::revenue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        List<CategoryRevenueRow> result = new ArrayList<>(aggregates.size());
+        for (CategoryRevenueAggregate agg : aggregates) {
+            BigDecimal share = grandTotal.signum() == 0
+                    ? BigDecimal.ZERO.setScale(SHARE_SCALE, RoundingMode.UNNECESSARY)
+                    : agg.revenue().multiply(HUNDRED).divide(grandTotal, SHARE_SCALE, RoundingMode.HALF_UP);
+            result.add(new CategoryRevenueRow(agg.categoryName(), agg.units(), agg.revenue(), share));
+        }
+        return result;
+    }
+
+    private BigDecimal safeAmount(BigDecimal value) {
+        return value != null ? value.setScale(SHARE_SCALE, RoundingMode.HALF_UP) : BigDecimal.ZERO.setScale(SHARE_SCALE, RoundingMode.UNNECESSARY);
+    }
+
+    /** Variacion porcentual contra el periodo anterior; null si el periodo previo no tuvo actividad. */
+    private BigDecimal percentChange(BigDecimal current, BigDecimal previous) {
+        if (previous == null || previous.signum() == 0) {
+            return null;
+        }
+        return current.subtract(previous)
+                .multiply(HUNDRED)
+                .divide(previous, 1, RoundingMode.HALF_UP);
     }
 }

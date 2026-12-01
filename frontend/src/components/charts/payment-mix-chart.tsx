@@ -11,157 +11,224 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ChartEmpty } from "./chart-empty";
-import { ChartTooltip } from "./chart-tooltip";
 import { formatCurrency } from "@/lib/format";
-import { PAYMENT_METHOD_LABELS, type PaymentMixRow } from "@/lib/types";
-
-const VB_WIDTH = 640;
-const ROW_HEIGHT = 40;
-const MARGIN = { top: 12, right: 84, bottom: 12, left: 120 };
-const PLOT_WIDTH = VB_WIDTH - MARGIN.left - MARGIN.right;
+import { PAYMENT_METHOD_LABELS, type PaymentMethod, type PaymentMixRow } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface PaymentMixChartProps {
   data: PaymentMixRow[];
 }
 
-/** Mezcla de metodos de pago: barras horizontales, un solo matiz, con etiqueta directa -- nunca un pastel. */
+const METHOD_COLORS: Record<PaymentMethod, string> = {
+  CASH: "var(--series-3, #10b981)",
+  CARD: "var(--series-1, #2a78d6)",
+  TRANSFER: "var(--series-4, #6366f1)",
+  MERCADOPAGO: "#009ee3",
+  MIXED: "var(--series-2, #f59e0b)",
+};
+
+const RADIUS = 62;
+const STROKE = 20;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+/**
+ * Mezcla de metodos de pago: anillo Donut interactivo con lectura dinamica central
+ * y desglose proporcional por metodo.
+ */
 export function PaymentMixChart({ data }: PaymentMixChartProps) {
   const [hovered, setHovered] = useState<number | null>(null);
 
   if (data.length === 0) {
-    return (
-      <ChartEmpty />
-    );
+    return <ChartEmpty />;
   }
 
-  const vbHeight = MARGIN.top + MARGIN.bottom + data.length * ROW_HEIGHT;
-  const maxTotal = Math.max(...data.map((row) => row.total), 1);
-  const xFor = (value: number) => MARGIN.left + (value / (maxTotal * 1.15)) * PLOT_WIDTH;
+  const grandTotal = data.reduce((acc, row) => acc + row.total, 0);
+  const totalCount = data.reduce((acc, row) => acc + row.count, 0);
 
-  // Ancho acotado: ver la nota en pareto-chart.tsx.
+  let accumulatedOffset = 0;
+  const segments = data.map((row, idx) => {
+    const fraction = grandTotal > 0 ? row.total / grandTotal : 0;
+    const dashLength = Math.max(fraction * CIRCUMFERENCE, 0);
+    const offset = accumulatedOffset;
+    accumulatedOffset += dashLength;
+    return {
+      row,
+      idx,
+      color: METHOD_COLORS[row.method] || "var(--series-1)",
+      dashArray: `${Math.max(0, dashLength - (data.length > 1 ? 2.5 : 0))} ${CIRCUMFERENCE}`,
+      dashOffset: -offset,
+    };
+  });
+
+  const activeRow = hovered !== null ? data[hovered] : null;
+
   return (
-    <div className="relative w-full max-w-3xl">
-      <svg
-        viewBox={`0 0 ${VB_WIDTH} ${vbHeight}`}
-        className="w-full"
-        style={{ backgroundColor: "var(--surface)" }}
-        role="img"
-        aria-label="Ingresos por método de pago"
-      >
-        <line
-          x1={MARGIN.left}
-          x2={MARGIN.left}
-          y1={MARGIN.top}
-          y2={vbHeight - MARGIN.bottom}
-          stroke="var(--baseline)"
-          strokeWidth={1}
-        />
-
-        {data.map((row, i) => {
-          const rowTop = MARGIN.top + i * ROW_HEIGHT;
-          const barHeight = ROW_HEIGHT - 8;
-          const barY = rowTop + 4;
-          const barLength = xFor(row.total) - MARGIN.left;
-          const squareOverlayWidth = Math.min(4, barLength);
-          const label = PAYMENT_METHOD_LABELS[row.method];
-
-          return (
-            <g key={row.method}>
-              <rect
-                x={MARGIN.left}
-                y={barY}
-                width={Math.max(barLength, 0)}
-                height={barHeight}
-                rx={4}
-                ry={4}
-                fill="var(--series-1)"
-              />
-              {barLength > 4 && (
-                <rect x={MARGIN.left} y={barY} width={squareOverlayWidth} height={barHeight} fill="var(--series-1)" />
-              )}
-              <text
-                x={MARGIN.left - 10}
-                y={barY + barHeight / 2 + 3}
-                textAnchor="end"
-                fontSize={11}
-                fill="var(--ink-primary)"
-              >
-                {label}
-              </text>
-              <text
-                x={MARGIN.left + barLength + 8}
-                y={barY + barHeight / 2 + 3}
-                fontSize={10}
-                fill="var(--ink-secondary)"
-              >
-                {formatCurrency(row.total)}
-              </text>
-              <rect
-                x={0}
-                y={rowTop}
-                width={VB_WIDTH}
-                height={ROW_HEIGHT}
-                fill="transparent"
+    <div className="flex flex-col items-center gap-5">
+      {/* Anillo Donut interactivo */}
+      <div className="relative flex items-center justify-center">
+        <svg
+          viewBox="0 0 176 176"
+          className="size-44 -rotate-90 overflow-visible"
+          role="img"
+          aria-label="Ingresos por método de pago"
+        >
+          {/* Pista base */}
+          <circle
+            cx="88"
+            cy="88"
+            r={RADIUS}
+            fill="none"
+            stroke="var(--gridline)"
+            strokeWidth={STROKE}
+            opacity={0.4}
+          />
+          {segments.map((seg) => {
+            const isHovered = hovered === seg.idx;
+            const isDimmed = hovered !== null && !isHovered;
+            return (
+              <circle
+                key={seg.row.method}
+                cx="88"
+                cy="88"
+                r={RADIUS}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth={isHovered ? STROKE + 4 : STROKE}
+                strokeDasharray={seg.dashArray}
+                strokeDashoffset={seg.dashOffset}
+                strokeLinecap="butt"
+                className="cursor-pointer transition-all duration-200"
+                style={{ opacity: isDimmed ? 0.35 : 1 }}
                 tabIndex={0}
                 role="button"
-                aria-label={`${label}: ${formatCurrency(row.total)}, ${row.count} pagos, ${row.share.toFixed(1)}% del total`}
-                onMouseEnter={() => setHovered(i)}
+                aria-label={`${PAYMENT_METHOD_LABELS[seg.row.method]}: ${formatCurrency(seg.row.total)}, ${seg.row.count} pagos, ${seg.row.share.toFixed(1)}% del total`}
+                onMouseEnter={() => setHovered(seg.idx)}
                 onMouseLeave={() => setHovered(null)}
-                onFocus={() => setHovered(i)}
+                onFocus={() => setHovered(seg.idx)}
                 onBlur={() => setHovered(null)}
               />
-            </g>
+            );
+          })}
+        </svg>
+
+        {/* Lectura dinamica en el centro del anillo */}
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+          {activeRow ? (
+            <>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                {PAYMENT_METHOD_LABELS[activeRow.method]}
+              </span>
+              <span className="mt-0.5 font-display text-xl font-bold leading-none text-foreground">
+                {activeRow.share.toFixed(1)}%
+              </span>
+              <span className="mt-1 font-mono text-[11px] font-semibold text-brand">
+                {formatCurrency(activeRow.total)}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Total cobrado
+              </span>
+              <span className="mt-0.5 font-mono text-base font-bold leading-tight text-foreground">
+                {formatCurrency(grandTotal)}
+              </span>
+              <span className="mt-0.5 text-[11px] text-muted-foreground">
+                {totalCount} {totalCount === 1 ? "pago" : "pagos"}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Lista interactiva sincronizada con el Donut */}
+      <div className="w-full space-y-2">
+        {data.map((row, idx) => {
+          const isHovered = hovered === idx;
+          const color = METHOD_COLORS[row.method] || "var(--series-1)";
+          return (
+            <button
+              key={row.method}
+              type="button"
+              onMouseEnter={() => setHovered(idx)}
+              onMouseLeave={() => setHovered(null)}
+              onFocus={() => setHovered(idx)}
+              onBlur={() => setHovered(null)}
+              className={cn(
+                "w-full rounded-xl border p-2.5 text-left transition-all",
+                isHovered
+                  ? "border-brand/50 bg-brand/5 shadow-xs"
+                  : "border-border/70 bg-muted/20 hover:bg-muted/40",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span className="font-semibold text-foreground truncate">
+                    {PAYMENT_METHOD_LABELS[row.method]}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    ({row.count})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono font-semibold text-foreground">
+                    {formatCurrency(row.total)}
+                  </span>
+                  <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+                    {row.share.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${Math.min(100, row.share)}%`, backgroundColor: color }}
+                />
+              </div>
+            </button>
           );
         })}
-      </svg>
-
-      {hovered !== null && (
-        <ChartTooltip
-          xPercent={(xFor(data[hovered].total) / VB_WIDTH) * 100}
-          yPercent={((MARGIN.top + hovered * ROW_HEIGHT + ROW_HEIGHT / 2) / vbHeight) * 100}
-          visible
-        >
-          <p className="font-medium" style={{ color: "var(--ink-primary)" }}>
-            {PAYMENT_METHOD_LABELS[data[hovered].method]}
-          </p>
-          <p style={{ color: "var(--ink-secondary)" }}>
-            {formatCurrency(data[hovered].total)} · {data[hovered].count}{" "}
-            {data[hovered].count === 1 ? "pago" : "pagos"} · {data[hovered].share.toFixed(1)}%
-          </p>
-        </ChartTooltip>
-      )}
+      </div>
     </div>
   );
 }
 
 export function PaymentMixTable({ data }: PaymentMixChartProps) {
   if (data.length === 0) {
-    return (
-      <ChartEmpty />
-    );
+    return <ChartEmpty />;
   }
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Metodo</TableHead>
-          <TableHead>Pagos</TableHead>
-          <TableHead>Total</TableHead>
-          <TableHead>% del total</TableHead>
+          <TableHead>Método</TableHead>
+          <TableHead className="text-right">Pagos</TableHead>
+          <TableHead className="text-right">Total</TableHead>
+          <TableHead className="text-right">Participación</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {data.map((row) => (
           <TableRow key={row.method}>
-            <TableCell>{PAYMENT_METHOD_LABELS[row.method]}</TableCell>
-            <TableCell className="font-mono text-[13px] tabular-nums">{row.count}</TableCell>
-            <TableCell className="font-mono text-[13px] tabular-nums">
+            <TableCell className="font-medium">
+              <span className="inline-flex items-center gap-2">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: METHOD_COLORS[row.method] || "var(--series-1)" }}
+                />
+                {PAYMENT_METHOD_LABELS[row.method]}
+              </span>
+            </TableCell>
+            <TableCell className="text-right font-mono">{row.count}</TableCell>
+            <TableCell className="text-right font-mono font-semibold">
               {formatCurrency(row.total)}
             </TableCell>
-            <TableCell className="font-mono text-[13px] tabular-nums">
-              {row.share.toFixed(1)}%
-            </TableCell>
+            <TableCell className="text-right font-mono">{row.share.toFixed(1)}%</TableCell>
           </TableRow>
         ))}
       </TableBody>

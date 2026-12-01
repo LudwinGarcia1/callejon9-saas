@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   Table,
@@ -16,13 +16,13 @@ import { ChartTooltip } from "./chart-tooltip";
 import { formatCurrency } from "@/lib/format";
 import type { ParetoRow } from "@/lib/types";
 
-const VB_WIDTH = 640;
-const VB_HEIGHT = 360;
-const MARGIN = { top: 44, right: 16, bottom: 70, left: 40 };
+const VB_WIDTH = 760;
+const VB_HEIGHT = 350;
+const MARGIN = { top: 38, right: 24, bottom: 76, left: 46 };
 const PLOT_WIDTH = VB_WIDTH - MARGIN.left - MARGIN.right;
 const PLOT_HEIGHT = VB_HEIGHT - MARGIN.top - MARGIN.bottom;
 const REFERENCE_LINE = 80;
-const Y_TICKS = [0, 20, 40, 60, 100];
+const Y_TICKS = [0, 20, 40, 60, 80, 100];
 
 function truncate(label: string, max = 14): string {
   return label.length > max ? `${label.slice(0, max - 1)}…` : label;
@@ -37,98 +37,118 @@ interface ParetoChartProps {
 }
 
 /**
- * Diagrama de Pareto de productos: barras = participacion de ingresos, linea
- * = acumulado. Ambas series son porcentajes sobre el mismo eje 0-100 -- nunca
- * un eje secundario -- con una referencia punteada en 80%.
+ * Determina que productos forman el nucleo vital (Clase A) que acumula hasta
+ * el 80% de ingresos (incluyendo el producto que cruza el umbral del 80%).
+ */
+function computeVitalCutoffIndex(data: ParetoRow[]): number {
+  const firstCrossing = data.findIndex((row) => row.cumulativeShare >= REFERENCE_LINE);
+  return firstCrossing === -1 ? data.length - 1 : firstCrossing;
+}
+
+/**
+ * Diagrama de Pareto 80/20 (CRISP-DM): barras diferenciadas entre productos
+ * vitales (Clase A - color de marca) y complementarios (Clase B), mas curva
+ * acumulada con banda de umbral 80%.
  */
 export function ParetoChart({ data }: ParetoChartProps) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const gradId = useId().replace(/:/g, "");
 
   if (data.length === 0) {
-    return (
-      <ChartEmpty />
-    );
+    return <ChartEmpty />;
   }
 
   const slot = PLOT_WIDTH / data.length;
-  const barWidth = Math.min(slot * 0.7, 40);
+  const barWidth = Math.min(slot * 0.64, 44);
   const plotBottom = MARGIN.top + PLOT_HEIGHT;
+  const vitalCutoff = computeVitalCutoffIndex(data);
 
   const points = data.map((row, i) => ({
     cx: MARGIN.left + slot * i + slot / 2,
     cy: yFor(row.cumulativeShare),
   }));
-  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.cx},${p.cy}`).join(" ");
+  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(" ");
 
   return (
     <div className="flex flex-col gap-3">
-      <ChartLegend
-        items={[
-          { colorVar: "--series-1", label: "Participación de ingresos" },
-          { colorVar: "--series-2", label: "Acumulado" },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ChartLegend
+          items={[
+            { colorVar: "--series-1", label: "Clase A · Vital 80% ingresos" },
+            { colorVar: "--series-1-muted", label: "Clase B · Complementarios" },
+            { colorVar: "--series-2", label: "% Acumulado" },
+          ]}
+        />
+        <span className="rounded-full border border-brand/30 bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+          {vitalCutoff + 1} de {data.length} {data.length === 1 ? "producto genera" : "productos generan"} el{" "}
+          {data[vitalCutoff]?.cumulativeShare.toFixed(0)}% de tus ingresos
+        </span>
+      </div>
 
-      {/*
-        El ancho se acota a proposito. Con `w-full` a secas el SVG se estira a
-        todo el contenedor y, al conservar la relacion de aspecto del viewBox,
-        la altura crecia hasta ~685px: una pantalla entera por grafica y una
-        pagina de 2200px para tres graficas chicas. Acotar el contenedor (y no
-        el SVG) mantiene correcto el calculo de posicion de los tooltips, que
-        se mide contra este mismo elemento.
-      */}
-      <div className="relative w-full max-w-3xl">
+      <div className="relative w-full">
         <svg
           viewBox={`0 0 ${VB_WIDTH} ${VB_HEIGHT}`}
-          className="w-full"
-          style={{ backgroundColor: "var(--surface)" }}
+          className="w-full overflow-visible"
           role="img"
           aria-label="Diagrama de Pareto de productos por ingreso"
         >
-          {Y_TICKS.map((tick) => (
-            <line
-              key={tick}
-              x1={MARGIN.left}
-              x2={MARGIN.left + PLOT_WIDTH}
-              y1={yFor(tick)}
-              y2={yFor(tick)}
-              stroke="var(--gridline)"
-              strokeWidth={1}
-            />
-          ))}
+          <defs>
+            <linearGradient id={`pareto-vital-${gradId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--series-1)" stopOpacity="1" />
+              <stop offset="100%" stopColor="var(--series-1)" stopOpacity="0.65" />
+            </linearGradient>
+          </defs>
 
-          {/* Referencia 80%: punteada y distinta de las gridlines regulares. */}
-          <line
-            x1={MARGIN.left}
-            x2={MARGIN.left + PLOT_WIDTH}
-            y1={yFor(REFERENCE_LINE)}
-            y2={yFor(REFERENCE_LINE)}
-            stroke="var(--baseline)"
-            strokeWidth={1}
-            strokeDasharray="4 4"
+          {/* Banda sutil de la Zona Vital (0% -> 80%) */}
+          <rect
+            x={MARGIN.left}
+            y={yFor(REFERENCE_LINE)}
+            width={PLOT_WIDTH}
+            height={plotBottom - yFor(REFERENCE_LINE)}
+            fill="var(--series-1-soft)"
+            opacity={0.28}
+            rx={4}
           />
-          <text
-            x={MARGIN.left + PLOT_WIDTH}
-            y={yFor(REFERENCE_LINE) - 5}
-            textAnchor="end"
-            fontSize={10}
-            fill="var(--ink-muted)"
-          >
-            80%
-          </text>
 
           {Y_TICKS.map((tick) => (
-            <text
-              key={tick}
-              x={MARGIN.left - 8}
-              y={yFor(tick) + 3}
-              textAnchor="end"
-              fontSize={9}
-              fill="var(--ink-muted)"
-            >
-              {tick}
-            </text>
+            <g key={tick}>
+              <line
+                x1={MARGIN.left}
+                x2={MARGIN.left + PLOT_WIDTH}
+                y1={yFor(tick)}
+                y2={yFor(tick)}
+                stroke={tick === REFERENCE_LINE ? "var(--series-2)" : "var(--gridline)"}
+                strokeWidth={tick === REFERENCE_LINE ? 1.5 : 1}
+                strokeDasharray={tick === REFERENCE_LINE ? "5 4" : tick === 0 ? undefined : "2 4"}
+                opacity={tick === REFERENCE_LINE ? 0.9 : 1}
+              />
+              <text
+                x={MARGIN.left - 10}
+                y={yFor(tick) + 3}
+                textAnchor="end"
+                fontSize={10}
+                fontWeight={tick === REFERENCE_LINE ? 700 : 400}
+                fill={tick === REFERENCE_LINE ? "var(--series-2)" : "var(--ink-muted)"}
+              >
+                {tick}%
+              </text>
+            </g>
           ))}
+
+          {/* Etiqueta flotante del umbral 80% */}
+          <g transform={`translate(${MARGIN.left + PLOT_WIDTH - 78}, ${yFor(REFERENCE_LINE) - 18})`}>
+            <rect width="78" height="16" rx="8" fill="var(--series-2)" opacity="0.18" />
+            <text
+              x="39"
+              y="11"
+              textAnchor="middle"
+              fontSize={9}
+              fontWeight={700}
+              fill="var(--series-2)"
+            >
+              Umbral 80/20
+            </text>
+          </g>
 
           {/* Eje base (0%). */}
           <line
@@ -140,43 +160,86 @@ export function ParetoChart({ data }: ParetoChartProps) {
             strokeWidth={1}
           />
 
+          {/* Barras de participacion */}
           {data.map((row, i) => {
-            const barHeight = plotBottom - yFor(row.revenueShare);
+            const barHeight = Math.max(0, plotBottom - yFor(row.revenueShare));
             const x = MARGIN.left + slot * i + (slot - barWidth) / 2;
             const y = yFor(row.revenueShare);
-            const squareOverlayHeight = Math.min(4, barHeight);
+            const isVital = i <= vitalCutoff;
+            const isDimmed = hovered !== null && hovered !== i;
+            const fill = isVital ? `url(#pareto-vital-${gradId})` : "var(--series-1-muted)";
+
             return (
-              <g key={row.productName}>
-                <rect x={x} y={y} width={barWidth} height={barHeight} rx={4} ry={4} fill="var(--series-1)" />
-                {barHeight > 4 && (
-                  <rect
-                    x={x}
-                    y={plotBottom - squareOverlayHeight}
-                    width={barWidth}
-                    height={squareOverlayHeight}
-                    fill="var(--series-1)"
-                  />
+              <g
+                key={row.productName}
+                style={{ opacity: isDimmed ? 0.35 : 1, transition: "opacity 160ms ease" }}
+              >
+                <rect x={x} y={y} width={barWidth} height={barHeight} rx={5} ry={5} fill={fill} />
+                {barHeight > 5 && (
+                  <rect x={x} y={plotBottom - 5} width={barWidth} height={5} fill={fill} />
+                )}
+                {row.revenueShare >= 8 && (
+                  <text
+                    x={x + barWidth / 2}
+                    y={Math.max(MARGIN.top + 10, y - 5)}
+                    textAnchor="middle"
+                    fontSize={9}
+                    fontWeight={600}
+                    fill="var(--ink-secondary)"
+                  >
+                    {row.revenueShare.toFixed(0)}%
+                  </text>
                 )}
                 <text
-                  x={MARGIN.left + slot * i + slot / 2}
+                  x={x + barWidth / 2}
                   y={plotBottom + 14}
                   textAnchor="end"
-                  fontSize={9}
-                  fill="var(--ink-muted)"
-                  transform={`rotate(-35 ${MARGIN.left + slot * i + slot / 2} ${plotBottom + 14})`}
+                  fontSize={10}
+                  fontWeight={hovered === i ? 700 : 400}
+                  fill={hovered === i ? "var(--ink-primary)" : "var(--ink-muted)"}
+                  transform={`rotate(-32 ${x + barWidth / 2} ${plotBottom + 14})`}
                 >
                   {truncate(row.productName)}
                 </text>
-                {/* Zona de hover mas grande que la barra visible. */}
+              </g>
+            );
+          })}
+
+          {/* Curva acumulada */}
+          <path
+            d={linePath}
+            fill="none"
+            stroke="var(--series-2)"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {points.map((point, i) => {
+            const isActive = hovered === i;
+            return (
+              <g key={`dot-${data[i].productName}`}>
+                {isActive && (
+                  <circle cx={point.cx} cy={point.cy} r={9} fill="var(--series-2)" opacity={0.25} />
+                )}
+                <circle
+                  cx={point.cx}
+                  cy={point.cy}
+                  r={isActive ? 5 : 3.5}
+                  fill="var(--series-2)"
+                  stroke="var(--card, #fff)"
+                  strokeWidth={2}
+                />
                 <rect
                   x={MARGIN.left + slot * i}
                   y={MARGIN.top}
                   width={slot}
                   height={PLOT_HEIGHT}
                   fill="transparent"
+                  className="cursor-pointer"
                   tabIndex={0}
                   role="button"
-                  aria-label={`${row.productName}: ${formatCurrency(row.revenue)}, ${row.revenueShare.toFixed(1)}% de ingresos, ${row.cumulativeShare.toFixed(1)}% acumulado`}
+                  aria-label={`${data[i].productName}: ${formatCurrency(data[i].revenue)}, ${data[i].revenueShare.toFixed(1)}% del ingreso, ${data[i].cumulativeShare.toFixed(1)}% acumulado`}
                   onMouseEnter={() => setHovered(i)}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(i)}
@@ -185,33 +248,32 @@ export function ParetoChart({ data }: ParetoChartProps) {
               </g>
             );
           })}
-
-          <path d={linePath} fill="none" stroke="var(--series-2)" strokeWidth={2} />
-          {points.map((p, i) => (
-            <circle
-              key={data[i].productName}
-              cx={p.cx}
-              cy={p.cy}
-              r={4}
-              fill="var(--series-2)"
-              stroke="var(--surface)"
-              strokeWidth={2}
-            />
-          ))}
         </svg>
 
         {hovered !== null && (
           <ChartTooltip
-            xPercent={((MARGIN.left + slot * hovered + slot / 2) / VB_WIDTH) * 100}
-            yPercent={(yFor(data[hovered].revenueShare) / VB_HEIGHT) * 100}
+            xPercent={(points[hovered].cx / VB_WIDTH) * 100}
+            yPercent={(points[hovered].cy / VB_HEIGHT) * 100}
             visible
           >
-            <p className="font-medium" style={{ color: "var(--ink-primary)" }}>
-              {data[hovered].productName}
+            <div className="flex items-center gap-1.5">
+              <span
+                className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase"
+                style={{
+                  backgroundColor: hovered <= vitalCutoff ? "var(--series-1-soft)" : "var(--muted)",
+                  color: hovered <= vitalCutoff ? "var(--series-1)" : "var(--ink-secondary)",
+                }}
+              >
+                {hovered <= vitalCutoff ? "Clase A" : "Clase B"}
+              </span>
+              <p className="font-semibold text-foreground">{data[hovered].productName}</p>
+            </div>
+            <p className="mt-1 font-mono text-sm font-bold text-brand">
+              {formatCurrency(data[hovered].revenue)}
             </p>
-            <p style={{ color: "var(--ink-secondary)" }}>{formatCurrency(data[hovered].revenue)}</p>
-            <p style={{ color: "var(--ink-secondary)" }}>
-              {data[hovered].revenueShare.toFixed(1)}% de ingresos · {data[hovered].cumulativeShare.toFixed(1)}% acumulado
+            <p className="text-[11px] text-muted-foreground">
+              Participación: <strong>{data[hovered].revenueShare.toFixed(1)}%</strong> · Acumulado:{" "}
+              <strong>{data[hovered].cumulativeShare.toFixed(1)}%</strong>
             </p>
           </ChartTooltip>
         )}
@@ -220,39 +282,51 @@ export function ParetoChart({ data }: ParetoChartProps) {
   );
 }
 
-/** Tabla equivalente a la grafica: misma informacion, sin depender del color. */
 export function ParetoTable({ data }: ParetoChartProps) {
   if (data.length === 0) {
-    return (
-      <ChartEmpty />
-    );
+    return <ChartEmpty />;
   }
+
+  const vitalCutoff = computeVitalCutoffIndex(data);
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Producto</TableHead>
-          <TableHead>Ingreso</TableHead>
-          <TableHead>% de ingresos</TableHead>
-          <TableHead>% acumulado</TableHead>
+          <TableHead>Clase</TableHead>
+          <TableHead className="text-right">Ingresos</TableHead>
+          <TableHead className="text-right">Participación</TableHead>
+          <TableHead className="text-right">Acumulado</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {data.map((row) => (
-          <TableRow key={row.productName}>
-            <TableCell>{row.productName}</TableCell>
-            <TableCell className="font-mono text-[13px] tabular-nums">
-              {formatCurrency(row.revenue)}
-            </TableCell>
-            <TableCell className="font-mono text-[13px] tabular-nums">
-              {row.revenueShare.toFixed(1)}%
-            </TableCell>
-            <TableCell className="font-mono text-[13px] tabular-nums">
-              {row.cumulativeShare.toFixed(1)}%
-            </TableCell>
-          </TableRow>
-        ))}
+        {data.map((row, idx) => {
+          const isVital = idx <= vitalCutoff;
+          return (
+            <TableRow key={row.productName}>
+              <TableCell className="font-medium">{row.productName}</TableCell>
+              <TableCell>
+                <span
+                  className={
+                    isVital
+                      ? "inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 text-[10px] font-bold text-brand"
+                      : "inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground"
+                  }
+                >
+                  {isVital ? "Vital (A)" : "Secundario (B)"}
+                </span>
+              </TableCell>
+              <TableCell className="text-right font-mono font-semibold">
+                {formatCurrency(row.revenue)}
+              </TableCell>
+              <TableCell className="text-right font-mono">{row.revenueShare.toFixed(1)}%</TableCell>
+              <TableCell className="text-right font-mono text-muted-foreground">
+                {row.cumulativeShare.toFixed(1)}%
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );

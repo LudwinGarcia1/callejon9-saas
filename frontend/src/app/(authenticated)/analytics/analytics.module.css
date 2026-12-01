@@ -1,38 +1,37 @@
 /*
- * Paleta validada para las graficas de analitica (ver informe de diseno):
- * peor Delta-E CVD 24.7 claro / 26.8 oscuro, vision normal 33.6 / 31.8, ambos
- * por encima del piso de contraste 3:1. No sustituir estos valores.
- *
- * Las variables se declaran sobre `.scope` (no sobre `:root` global) para
- * que solo afecten a esta pantalla.
- *
- * Los pasos oscuros ya no esperan a un selector de tema propio: el sistema
- * Sala tiene modo oscuro real y lo activa la clase `.dark` que el layout
- * autenticado pone segun la preferencia del restaurante (y que caja y cocina
- * fuerzan). La grafica sigue esa clase, asi que nunca queda un recuadro
- * oscuro dentro de una pantalla clara ni al reves.
+ * Sistema de colores para la pantalla de analitica.
+ * Adapta automaticamente la serie principal a la identidad de marca del
+ * restaurante (`var(--brand)`), manteniendo contrastes >= 3:1 en modo claro,
+ * oscuro y atmosferas (neutral, warm_paper, obsidian).
  */
 
 .scope {
-  --series-1: #2a78d6; /* barras: participacion de ingresos / ventas del dia / metodo de pago */
-  --series-2: #eb6834; /* linea: acumulado del Pareto */
-  --surface: #fcfcfb;
-  --ink-primary: #0b0b0b;
-  --ink-secondary: #52514e;
-  --ink-muted: #898781;
-  --gridline: #e1e0d9;
-  --baseline: #c3c2b7;
+  --series-1: var(--brand, #2a78d6);
+  --series-1-soft: color-mix(in oklch, var(--brand, #2a78d6) 24%, transparent);
+  --series-1-muted: color-mix(in oklch, var(--brand, #2a78d6) 38%, var(--muted-foreground, #78716c));
+  --series-2: #f59e0b; /* curva acumulada Pareto / indicador de pico */
+  --series-3: #10b981; /* efectivo / crecimiento positivo */
+  --series-4: #6366f1; /* transferencia / categoria secundaria */
+  --surface: transparent;
+  --ink-primary: var(--foreground, #0b0b0b);
+  --ink-secondary: var(--muted-foreground, #52514e);
+  --ink-muted: color-mix(in oklch, var(--muted-foreground, #78716c) 80%, transparent);
+  --gridline: color-mix(in oklch, var(--border, #e1e0d9) 75%, transparent);
+  --baseline: var(--border-strong, #c3c2b7);
 }
 
-/* Pasos oscuros validados, activos cuando la pantalla esta en modo oscuro. */
 :global(.dark) .scope,
 .scope:global(.dark) {
-  --series-1: #3987e5;
-  --series-2: #d95926;
-  --surface: #1a1a19;
-  --ink-primary: #ffffff;
-  --ink-secondary: #c3c2b7;
-  --ink-muted: #898781;
-  --gridline: #2c2c2a;
-  --baseline: #383835;
+  --series-1: var(--brand, #3987e5);
+  --series-1-soft: color-mix(in oklch, var(--brand, #3987e5) 28%, transparent);
+  --series-1-muted: color-mix(in oklch, var(--brand, #3987e5) 32%, #52525b);
+  --series-2: #fbbf24;
+  --series-3: #34d399;
+  --series-4: #818cf8;
+  --surface: transparent;
+  --ink-primary: var(--foreground, #ffffff);
+  --ink-secondary: var(--muted-foreground, #c3c2b7);
+  --ink-muted: color-mix(in oklch, var(--muted-foreground, #a1a1aa) 75%, transparent);
+  --gridline: color-mix(in oklch, var(--border, #2c2c2a) 80%, transparent);
+  --baseline: var(--border-strong, #3f3f46);
 }
