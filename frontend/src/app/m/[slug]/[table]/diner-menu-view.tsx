@@ -228,29 +228,58 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [isPromoDismissed, setIsPromoDismissed] = useState(false);
 
   const identity = useMemo(() => resolveIdentity(catalogMeta ?? slug), [catalogMeta, slug]);
+  const themeStyle = useMemo(() => identityStyle(identity), [identity]);
+
+  const themeStorageKey = `resto_qr_theme_${slug}`;
+  const tenantModeKey = `resto_qr_tenant_mode_${slug}`;
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("resto_qr_theme");
+      const saved = localStorage.getItem(themeStorageKey);
       if (saved === "light" || saved === "dark") {
         setThemeMode(saved);
       }
     } catch {
       // Ignore if localStorage unavailable
     }
-  }, []);
+  }, [themeStorageKey]);
 
   const toggleTheme = () => {
     const next = themeMode === "dark" ? "light" : "dark";
     setThemeMode(next);
     try {
-      localStorage.setItem("resto_qr_theme", next);
+      localStorage.setItem(themeStorageKey, next);
     } catch {
       // Ignore
     }
   };
 
   const isLight = themeMode === "light";
+
+  // Sincroniza todas las variables de identidad en <html> para que los tokens
+  // derivados (--brand, --brand-strong, --font-display-family, radios y modo)
+  // se recalculen de inmediato en todo el documento y portales.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const properties = themeStyle as Record<string, string>;
+
+    for (const [name, value] of Object.entries(properties)) {
+      root.style.setProperty(name, value);
+    }
+    root.classList.toggle("dark", !isLight);
+    root.setAttribute("data-surface-mood", identity.surfaceMood || "neutral");
+    root.setAttribute("data-corner-radius", identity.cornerRadius || "organic");
+
+    return () => {
+      for (const name of Object.keys(properties)) {
+        root.style.removeProperty(name);
+      }
+      root.classList.remove("dark");
+      root.removeAttribute("data-surface-mood");
+      root.removeAttribute("data-corner-radius");
+    };
+  }, [themeStyle, isLight, identity.surfaceMood, identity.cornerRadius]);
 
   // Carga inicial del catálogo desde la API pública
   useEffect(() => {
@@ -264,8 +293,21 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         if (active && data) {
           setCatalogMeta(data);
           if (data.restaurantName) setRestaurantTitle(data.restaurantName);
-          if (data.themeMode && !localStorage.getItem("resto_qr_theme")) {
-            setThemeMode(data.themeMode);
+          if (data.themeMode) {
+            try {
+              const lastTenantMode = localStorage.getItem(tenantModeKey);
+              const userManualMode = localStorage.getItem(themeStorageKey);
+              // Si el restaurante cambió su modo en la web o no hay preferencia manual, aplicamos el del restaurante.
+              if (lastTenantMode !== data.themeMode || !userManualMode) {
+                setThemeMode(data.themeMode);
+                localStorage.setItem(tenantModeKey, data.themeMode);
+                if (lastTenantMode !== data.themeMode) {
+                  localStorage.removeItem(themeStorageKey);
+                }
+              }
+            } catch {
+              setThemeMode(data.themeMode);
+            }
           }
           const catMap = new Map((data.categories || []).map((c) => [c.id, c.name]));
           const mapped: MenuItem[] = (data.products || []).map((p) => ({
@@ -293,7 +335,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     return () => {
       active = false;
     };
-  }, [slug, initialMenuItems]);
+  }, [slug, initialMenuItems, tenantModeKey, themeStorageKey]);
 
   // Sincronización periódica de la comanda activa de la mesa con el backend
   useEffect(() => {
@@ -587,15 +629,20 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
   return (
     <div
-      style={identityStyle(identity)}
+      data-tenant-theme={isLight ? "light" : "dark"}
+      data-surface-mood={mood}
+      data-corner-radius={identity.cornerRadius || "organic"}
+      style={themeStyle}
       className={cn(
         "min-h-screen flex flex-col pb-32 max-w-4xl mx-auto shadow-2xl transition-colors duration-200 selection:bg-brand selection:text-brand-foreground",
+        !isLight && "dark",
         moodClasses.root
       )}
     >
       {/* Portada / Banner si está configurado */}
       {identity.bannerUrl && (
-        <div className="h-32 sm:h-44 w-full overflow-hidden relative border-b border-border/40">
+        <div className="h-36 sm:h-48 w-full overflow-hidden relative border-b border-border/40 shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={identity.bannerUrl}
             alt="Portada"
@@ -604,145 +651,148 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               (e.target as HTMLElement).style.display = "none";
             }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
         </div>
       )}
 
-      {/* BANNER PROMOCIONAL / ANUNCIOS EN VIVO */}
-      {identity.promoBannerText && !isPromoDismissed && (
-        <div
-          role="region"
-          aria-label="Promoción especial"
-          className="relative z-40 px-4 py-2 text-xs flex items-center justify-between font-bold backdrop-blur-md transition-all shadow-xs"
-          style={{
-            backgroundColor: "var(--brand-muted, rgba(234, 88, 12, 0.15))",
-            color: "var(--brand-strong, #ea580c)",
-            borderBottom: "1px solid var(--brand-border, rgba(234, 88, 12, 0.3))",
-          }}
-        >
-          <div className="flex items-center gap-2 truncate">
-            <FlameIcon className="w-4 h-4 text-brand shrink-0 animate-pulse" />
-            <span className="truncate">{identity.promoBannerText}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsPromoDismissed(true)}
-            aria-label="Cerrar banner de promoción"
-            className="p-1 rounded-md opacity-70 hover:opacity-100 transition-opacity ml-2"
-          >
-            <XIcon className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* HEADER HERO SUPERIOR */}
+      {/* HEADER HERO SUPERIOR (Sticky junto con Banner Promocional) */}
       <header
         className={cn(
-          "relative sticky top-0 z-30 backdrop-blur-xl border-b px-4 pt-4 pb-3.5 sm:px-6 transition-colors duration-200",
+          "sticky top-0 z-30 backdrop-blur-xl border-b transition-colors duration-200 overflow-hidden",
           moodClasses.header
         )}
       >
-        {/* Ambient Glow derivado de la marca */}
-        <div
-          className="absolute top-0 right-1/4 w-72 h-36 rounded-full blur-3xl pointer-events-none opacity-20"
-          style={{ backgroundColor: "var(--brand)" }}
-        />
+        {/* BANNER PROMOCIONAL / ANUNCIOS EN VIVO (siempre visible con el color exacto de marca) */}
+        {identity.promoBannerText && !isPromoDismissed && (
+          <div
+            role="region"
+            aria-label="Promoción especial"
+            className="relative z-40 px-4 py-2 text-xs flex items-center justify-between font-bold bg-brand text-brand-foreground shadow-xs"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <FlameIcon className="w-4 h-4 shrink-0 animate-pulse" />
+              <span className="truncate">{identity.promoBannerText}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsPromoDismissed(true)}
+              aria-label="Cerrar banner de promoción"
+              className="p-1 rounded-md opacity-80 hover:opacity-100 transition-opacity ml-2 shrink-0"
+            >
+              <XIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
-        <div className="relative flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Logo o Monograma oficial del restaurante */}
-            {identity.logoUrl ? (
-              <img
-                src={identity.logoUrl}
-                alt={restaurantTitle}
-                className="size-11 sm:size-12 rounded-xl object-contain border bg-white p-1 shadow-sm shrink-0"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <div
-                className="size-11 sm:size-12 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl shadow-sm text-brand-foreground shrink-0 bg-brand"
-                style={{ fontFamily: "var(--font-display-family)" }}
-                aria-hidden
-              >
-                {monogramOf(restaurantTitle)}
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand/15 border border-brand/30 text-[10px] sm:text-xs uppercase font-extrabold tracking-wider text-brand">
-                  <SparklesIcon className="w-2.5 h-2.5" /> RestoHub
-                </span>
-                <span className="text-neutral-500 text-xs">•</span>
-                <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 font-extrabold px-2 py-0.5 text-xs flex items-center gap-1.5 shadow-sm">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Mesa {tableNumber}
-                </Badge>
-              </div>
-              <h1
-                className={cn(
-                  "text-xl sm:text-2xl font-black capitalize tracking-tight leading-tight truncate mt-1",
-                  isLight ? "text-stone-900" : "text-white"
+        <div className="relative px-4 pt-3.5 pb-3.5 sm:px-6">
+          {/* Ambient Glow derivado de la marca */}
+          <div
+            className="absolute top-0 right-1/4 w-72 h-36 rounded-full blur-3xl pointer-events-none opacity-20"
+            style={{ backgroundColor: "var(--brand)" }}
+          />
+
+          {/* FILA PRINCIPAL: Identidad + Acciones rápidas sin encimarse en móvil */}
+          <div className="relative flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center justify-between gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                {/* Logo o Monograma oficial del restaurante */}
+                {identity.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={identity.logoUrl}
+                    alt={restaurantTitle}
+                    style={{ borderRadius: "min(var(--card-radius), 0.75rem)" }}
+                    className="size-11 sm:size-12 object-contain border bg-white p-1 shadow-sm shrink-0"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = "none";
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="size-11 sm:size-12 flex items-center justify-center font-bold text-xl sm:text-2xl shadow-sm text-brand-foreground shrink-0 bg-brand"
+                    style={{
+                      fontFamily: "var(--font-display-family)",
+                      borderRadius: "min(var(--card-radius), 0.75rem)",
+                    }}
+                    aria-hidden
+                  >
+                    {monogramOf(restaurantTitle)}
+                  </div>
                 )}
-                style={{ fontFamily: "var(--font-display-family)" }}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand/15 border border-brand/30 text-[10px] uppercase font-extrabold tracking-wider text-brand shrink-0">
+                      <SparklesIcon className="w-2.5 h-2.5" /> RestoHub
+                    </span>
+                    <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-extrabold px-2 py-0.5 text-[11px] flex items-center gap-1 shadow-sm shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Mesa {tableNumber}
+                    </Badge>
+                  </div>
+                  <h1
+                    className={cn(
+                      "text-xl sm:text-2xl font-black capitalize tracking-tight leading-tight truncate mt-0.5",
+                      isLight ? "text-stone-900" : "text-white"
+                    )}
+                    style={{ fontFamily: "var(--font-display-family)" }}
+                  >
+                    {restaurantTitle}
+                  </h1>
+                  {identity.slogan && (
+                    <p className="text-xs text-muted-foreground truncate max-w-sm">
+                      {identity.slogan}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {/* BOTÓN CONMUTADOR DE TEMA */}
+              <button
+                onClick={toggleTheme}
+                aria-label={isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+                title={isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+                className={cn(
+                  "h-9 w-9 sm:w-auto sm:px-2.5 rounded-xl border flex items-center justify-center transition-all shadow-sm active:scale-95 shrink-0",
+                  isLight
+                    ? "bg-brand/10 border-brand/30 text-brand-strong hover:bg-brand/15"
+                    : "bg-neutral-800/90 border-neutral-700/80 text-brand hover:bg-neutral-800"
+                )}
               >
-                {restaurantTitle}
-              </h1>
-              {identity.slogan && (
-                <p className="text-xs text-muted-foreground truncate max-w-sm mt-0.5">
-                  {identity.slogan}
-                </p>
-              )}
+                {isLight ? <MoonIcon className="w-4 h-4 text-brand-strong" /> : <SunIcon className="w-4 h-4 text-brand" />}
+              </button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCallWaiter}
+                className={cn(
+                  "flex-1 sm:flex-initial h-9 px-3 text-xs font-bold shadow-sm active:scale-95 transition-all",
+                  isLight
+                    ? "bg-white border-stone-300 text-stone-800 hover:text-brand-strong hover:border-brand/40"
+                    : "bg-neutral-800/90 border-neutral-700/80 text-neutral-200 hover:text-brand hover:border-brand/50 hover:bg-neutral-800"
+                )}
+              >
+                <BellRingIcon className="w-3.5 h-3.5 mr-1.5 text-brand" />
+                Mesero
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAskBill}
+                className={cn(
+                  "flex-1 sm:flex-initial h-9 px-3 text-xs font-bold shadow-sm active:scale-95 transition-all",
+                  isLight
+                    ? "bg-white border-stone-300 text-stone-800 hover:text-emerald-700 hover:border-emerald-400"
+                    : "bg-neutral-800/90 border-neutral-700/80 text-neutral-200 hover:text-emerald-400 hover:border-emerald-500/50 hover:bg-neutral-800"
+                )}
+              >
+                <CreditCardIcon className="w-3.5 h-3.5 mr-1.5 text-emerald-500" />
+                Cuenta
+              </Button>
             </div>
           </div>
-
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* BOTÓN CONMUTADOR DE TEMA */}
-            <button
-              onClick={toggleTheme}
-              aria-label={isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
-              title={isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
-              className={cn(
-                "h-9 px-2.5 rounded-xl border flex items-center justify-center transition-all shadow-sm active:scale-95",
-                isLight
-                  ? "bg-brand/10 border-brand/30 text-brand-strong hover:bg-brand/15"
-                  : "bg-neutral-800/90 border-neutral-700/80 text-brand hover:bg-neutral-800"
-              )}
-            >
-              {isLight ? <MoonIcon className="w-4 h-4 text-stone-700" /> : <SunIcon className="w-4 h-4 text-brand" />}
-            </button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCallWaiter}
-              className={cn(
-                "h-9 px-3 text-xs font-bold shadow-sm active:scale-95 transition-all",
-                isLight
-                  ? "bg-white border-stone-300 text-stone-800 hover:text-brand-strong hover:border-brand/40"
-                  : "bg-neutral-800/90 border-neutral-700/80 text-neutral-200 hover:text-brand hover:border-brand/50 hover:bg-neutral-800"
-              )}
-            >
-              <BellRingIcon className="w-3.5 h-3.5 mr-1.5 text-brand" />
-              Mesero
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleAskBill}
-              className={cn(
-                "h-9 px-3 text-xs font-bold shadow-sm active:scale-95 transition-all",
-                isLight
-                  ? "bg-white border-stone-300 text-stone-800 hover:text-emerald-700 hover:border-emerald-400"
-                  : "bg-neutral-800/90 border-neutral-700/80 text-neutral-200 hover:text-emerald-400 hover:border-emerald-500/50 hover:bg-neutral-800"
-              )}
-            >
-              <CreditCardIcon className="w-3.5 h-3.5 mr-1.5 text-emerald-500" />
-              Cuenta
-            </Button>
-          </div>
-        </div>
 
         {/* BUSCADOR MODERNO */}
         <div className="mt-3 relative">
@@ -840,6 +890,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               <span>{f.label}</span>
             </button>
           ))}
+        </div>
         </div>
       </header>
 

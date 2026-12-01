@@ -108,6 +108,7 @@ export function PrintTablesQrDialog({ tables }: PrintTablesQrDialogProps) {
 
       {isOpen && (
         <div
+          data-tenant-theme="dark"
           className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-sm flex items-center justify-center p-4"
           style={identityStyle(identity)}
         >

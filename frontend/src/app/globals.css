@@ -198,8 +198,8 @@
   --brand: oklch(0.52 var(--brand-chroma) var(--brand-hue));
   --brand-foreground: oklch(0.98 0.01 85);
   --brand-strong: oklch(0.52 var(--brand-chroma) var(--brand-hue));
-  --brand-tint: oklch(0.955 0.02 40);
-  --brand-tint-border: oklch(0.87 0.03 45);
+  --brand-tint: oklch(0.955 0.025 var(--brand-hue));
+  --brand-tint-border: oklch(0.87 0.04 var(--brand-hue));
   --ring: var(--brand);
 
   /* Tonos de estado. Cada uno declara color solido (punto, texto suelto) y el
@@ -210,8 +210,8 @@
   --tone-green-text: oklch(0.44 0.1 155);
 
   --tone-brand: var(--brand);
-  --tone-brand-bg: oklch(0.955 0.02 40);
-  --tone-brand-border: oklch(0.87 0.03 45);
+  --tone-brand-bg: oklch(0.955 0.025 var(--brand-hue));
+  --tone-brand-border: oklch(0.87 0.04 var(--brand-hue));
   --tone-brand-text: oklch(0.46 var(--brand-chroma) var(--brand-hue));
 
   --tone-amber: oklch(0.62 0.13 75);
@@ -287,6 +287,56 @@
   --state-warning-foreground: oklch(0.15 0 0);
   --state-ready: oklch(0.68 0.12 150);
   --state-ready-foreground: oklch(0.15 0 0);
+
+  /* Marca del restaurante en modo oscuro: luminancia calibrada (L 0.72) */
+  --brand: oklch(0.72 var(--brand-chroma-dark) var(--brand-hue-dark));
+  --brand-foreground: oklch(0.19 0.01 60);
+  --brand-strong: oklch(0.8 var(--brand-chroma-dark) calc(var(--brand-hue-dark) + 3));
+  --brand-tint: oklch(0.23 0.03 var(--brand-hue-dark));
+  --brand-tint-border: var(--brand);
+  --ring: var(--brand);
+
+  --tone-brand: var(--brand);
+  --tone-brand-bg: oklch(0.32 0.07 var(--brand-hue-dark));
+  --tone-brand-border: oklch(0.45 0.1 var(--brand-hue-dark));
+  --tone-brand-text: oklch(0.88 0.12 var(--brand-hue-dark));
+
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: oklch(0.19 0.01 60);
+  --sidebar-ring: var(--brand);
+}
+
+/*
+ * Recalculo local de tokens de marca para contenedores aislados con
+ * `data-tenant-theme` (menu QR comensal, simulador de telefono, dialogo QR).
+ * Evita que el navegador herede el `--brand` ya computado de `:root`.
+ */
+[data-tenant-theme],
+[data-tenant-theme="light"] {
+  --brand: oklch(0.52 var(--brand-chroma) var(--brand-hue));
+  --brand-foreground: oklch(0.98 0.01 85);
+  --brand-strong: oklch(0.52 var(--brand-chroma) var(--brand-hue));
+  --brand-tint: oklch(0.955 0.025 var(--brand-hue));
+  --brand-tint-border: oklch(0.87 0.04 var(--brand-hue));
+  --ring: var(--brand);
+  --tone-brand: var(--brand);
+  --tone-brand-bg: oklch(0.955 0.025 var(--brand-hue));
+  --tone-brand-border: oklch(0.87 0.04 var(--brand-hue));
+  --tone-brand-text: oklch(0.46 var(--brand-chroma) var(--brand-hue));
+}
+
+[data-tenant-theme="dark"],
+[data-tenant-theme]:where(.dark) {
+  --brand: oklch(0.72 var(--brand-chroma-dark) var(--brand-hue-dark));
+  --brand-foreground: oklch(0.19 0.01 60);
+  --brand-strong: oklch(0.8 var(--brand-chroma-dark) calc(var(--brand-hue-dark) + 3));
+  --brand-tint: oklch(0.23 0.03 var(--brand-hue-dark));
+  --brand-tint-border: var(--brand);
+  --ring: var(--brand);
+  --tone-brand: var(--brand);
+  --tone-brand-bg: oklch(0.32 0.07 var(--brand-hue-dark));
+  --tone-brand-border: oklch(0.45 0.1 var(--brand-hue-dark));
+  --tone-brand-text: oklch(0.88 0.12 var(--brand-hue-dark));
 }
 
 /*
@@ -416,7 +466,7 @@
   --brand: oklch(0.72 var(--brand-chroma-dark) var(--brand-hue-dark));
   --brand-foreground: oklch(0.19 0.01 60);
   --brand-strong: oklch(0.8 var(--brand-chroma-dark) calc(var(--brand-hue-dark) + 3));
-  --brand-tint: oklch(0.23 0.025 45);
+  --brand-tint: oklch(0.23 0.03 var(--brand-hue-dark));
   --brand-tint-border: var(--brand);
   --ring: var(--brand);
 
@@ -426,9 +476,9 @@
   --tone-green-text: oklch(0.85 0.13 155);
 
   --tone-brand: var(--brand);
-  --tone-brand-bg: oklch(0.32 0.07 45);
-  --tone-brand-border: oklch(0.45 0.1 45);
-  --tone-brand-text: oklch(0.88 0.12 60);
+  --tone-brand-bg: oklch(0.32 0.07 var(--brand-hue-dark));
+  --tone-brand-border: oklch(0.45 0.1 var(--brand-hue-dark));
+  --tone-brand-text: oklch(0.88 0.12 var(--brand-hue-dark));
 
   --tone-amber: oklch(0.82 0.13 80);
   --tone-amber-bg: oklch(0.3 0.06 70);

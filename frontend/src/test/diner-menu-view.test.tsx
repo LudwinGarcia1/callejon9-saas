@@ -211,4 +211,37 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
 
     get.mockRestore();
   });
+
+  it("sincroniza el tono de marca, tipografía, atmósfera y modo en documentElement para que el color aplique en móvil", async () => {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockResolvedValue({
+      restaurantName: "Papas",
+      slug: "mispapas",
+      brandHue: 294,
+      brandChroma: 0.13,
+      brandHueDark: 294,
+      brandChromaDark: 0.14,
+      themeMode: "light",
+      displayFont: "playfair",
+      surfaceMood: "warm_paper",
+      cornerRadius: "organic",
+      promoBannerText: "2 X 1 en bebidas",
+      categories: [{ id: "c-1", name: "Bebidas" }],
+      products: [{ id: "p-1", name: "Cafe", description: "Cafe", price: 1, categoryId: "c-1" }],
+    });
+
+    const { container } = render(<DinerMenuView slug="mispapas" tableNumber="1" />);
+
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue("--brand-hue")).toBe("294");
+      expect(document.documentElement.style.getPropertyValue("--font-display-family")).toContain("playfair");
+      expect(document.documentElement.getAttribute("data-surface-mood")).toBe("warm_paper");
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+    });
+
+    const themedRoot = container.querySelector('[data-tenant-theme="light"]');
+    expect(themedRoot).not.toBeNull();
+
+    get.mockRestore();
+  });
 });

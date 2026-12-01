@@ -912,7 +912,11 @@ export function BrandIdentitySection() {
                     min="0"
                     max="360"
                     value={activeHue}
-                    onChange={(e) => setDraftHue(Number(e.target.value))}
+                    onChange={(e) => {
+                      const nextHue = Number(e.target.value);
+                      setDraftHue(nextHue);
+                      setDraftHueDark(nextHue);
+                    }}
                     className="w-full h-3 rounded-lg cursor-pointer appearance-none accent-foreground"
                     style={{
                       background:
@@ -1218,6 +1222,9 @@ export function BrandIdentitySection() {
             <CardContent className="p-4 bg-muted/10">
               {/* Marco de Teléfono Inteligente */}
               <div
+                data-tenant-theme={
+                  activeSurfaceMood === "obsidian" || simulatedPhoneMode === "dark" ? "dark" : "light"
+                }
                 style={previewStyle}
                 className={cn(
                   "relative mx-auto rounded-3xl border-4 border-neutral-800 shadow-2xl overflow-hidden max-w-[320px] transition-colors",
