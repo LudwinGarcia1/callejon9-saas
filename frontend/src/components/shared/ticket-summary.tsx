@@ -89,9 +89,9 @@ export function TicketSummary({ ticket }: TicketSummaryProps) {
 
         <div className="flex flex-col gap-2 pt-1">
           <Button
-            variant="default"
+            variant="brand"
             onClick={() => setIsThermalOpen(true)}
-            className="w-full bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold"
+            className="w-full font-bold shadow-xs"
           >
             <PrinterIcon className="w-4 h-4 mr-2" />
             Imprimir Ticket Térmico (80mm)

@@ -102,4 +102,21 @@ describe("historial de ventas paginado (CAL-16)", () => {
 
     expect(screen.queryByText("Selecciona una venta de la lista para ver su ticket.")).toBeNull();
   });
+
+  it("permite filtrar rápidamente con presets de fecha y buscador local de ventas", async () => {
+    mount();
+    await screen.findByText("ORD-0");
+
+    // Filtrar localmente por orden
+    const filterInput = screen.getByLabelText("Filtrar ventas en la página");
+    fireEvent.change(filterInput, { target: { value: "ORD-7" } });
+    expect(screen.getByText("ORD-7")).toBeTruthy();
+    expect(screen.queryByText("ORD-0")).toBeNull();
+
+    // Limpiar filtro y probar preset de 7 días
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar filtro" }));
+    fireEvent.click(screen.getByRole("button", { name: "7 días" }));
+
+    await waitFor(() => expect(salesCalls().length).toBeGreaterThanOrEqual(2));
+  });
 });
