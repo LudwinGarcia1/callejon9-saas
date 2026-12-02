@@ -811,6 +811,126 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/platform/overview",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/platform/overview",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/platform/tenants",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/platform/tenants",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/platform/tenants/{id}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/platform/tenants/{id}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/platform/tenants/{id}/status",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/platform/tenants/{id}/plan",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: restaurantes y suscripciones de toda la plataforma"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/platform/plans",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: catalogo de planes editable por SUPER_ADMIN"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/platform/plans/{code}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "SUPER_ADMIN"
+    ],
+    "reason": "Panel de plataforma: catalogo de planes editable por SUPER_ADMIN"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/products",
     "params": [],
     "headers": [],

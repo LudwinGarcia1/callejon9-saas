@@ -70,6 +70,21 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     int revokeAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);
 
     /**
+     * Revoca todas las sesiones vivas del restaurante publicado en
+     * {@code app.tenant_id}. No filtra por tenant en la consulta: el limite lo
+     * pone RLS, asi que solo debe llamarse dentro de una transaccion abierta
+     * con el {@link com.callejon9.tenancy.TenantContext} del restaurante que se
+     * desactiva (ver {@code PlatformTenantService.setActive}).
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE RefreshToken t
+               SET t.revokedAt = :now, t.updatedAt = :now
+             WHERE t.revokedAt IS NULL
+            """)
+    int revokeAllInCurrentTenant(@Param("now") Instant now);
+
+    /**
      * Una sesion sigue vigente mientras su familia conserve un token sin
      * revocar y sin expirar. Rotar no la interrumpe: el consumo del token
      * viejo y el alta del nuevo ocurren en la misma transaccion, asi que

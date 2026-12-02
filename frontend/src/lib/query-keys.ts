@@ -9,6 +9,12 @@ export const queryKeys = {
   },
   platform: {
     plans: () => ["platform", "plans"] as const,
+    overview: () => ["platform", "overview"] as const,
+    /** Prefijo comun: invalidarlo refresca todas las paginas y filtros. */
+    tenantsAll: () => ["platform", "tenants"] as const,
+    tenants: (filters: { search: string; active: string; plan: string; page: number }) =>
+      ["platform", "tenants", filters] as const,
+    tenant: (tenantId: string) => ["platform", "tenant", tenantId] as const,
     telemetry: (period: string, environment: string) =>
       ["platform", "telemetry", period, environment] as const,
   },

@@ -5,7 +5,9 @@ import {
   conversionStatus,
   formatMs,
   latencyStatus,
+  logSeverityLabel,
   successRateStatus,
+  summarizeLogMessage,
 } from "@/lib/telemetry";
 import type { TelemetryReport } from "@/lib/types";
 
@@ -91,5 +93,39 @@ describe("hallazgos de telemetria", () => {
   it("muestra milisegundos o segundos segun la magnitud", () => {
     expect(formatMs(187.9)).toBe("188 ms");
     expect(formatMs(1500)).toBe("1.5 s");
+  });
+});
+
+describe("resumen de mensajes de log", () => {
+  it("extrae el motivo de un error serializado y reduce la URL a su ruta", () => {
+    const raw = 'Failed to proxy https://app-callejon9-api-prod-70af93.azurewebsites.net/api/v1/auth/me '
+      + '{"message":"socket hang up","name":"Error","stack":"Error: socket hang up\\n at TLSSocket.socketCloseListener (node:_http_client:747:27)';
+    const { summary, detail } = summarizeLogMessage(raw);
+    expect(summary).toBe("Failed to proxy /api/v1/auth/me: socket hang up");
+    expect(detail).toBe(raw);
+  });
+
+  it("aguanta JSON recortado sin prefijo", () => {
+    const { summary } = summarizeLogMessage('{"message":"socket hang up","name":"Error","stack":"Error: socket hang up\\n at TLSSo…');
+    expect(summary).toBe("socket hang up");
+  });
+
+  it("deja igual un mensaje que ya es legible", () => {
+    expect(summarizeLogMessage("Pedido sin conexion en cola")).toEqual({
+      summary: "Pedido sin conexion en cola",
+      detail: null,
+    });
+  });
+
+  it("acorta los UUID del resumen y conserva el texto completo en el detalle", () => {
+    const raw = "Reutilizacion de refresh token detectada: familia 02d6d310-2df6-4637-bcb0-a5c7658d854d";
+    const { summary, detail } = summarizeLogMessage(raw);
+    expect(summary).toBe("Reutilizacion de refresh token detectada: familia 02d6d310…");
+    expect(detail).toBe(raw);
+  });
+
+  it("nombra la severidad en espanol", () => {
+    expect(logSeverityLabel("warn")).toBe("Advertencia");
+    expect(logSeverityLabel("error")).toBe("Error");
   });
 });
