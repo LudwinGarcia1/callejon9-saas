@@ -26,9 +26,10 @@ import { MercadoPagoQrModal } from "@/components/shared/mercadopago-qr-modal";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { getFoodVisual, getCategoryEmoji } from "@/lib/food-images";
-import { getSmartPairings, classifyFoodType } from "@/lib/food-pairings";
+import { companionsFor } from "@/lib/order-companions";
 import type { KitchenItemStatus, OrderResponse, OrderStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { OrderTrackingCard } from "./order-tracking-card";
 
 export interface DinerMenuViewProps {
   slug: string;
@@ -70,6 +71,8 @@ interface PublicCatalogApiResponse {
   }[];
   /** Los más vendidos de los últimos días; el menú los marca como «Popular». */
   popularProductIds?: string[];
+  /** "Suele pedirse con": por producto, otros que aparecen juntos en cuentas cobradas reales. */
+  frequentlyOrderedWith?: Record<string, string[]>;
 }
 
 interface ActiveOrder {
@@ -254,6 +257,8 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [billTipPercent, setBillTipPercent] = useState<number>(10);
   const [loadingBill, setLoadingBill] = useState<boolean>(false);
   const [tableOrderData, setTableOrderData] = useState<OrderResponse | null>(null);
+  // Acompañantes reales por platillo (servidor, cuentas cobradas); vacío si no hay evidencia.
+  const [companions, setCompanions] = useState<Record<string, string[]>>({});
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
   const [detailQty, setDetailQty] = useState<number>(1);
   const [detailNotes, setDetailNotes] = useState<string>("");
@@ -310,6 +315,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             spicy: Boolean(p.spicy),
           }));
           setMenuItems(mapped);
+          setCompanions(data.frequentlyOrderedWith ?? {});
         }
       } catch {
         // En caso de error o restaurante sin menú, deja el catálogo vacío (sin productos falsos)
@@ -784,96 +790,21 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         )}
       </header>
 
-      {/* ESTADO DE ORDEN ACTIVA EN COCINA */}
-      {activeOrder && activeOrder.items.length > 0 && (activeOrder.status === "SENT" || activeOrder.status === "READY") && (() => {
-        const allDelivered = activeOrder.items.every((it) => it.kitchenStatus === "DELIVERED");
-        const isReady = activeOrder.status === "READY" && !allDelivered;
-
-        return (
-          <div
-            className={cn(
-              "mx-4 mt-4 p-4 rounded-3xl border transition-all shadow-lg",
-              allDelivered
-                ? "bg-gradient-to-r from-emerald-500/20 via-teal-600/10 to-neutral-900 border-emerald-500/40"
-                : isReady
-                ? "bg-gradient-to-r from-emerald-500/20 via-emerald-600/10 to-neutral-900 border-emerald-500/40"
-                : "bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-neutral-900 border-amber-500/30",
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="flex h-2.5 w-2.5 relative">
-                  <span
-                    className={cn(
-                      "animate-ping absolute inline-flex h-full w-full rounded-full opacity-75",
-                      allDelivered
-                        ? "hidden"
-                        : isReady
-                        ? "bg-emerald-400"
-                        : "bg-amber-400",
-                    )}
-                  ></span>
-                  <span
-                    className={cn(
-                      "relative inline-flex rounded-full h-2.5 w-2.5",
-                      allDelivered
-                        ? "bg-emerald-500"
-                        : isReady
-                        ? "bg-emerald-500"
-                        : "bg-amber-500",
-                    )}
-                  ></span>
-                </span>
-                <span
-                  className={cn(
-                    "text-xs font-extrabold uppercase tracking-wide",
-                    allDelivered
-                      ? "text-emerald-400"
-                      : isReady
-                      ? "text-emerald-400"
-                      : "text-amber-400",
-                  )}
-                >
-                  {allDelivered
-                    ? "¡Pedido Entregado!"
-                    : isReady
-                    ? "¡Pedido Listo!"
-                    : "En Preparación"}
-                </span>
-              </div>
-              <span className="text-xs font-mono font-bold text-neutral-400">
-                {activeOrder.folio}
-              </span>
-            </div>
-
-            <p className="text-sm font-semibold text-neutral-200 mt-1.5 flex items-center gap-1.5">
-              {allDelivered ? (
-                <>
-                  <span>✅</span>
-                  <span>¡Buen provecho! Tu pedido ya fue entregado en tu mesa.</span>
-                </>
-              ) : isReady ? (
-                <>
-                  <span>🍽️</span>
-                  <span>¡Tu pedido está listo! El mesero lo está llevando a tu mesa.</span>
-                </>
-              ) : (
-                <>
-                  <span>🍳</span>
-                  <span>Tu pedido está siendo preparado por cocina</span>
-                </>
-              )}
-            </p>
-            <p className="text-xs text-neutral-400 mt-0.5">
-              {allDelivered
-                ? "Si deseas ordenar algo más o pedir tu cuenta, puedes hacerlo desde aquí."
-                : `${activeOrder.items.length} ${
-                    activeOrder.items.length === 1 ? "producto ordenado" : "productos ordenados"
-                  } a la Mesa ${tableNumber}.`}
-            </p>
-          </div>
-        );
-      })()}
+      {/* SEGUIMIENTO DEL PEDIDO: pasos, estado por platillo y tiempo estimado (modelo local) */}
+      {activeOrder && activeOrder.items.length > 0 && (activeOrder.status === "SENT" || activeOrder.status === "READY") && (
+        <OrderTrackingCard
+          slug={slug}
+          tableNumber={tableNumber}
+          folio={activeOrder.folio}
+          token={tableOrderData?.trackingToken}
+          isLight={isLight}
+          items={activeOrder.items.map((it) => ({
+            name: it.item.name,
+            quantity: it.quantity,
+            status: it.kitchenStatus ?? "PENDING",
+          }))}
+        />
+      )}
 
       {/* PLATILLO DESTACADO: el más vendido según las ventas reales (popularProductIds) */}
       {featuredItem && !isLoadingCatalog && (
@@ -1298,28 +1229,22 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 );
               })}
 
-              {/* SUGERENCIAS COMPLEMENTARIAS ANTES DE ENVIAR A COCINA (UPSELLING) */}
+              {/* SUELE PEDIRSE CON: acompañantes reales de lo que ya está en la comanda; sin datos, nada */}
               {(() => {
-                const hasDrink = cart.some((l) => {
-                  const t = classifyFoodType(l.item.name, l.item.categoryName);
-                  return t === "DRINK_COLD" || t === "COFFEE" || t === "ALCOHOL";
-                });
-                const hasDessert = cart.some((l) => classifyFoodType(l.item.name, l.item.categoryName) === "DESSERT");
-
-                const missingType = !hasDrink ? "DRINK_COLD" : !hasDessert ? "DESSERT" : null;
-                if (!missingType) return null;
-
-                const suggestions = menuItems
-                  .filter((it) => classifyFoodType(it.name, it.categoryName) === missingType && !cart.some((c) => c.item.id === it.id))
-                  .slice(0, 2);
+                const suggestions = companionsFor(
+                  cart.map((c) => c.item.id),
+                  companions,
+                  menuItems,
+                  [],
+                  2,
+                );
 
                 if (suggestions.length === 0) return null;
 
                 return (
                   <div className={cn("p-2.5 rounded-2xl border space-y-1.5 my-2", isLight ? "bg-amber-50/80 border-amber-200" : "bg-amber-500/10 border-amber-500/20")}>
                     <p className={cn("text-xs font-black flex items-center gap-1", isLight ? "text-amber-900" : "text-amber-300")}>
-                      <span>💡</span>
-                      <span>{!hasDrink ? "¿Deseas agregar una bebida a tu orden?" : "¿Se te antoja un postre para cerrar?"}</span>
+                      <span>Suele pedirse con lo que elegiste</span>
                     </p>
                     <div className="flex gap-2">
                       {suggestions.map((sug) => {
@@ -1524,7 +1449,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       {/* MODAL / SHEET DE DETALLE DE PLATILLO (QUICK VIEW CULINARIO) */}
       {selectedDetailItem && (() => {
         const visual = getFoodVisual(selectedDetailItem.name, selectedDetailItem.categoryName);
-        const pairings = getSmartPairings(selectedDetailItem, menuItems, cart.map((c) => c.item.id));
+        const pairings = {
+          title: "Suele pedirse con",
+          subtitle: "Según los pedidos de este restaurante.",
+          items: companionsFor([selectedDetailItem.id], companions, menuItems),
+        };
         return (
           <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4">
             <div

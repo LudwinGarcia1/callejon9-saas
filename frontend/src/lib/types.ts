@@ -254,6 +254,28 @@ export interface OrderResponse {
   sentToKitchenAt: string | null;
   closedAt: string | null;
   items: OrderItemResponse[];
+  /** Token publico para seguir el pedido desde el menu QR (V19). */
+  trackingToken?: string;
+}
+
+export type TrackingStage = "RECEIVED" | "PREPARING" | "READY" | "DELIVERED" | "CANCELED";
+
+/**
+ * GET /api/v1/public/{slug}/orders/{token}: avance del pedido para el comensal.
+ * Sin precios ni datos del personal. `estimatedReadyAt` sale del modelo local
+ * de tiempos de cocina; es null cuando ya no queda nada en cocina.
+ */
+export interface PublicOrderTracking {
+  restaurantName: string;
+  folio: string;
+  tableNumber: number | null;
+  stage: TrackingStage;
+  placedAt: string;
+  estimatedReadyAt: string | null;
+  approximate: boolean;
+  basedOnSamples: number;
+  items: Array<{ name: string; quantity: number; status: KitchenItemStatus }>;
+  updatedAt: string;
 }
 
 /**
@@ -787,3 +809,41 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   KITCHEN: "Cocina",
   CASHIER: "Cajero",
 };
+
+/** GET /api/v1/public/status: estado publico de la plataforma (solo agregados). */
+export type PublicServiceStatus = "OPERATIONAL" | "DEGRADED" | "OUTAGE";
+
+export interface PublicStatusResponse {
+  overall: PublicServiceStatus;
+  checkedAt: string;
+  components: Array<{ name: string; status: PublicServiceStatus; detail: string }>;
+  history: {
+    available: boolean;
+    sloPercent: number;
+    availability90d: number | null;
+    availabilityLast24h: number | null;
+    /** `availability` y `p95Ms` son null en un dia sin trafico. */
+    days: Array<{ date: string; availability: number | null; p95Ms: number | null }>;
+  };
+}
+
+/**
+ * GET /api/v1/analytics/insights (solo ADMIN): pronostico de la proxima semana,
+ * horas pico y alertas. Calculado en el servidor con datos del propio
+ * restaurante; nada sale a servicios externos.
+ */
+export interface AnalyticsInsights {
+  generatedAt: string;
+  forecast: {
+    available: boolean;
+    reason: string | null;
+    days: Array<{ date: string; weekday: string; expected: number; low: number; high: number }>;
+    expectedWeekTotal: number;
+    /** Dias atipicos (mas de 3 veces su mediana) que no entraron al promedio. */
+    excludedOutliers: number;
+  };
+  peakHours: Array<{ hour: number; averageSales: number }>;
+  alerts: Array<{ severity: "WARNING" | "INFO" | "GOOD"; title: string; detail: string }>;
+  /** Dias con mas de 3 veces la mediana de ventas; no cuentan para horas pico ni tendencias. */
+  atypicalDays: number;
+}

@@ -6,10 +6,10 @@ const COLUMNS = [
   {
     title: "Producto",
     links: [
-      { href: "#funcionalidades", label: "Funcionalidades" },
-      { href: "#flujo", label: "Flujo de pedidos" },
-      { href: "#beneficios", label: "Beneficios" },
-      { href: "#precios", label: "Precios" },
+      { href: "/#funcionalidades", label: "Funcionalidades" },
+      { href: "/#flujo", label: "Flujo de pedidos" },
+      { href: "/#beneficios", label: "Beneficios" },
+      { href: "/#precios", label: "Precios" },
     ],
   },
   {
@@ -21,7 +21,10 @@ const COLUMNS = [
   },
   {
     title: "Ayuda",
-    links: [{ href: "#preguntas", label: "Preguntas frecuentes" }],
+    links: [
+      { href: "/#preguntas", label: "Preguntas frecuentes" },
+      { href: "/status", label: "Estado del servicio" },
+    ],
   },
 ] as const;
 
@@ -41,7 +44,7 @@ export function SiteFooter() {
             <ul className="mt-4 space-y-2.5">
               {column.links.map((link) => (
                 <li key={link.href}>
-                  {link.href.startsWith("#") ? (
+                  {link.href.includes("#") ? (
                     <a href={link.href} className="text-[14px] text-mk-muted transition-colors hover:text-mk-ink">
                       {link.label}
                     </a>

@@ -55,6 +55,7 @@ class AuthorizationMatrixTest {
 
     private static final List<Rule> READ_RULES = List.of(
             new Rule("/api/v1/analytics", 200, EnumSet.of(ADMIN)),
+            new Rule("/api/v1/analytics/insights", 200, EnumSet.of(ADMIN)),
             new Rule("/api/v1/sales", 200, EnumSet.of(ADMIN, CASHIER)),
             new Rule("/api/v1/tickets/" + RANDOM_ID, 404, EnumSet.of(ADMIN, CASHIER)),
             new Rule("/api/v1/tickets?folio=TCK-000000000000", 404, EnumSet.of(ADMIN, CASHIER)),

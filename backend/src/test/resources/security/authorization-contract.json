@@ -157,6 +157,30 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/analytics/insights",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN"
+    ],
+    "reason": "Pronostico y alertas del restaurante; solo ADMIN, RLS acota al tenant de la sesion"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/analytics/insights",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN"
+    ],
+    "reason": "Pronostico y alertas del restaurante; solo ADMIN, RLS acota al tenant de la sesion"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/analytics",
     "params": [],
     "headers": [],
@@ -1011,6 +1035,74 @@
       "WAITER"
     ],
     "reason": "Acceso publico exacto: /api/v1/public/{slug}/catalog; menu QR del comensal (#72), RLS acota al tenant del slug"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/{slug}/orders/{token}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: seguimiento del pedido del comensal por token aleatorio; sin precios ni personal, RLS acota al tenant del slug"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/public/{slug}/orders/{token}",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: seguimiento del pedido del comensal por token aleatorio; sin precios ni personal, RLS acota al tenant del slug"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/public/status",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: pagina de estado; solo disponibilidad y latencia agregadas por dia, sin datos de restaurantes"
+  },
+  {
+    "method": "HEAD",
+    "path": "/api/v1/public/status",
+    "params": [],
+    "headers": [],
+    "consumes": [],
+    "produces": [],
+    "roles": [
+      "ADMIN",
+      "ANONYMOUS",
+      "CASHIER",
+      "KITCHEN",
+      "SUPER_ADMIN",
+      "WAITER"
+    ],
+    "reason": "Acceso publico exacto: pagina de estado; solo disponibilidad y latencia agregadas por dia, sin datos de restaurantes"
   },
   {
     "method": "HEAD",

@@ -53,4 +53,14 @@ public class OrderItem extends TenantScopedEntity {
 
     @Column(name = "ordered_at", nullable = false)
     private Instant orderedAt;
+
+    /** Momentos en que cocina movio el platillo (V19); null si aun no llega o es anterior a V19. */
+    @Column(name = "preparing_at")
+    private Instant preparingAt;
+
+    @Column(name = "ready_at")
+    private Instant readyAt;
+
+    @Column(name = "delivered_at")
+    private Instant deliveredAt;
 }

@@ -15,6 +15,7 @@ import com.callejon9.order.repository.OrderItemRepository;
 import com.callejon9.order.repository.OrderRepository;
 import com.callejon9.order.service.FolioGenerator;
 import com.callejon9.order.service.OrderWithItems;
+import com.callejon9.order.service.ProductCompanionService;
 import com.callejon9.order.service.WaiterCallRegistry;
 import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
@@ -92,6 +93,7 @@ public class PublicMenuController {
     private final TransactionTemplate transactionTemplate;
     private final WaiterCallThrottle waiterCallThrottle;
     private final WaiterCallRegistry waiterCallRegistry;
+    private final ProductCompanionService companionService;
 
     public PublicMenuController(
             TenantRepository tenantRepository,
@@ -104,7 +106,8 @@ public class PublicMenuController {
             ApplicationEventPublisher eventPublisher,
             TransactionTemplate transactionTemplate,
             WaiterCallThrottle waiterCallThrottle,
-            WaiterCallRegistry waiterCallRegistry) {
+            WaiterCallRegistry waiterCallRegistry,
+            ProductCompanionService companionService) {
         this.tenantRepository = tenantRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
@@ -116,6 +119,7 @@ public class PublicMenuController {
         this.transactionTemplate = transactionTemplate;
         this.waiterCallThrottle = waiterCallThrottle;
         this.waiterCallRegistry = waiterCallRegistry;
+        this.companionService = companionService;
     }
 
     /**
@@ -144,7 +148,8 @@ public class PublicMenuController {
                     .limit(POPULAR_LIMIT)
                     .toList();
 
-            return new PublicCatalogResponse(tenant.getName(), tenant.getSlug(), categories, products, popular);
+            return new PublicCatalogResponse(tenant.getName(), tenant.getSlug(), categories, products, popular,
+                    companionService.companions(tenant.getId(), activeIds));
         }));
     }
 

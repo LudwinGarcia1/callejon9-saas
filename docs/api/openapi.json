@@ -35,6 +35,21 @@
         },
         "type" : "object"
       },
+      "Alert" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "enum" : [ "WARNING", "INFO", "GOOD" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AnalyticsResponse" : {
         "properties" : {
           "pareto" : {
@@ -291,6 +306,21 @@
         "required" : [ "countedCash" ],
         "type" : "object"
       },
+      "Component" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "OPERATIONAL", "DEGRADED", "OUTAGE" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CreateCategoryRequest" : {
         "properties" : {
           "name" : {
@@ -440,6 +470,23 @@
         "required" : [ "role" ],
         "type" : "object"
       },
+      "Day" : {
+        "properties" : {
+          "availability" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "p95Ms" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "EndpointRow" : {
         "properties" : {
           "component" : {
@@ -458,6 +505,109 @@
           "p95Ms" : {
             "format" : "double",
             "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "Forecast" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastDay"
+            },
+            "type" : "array"
+          },
+          "excludedOutliers" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "expectedWeekTotal" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ForecastDay" : {
+        "properties" : {
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "expected" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "high" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "low" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "weekday" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "History" : {
+        "properties" : {
+          "availability90d" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "availabilityLast24h" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "available" : {
+            "type" : "boolean"
+          },
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Day"
+            },
+            "type" : "array"
+          },
+          "sloPercent" : {
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "Insights" : {
+        "properties" : {
+          "alerts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Alert"
+            },
+            "type" : "array"
+          },
+          "atypicalDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "forecast" : {
+            "$ref" : "#/components/schemas/Forecast"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "peakHours" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PeakHour"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -555,6 +705,21 @@
             "type" : "string"
           },
           "url" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Item" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
             "type" : "string"
           }
         },
@@ -876,6 +1041,10 @@
           "total" : {
             "type" : "number"
           },
+          "trackingToken" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "waiterId" : {
             "format" : "uuid",
             "type" : "string"
@@ -1123,6 +1292,19 @@
         },
         "type" : "object"
       },
+      "PeakHour" : {
+        "properties" : {
+          "averageSales" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "hour" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PlanCount" : {
         "properties" : {
           "code" : {
@@ -1262,6 +1444,16 @@
             },
             "type" : "array"
           },
+          "frequentlyOrderedWith" : {
+            "additionalProperties" : {
+              "items" : {
+                "format" : "uuid",
+                "type" : "string"
+              },
+              "type" : "array"
+            },
+            "type" : "object"
+          },
           "popularProductIds" : {
             "items" : {
               "format" : "uuid",
@@ -1284,6 +1476,50 @@
         },
         "type" : "object"
       },
+      "PublicOrderTrackingResponse" : {
+        "properties" : {
+          "approximate" : {
+            "type" : "boolean"
+          },
+          "basedOnSamples" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "estimatedReadyAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "folio" : {
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
+            },
+            "type" : "array"
+          },
+          "placedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "restaurantName" : {
+            "type" : "string"
+          },
+          "stage" : {
+            "enum" : [ "RECEIVED", "PREPARING", "READY", "DELIVERED", "CANCELED" ],
+            "type" : "string"
+          },
+          "tableNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PublicRestaurantTablesResponse" : {
         "properties" : {
           "restaurantName" : {
@@ -1298,6 +1534,28 @@
               "type" : "integer"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicStatus" : {
+        "properties" : {
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "components" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Component"
+            },
+            "type" : "array"
+          },
+          "history" : {
+            "$ref" : "#/components/schemas/History"
+          },
+          "overall" : {
+            "enum" : [ "OPERATIONAL", "DEGRADED", "OUTAGE" ],
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -2130,6 +2388,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AnalyticsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "analytics-controller" ]
+      }
+    },
+    "/api/v1/analytics/insights" : {
+      "get" : {
+        "operationId" : "insights",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Insights"
                 }
               }
             },
@@ -3592,6 +3868,24 @@
         "tags" : [ "product-controller" ]
       }
     },
+    "/api/v1/public/status" : {
+      "get" : {
+        "operationId" : "status",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-status-controller" ]
+      }
+    },
     "/api/v1/public/{slug}/catalog" : {
       "get" : {
         "operationId" : "getCatalog",
@@ -3616,6 +3910,40 @@
           }
         },
         "tags" : [ "public-menu-controller" ]
+      }
+    },
+    "/api/v1/public/{slug}/orders/{token}" : {
+      "get" : {
+        "operationId" : "track",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicOrderTrackingResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "public-order-tracking-controller" ]
       }
     },
     "/api/v1/public/{slug}/tables" : {

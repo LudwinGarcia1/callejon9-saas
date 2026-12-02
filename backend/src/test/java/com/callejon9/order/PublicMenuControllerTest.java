@@ -11,6 +11,7 @@ import com.callejon9.order.event.WaiterCalledEvent;
 import com.callejon9.order.repository.OrderItemRepository;
 import com.callejon9.order.repository.OrderRepository;
 import com.callejon9.order.service.FolioGenerator;
+import com.callejon9.order.service.ProductCompanionService;
 import com.callejon9.order.service.WaiterCallRegistry;
 import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.PublicMenuController;
@@ -102,7 +103,8 @@ class PublicMenuControllerTest {
                 eventPublisher,
                 new TransactionTemplate(transactionManager),
                 new WaiterCallThrottle(),
-                waiterCallRegistry
+                waiterCallRegistry,
+                new ProductCompanionService(orderItemRepository)
         );
     }
 

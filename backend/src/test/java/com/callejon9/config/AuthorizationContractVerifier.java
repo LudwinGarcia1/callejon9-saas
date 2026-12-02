@@ -74,6 +74,8 @@ final class AuthorizationContractVerifier {
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/call-waiter"), "Llamar al mesero desde el QR de la mesa"),
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/request-bill"), "Pedir la cuenta desde el QR de la mesa"),
             Map.entry(new Route("GET", "/api/v1/public/{slug}/tables/{tableNumber}/order"), "Consultar orden activa desde el QR de la mesa"),
+            Map.entry(new Route("GET", "/api/v1/public/{slug}/orders/{token}"), "Seguir el pedido del comensal con su token desde el QR"),
+            Map.entry(new Route("GET", "/api/v1/public/status"), "Consultar el estado publico de la plataforma"),
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/mercadopago/preference"), "Crear preferencia de pago en Mercado Pago desde el QR de la mesa"),
             Map.entry(new Route("GET", "/api/v1/public/{slug}/tables/{tableNumber}/payment-status"), "Consultar estado del pago desde el QR de la mesa"),
             Map.entry(new Route("POST", "/api/v1/public/{slug}/tables/{tableNumber}/mercadopago/simulate-approval"), "Simular aprobación de pago sandbox desde el QR de la mesa"),

@@ -1,6 +1,7 @@
 package com.callejon9.analytics.web;
 
 import com.callejon9.analytics.service.AnalyticsService;
+import com.callejon9.analytics.service.InsightsService;
 import com.callejon9.analytics.web.dto.AnalyticsResponse;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,9 +18,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
+    private final InsightsService insightsService;
 
-    public AnalyticsController(AnalyticsService analyticsService) {
+    public AnalyticsController(AnalyticsService analyticsService, InsightsService insightsService) {
         this.analyticsService = analyticsService;
+        this.insightsService = insightsService;
+    }
+
+    /** Pronostico de la proxima semana, horas pico y alertas; calculados en el servidor (RLS). */
+    @GetMapping("/insights")
+    public InsightsService.Insights insights() {
+        return insightsService.insights();
     }
 
     @GetMapping

@@ -104,6 +104,8 @@ export const endpoints = {
   analytics: {
     /** GET; acepta los query params opcionales `from`/`to` (fechas ISO). Default: ultimos 7 dias. */
     summary: () => "/api/v1/analytics",
+    /** GET: pronostico de la proxima semana, horas pico y alertas (modelo local). */
+    insights: () => "/api/v1/analytics/insights",
   },
   inventory: {
     items: () => "/api/v1/inventory/items",
@@ -134,6 +136,10 @@ export const endpoints = {
       `/api/v1/public/${slug}/tables/${tableNumber}/request-bill`,
     tableOrder: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/order`,
+    /** GET: avance y tiempo estimado del pedido con su token publico. */
+    tracking: (slug: string, token: string) => `/api/v1/public/${slug}/orders/${token}`,
+    /** GET sin sesion: estado publico de la plataforma para /status. */
+    status: () => "/api/v1/public/status",
     mercadopagoPreference: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/mercadopago/preference`,
     paymentStatus: (slug: string, tableNumber: string | number) =>

@@ -5,10 +5,10 @@ import { Logo } from "./logo";
 import { MenuDetails } from "./menu-details";
 
 export const NAV_LINKS = [
-  { href: "#funcionalidades", label: "Funcionalidades" },
-  { href: "#beneficios", label: "Beneficios" },
-  { href: "#precios", label: "Precios" },
-  { href: "#preguntas", label: "Preguntas frecuentes" },
+  { href: "/#funcionalidades", label: "Funcionalidades" },
+  { href: "/#beneficios", label: "Beneficios" },
+  { href: "/#precios", label: "Precios" },
+  { href: "/#preguntas", label: "Preguntas frecuentes" },
 ] as const;
 
 /**
