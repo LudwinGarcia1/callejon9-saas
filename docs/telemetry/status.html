@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RestoHub · Estado del Servicio y Cumplimiento de SLA</title>
+  <style>
+    :root {
+      --bg: #0F172A;
+      --card-bg: #1E293B;
+      --card-border: #334155;
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --accent-green: #10B981;
+      --accent-green-bg: rgba(16, 185, 129, 0.12);
+      --accent-gold: #F59E0B;
+      --accent-gold-bg: rgba(245, 158, 11, 0.14);
+      --accent-red: #EF4444;
+      --guinda: #881337;
+      --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: var(--font);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1.75rem; border-bottom: 1px solid var(--card-border);
+      padding-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      background: var(--guinda); color: #fff; font-weight: 700;
+      padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; letter-spacing: 0.5px;
+    }
+    h1 { font-size: 1.55rem; font-weight: 700; }
+    .meta-tag { color: var(--text-muted); font-size: 0.85rem; }
+    .banner-ok, .banner-warn {
+      border-radius: 12px; padding: 1.2rem 1.4rem; display: flex;
+      align-items: center; gap: 16px; margin-bottom: 1.75rem;
+    }
+    .banner-ok { background: var(--accent-green-bg); border: 1px solid var(--accent-green); }
+    .banner-warn { background: var(--accent-gold-bg); border: 1px solid var(--accent-gold); }
+    .pulse-dot {
+      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+      background: var(--accent-green);
+    }
+    .banner-warn .pulse-dot { background: var(--accent-gold); }
+    .banner-text h2 { font-size: 1.1rem; margin-bottom: 2px; color: var(--accent-green); }
+    .banner-warn .banner-text h2 { color: var(--accent-gold); }
+    .banner-text p { font-size: 0.88rem; color: var(--text-muted); }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem; margin-bottom: 1.75rem;
+    }
+    .kpi-card {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 1.2rem;
+    }
+    .kpi-title {
+      font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--text-muted); margin-bottom: 6px;
+    }
+    .kpi-value { font-size: 1.75rem; font-weight: 800; color: var(--text-main); margin-bottom: 4px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--text-muted); }
+    .kpi-sub.ok { color: var(--accent-green); }
+    .kpi-sub.warn { color: var(--accent-gold); }
+    .services-list {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 12px; margin-bottom: 1.75rem; overflow: hidden;
+    }
+    .services-header {
+      padding: 1rem 1.25rem; border-bottom: 1px solid var(--card-border);
+      font-weight: 600; font-size: 0.98rem; display: flex;
+      justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .service-item {
+      padding: 0.95rem 1.25rem; display: flex; justify-content: space-between;
+      align-items: center; border-bottom: 1px solid rgba(51, 65, 85, 0.45); gap: 12px; flex-wrap: wrap;
+    }
+    .service-item:last-child { border-bottom: none; }
+    .service-info h3 { font-size: 0.95rem; margin-bottom: 2px; }
+    .service-info span { font-size: 0.82rem; color: var(--text-muted); }
+    .status-pill {
+      font-size: 0.78rem; font-weight: 600; color: var(--accent-green);
+      background: var(--accent-green-bg); border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .status-pill.warn {
+      color: var(--accent-gold); background: var(--accent-gold-bg);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .chart-container {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 1.4rem; margin-bottom: 1.75rem;
+    }
+    .chart-header h3 { font-size: 1.02rem; margin-bottom: 4px; }
+    .chart-header p { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem; }
+    .uptime-bars {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+      gap: 10px; align-items: end;
+    }
+    .bar-day { text-align: center; font-size: 0.78rem; color: var(--text-muted); }
+    .bar { height: 28px; border-radius: 6px; margin-bottom: 6px; }
+    footer {
+      text-align: center; color: var(--text-muted); font-size: 0.82rem;
+      margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--card-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="brand-badge">RESTOHUB</span>
+        <h1>Estado del Servicio &amp; SLA</h1>
+      </div>
+      <div class="meta-tag">
+        SLA-2026-RESTOHUB-001 · <strong>Azure Central US / West US 3</strong>
+      </div>
+    </header>
+
+    <div class="banner-warn">
+      <div class="pulse-dot"></div>
+      <div class="banner-text">
+        <h2>Sistemas operacionales · Cumplimiento SLA en observación</h2>
+        <p>Última consolidación: 2026-12-02 23:39:19 · Ventana auditada: 2026-11-29 23:11 UTC a 2026-12-03 00:07 UTC · 0.00% errores HTTP 5xx (excluyendo ventanas de apagado controlado para ahorro de créditos Azure).</p>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-title">Disponibilidad Operativa</div>
+        <div class="kpi-value">98.83%</div>
+        <div class="kpi-sub warn">SLA ≥ 99.50% · Bruta (con apagados): 62.67%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Error Budget (SLA 216 min)</div>
+        <div class="kpi-value">205.5 min</div>
+        <div class="kpi-sub ok">10.5 min consumidos (4.9%) · 95.1% libre</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Latencia Medida (UP)</div>
+        <div class="kpi-value">401 ms <small style="font-size:0.9rem;font-weight:500;color:var(--text-muted)">p50</small></div>
+        <div class="kpi-sub warn">p95 global: 1447 ms (Meta SLA: &lt; 800 ms)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-title">Tasa de Errores HTTP 5xx</div>
+        <div class="kpi-value">0.00%</div>
+        <div class="kpi-sub ok">Tolerancia máxima SLA: &lt; 0.50%</div>
+      </div>
+    </div>
+
+    <div class="services-list">
+      <div class="services-header">
+        <span>Métricas Auditadas por Sonda Sintética</span>
+        <span style="font-size: 0.82rem; color: var(--text-muted);">Fuente: docs/telemetry/synthetic-uptime.csv</span>
+      </div>
+      <div class="service-item">
+        <div class="service-info">
+          <h3>Backend-API-Health</h3>
+          <span>Operativo: <b>97.35%</b> (368/378) · p50: 432 ms · p95: 1639 ms · 5xx: 0.00% · 1032 muestras en apagado controlado (403 Site Disabled)</span>
+        </div>
+        <div class="status-pill warn">Observación</div>
+      </div>
+      <div class="service-item">
+        <div class="service-info">
+          <h3>Frontend-Produccion</h3>
+          <span>Operativo: <b>99.22%</b> (1400/1411) · p50: 397 ms · p95: 1410 ms · 5xx: 0.00%</span>
+        </div>
+        <div class="status-pill warn">Observación</div>
+      </div>
+      <div class="service-item">
+        <div class="service-info">
+          <h3>Base de Datos PostgreSQL Flexible Server (RLS)</h3>
+          <span>Azure Central US · Retención de respaldos 7 días · Aislamiento en 17 tablas (verificado por /actuator/health/readiness)</span>
+        </div>
+        <div class="status-pill">Operacional</div>
+      </div>
+      <div class="service-item">
+        <div class="service-info">
+          <h3>Observabilidad: Sentry &amp; Azure Application Insights</h3>
+          <span>Org <code>restohub</code> (errores, trazas, logs sin PII ni IP) · <code>appi-callejon9-prod-cus-001</code></span>
+        </div>
+        <div class="status-pill">Activo</div>
+      </div>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-header">
+        <h3>Disponibilidad Operativa Diaria Medida (UTC-6)</h3>
+        <p>Barras generadas exclusivamente con los días presentes en <code>synthetic-uptime.csv</code> en hora del centro de México (UTC-6), excluyendo apagados controlados 403 Site Disabled para ahorro de créditos.</p>
+      </div>
+      <div class="uptime-bars">
+        <div class="bar-day"><div class="bar" style="background:var(--accent-gold)" title="2026-11-29: 98.34% operativo (415/422 muestras activas, 39 en apagado controlado)"></div><span>11-29<br><b>98.3%</b></span></div>
+        <div class="bar-day"><div class="bar" style="background:var(--accent-gold)" title="2026-11-30: 99.14% operativo (811/818 muestras activas, 454 en apagado controlado)"></div><span>11-30<br><b>99.1%</b></span></div>
+        <div class="bar-day"><div class="bar" style="background:var(--accent-gold)" title="2026-12-01: 98.71% operativo (536/543 muestras activas, 539 en apagado controlado)"></div><span>12-01<br><b>98.7%</b></span></div>
+        <div class="bar-day"><div class="bar" style="background:var(--accent-green)" title="2026-12-02: 100.00% operativo (6/6 muestras activas)"></div><span>12-02<br><b>100.0%</b></span></div>
+      </div>
+    </div>
+
+    <footer>
+      RestoHub SaaS · Plataforma Callejón 9 · Universidad Tecnológica del Valle de Toluca (UTVT)<br>
+      Generado automáticamente el 2026-12-02 23:39:19 por <code>scripts/generate-sla-report.py</code> · Evidencia GPDS 2026
+    </footer>
+  </div>
+</body>
+</html>
