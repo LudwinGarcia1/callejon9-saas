@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArmchairIcon,
+  CalendarClockIcon,
   ExternalLinkIcon,
   FolderKanbanIcon,
+  GiftIcon,
   LayoutGridIcon,
   ListIcon,
   MailIcon,
@@ -44,12 +46,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScreenMetric, ScreenShell } from "@/components/layout/screen-shell";
 import { Money } from "@/components/shared/money";
 import { QueryState } from "@/components/shared/query-state";
+import { ReservationsManager } from "@/components/shared/reservations-manager";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useSession } from "@/hooks/use-session";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { getCategoryEmoji, getFoodVisual } from "@/lib/food-images";
 import { todayIsoDate } from "@/lib/format";
+import { formatCategoryWindow } from "@/lib/menu-schedule";
 import { queryKeys } from "@/lib/query-keys";
 import { monogramOf } from "@/lib/tenant-theme";
 import {
@@ -74,6 +78,7 @@ import { EditCategoryDialog } from "./edit-category-dialog";
 import { EditProductDialog } from "./edit-product-dialog";
 import { EditTableDialog } from "./edit-table-dialog";
 import { PrintTablesQrDialog } from "./print-tables-qr-dialog";
+import { MarketingSection } from "./marketing-section";
 import { RestaurantSettingsSection } from "./restaurant-settings-section";
 
 const ROLE_AVATAR_STYLES: Record<UserRole, string> = {
@@ -334,6 +339,20 @@ export function AdminView() {
           >
             <UsersIcon className="size-3.5" />
             Usuarios <TabCount value={usersQuery.data?.length} />
+          </TabsTrigger>
+          <TabsTrigger
+            value="reservations"
+            className="gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-brand data-[state=active]:text-brand-foreground data-[state=active]:shadow-xs"
+          >
+            <CalendarClockIcon className="size-3.5" />
+            Reservaciones
+          </TabsTrigger>
+          <TabsTrigger
+            value="marketing"
+            className="gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold data-[state=active]:bg-brand data-[state=active]:text-brand-foreground data-[state=active]:shadow-xs"
+          >
+            <GiftIcon className="size-3.5" />
+            Cupones y Lealtad
           </TabsTrigger>
           <TabsTrigger
             value="restaurant"
@@ -645,6 +664,10 @@ export function AdminView() {
               {filteredCategories.map((category) => {
                 const stats = productCountByCategory.get(category.id) ?? { total: 0, active: 0 };
                 const emoji = getCategoryEmoji(category.name ?? "");
+                const windowLabel = formatCategoryWindow(
+                  category.availableFrom,
+                  category.availableUntil,
+                );
                 return (
                   <Card
                     key={category.id}
@@ -669,6 +692,11 @@ export function AdminView() {
                             {stats.total === 1 ? "producto" : "productos"}
                             {stats.total > 0 && ` · ${stats.active} activos`}
                           </p>
+                          {windowLabel && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2 py-0.5 font-mono text-[10px] font-bold text-brand">
+                              🕐 {windowLabel}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <Button
@@ -1112,7 +1140,21 @@ export function AdminView() {
         </TabsContent>
 
         {/* ================================================================ */}
-        {/* 5. PESTAÑA RESTAURANTE (IDENTIDAD + CONFIGURACIÓN)                */}
+        {/* 5. PESTAÑA RESERVACIONES Y LISTA DE ESPERA (WAITLIST)            */}
+        {/* ================================================================ */}
+        <TabsContent value="reservations" className="flex flex-col gap-4">
+          <ReservationsManager />
+        </TabsContent>
+
+        {/* ================================================================ */}
+        {/* 6. PESTAÑA CUPONES Y LEALTAD (BLOQUE 3)                          */}
+        {/* ================================================================ */}
+        <TabsContent value="marketing" className="flex flex-col gap-4">
+          <MarketingSection />
+        </TabsContent>
+
+        {/* ================================================================ */}
+        {/* 7. PESTAÑA RESTAURANTE (IDENTIDAD + CONFIGURACIÓN)                */}
         {/* ================================================================ */}
         <TabsContent value="restaurant" className="flex flex-col gap-4">
           <RestaurantSettingsSection />
@@ -1126,6 +1168,7 @@ export function AdminView() {
         }}
       />
       <EditCategoryDialog
+        key={editingCategory?.id ?? "none-category"}
         category={editingCategory}
         onOpenChange={(open) => {
           if (!open) setEditingCategory(null);

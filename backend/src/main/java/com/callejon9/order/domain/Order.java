@@ -51,4 +51,28 @@ public class Order extends TenantScopedEntity {
 
     @Column(name = "closed_at")
     private Instant closedAt;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "order_type", nullable = false, length = 20)
+    private OrderType orderType = OrderType.DINE_IN;
+
+    @Column(name = "customer_name", length = 120)
+    private String customerName;
+
+    @Column(name = "customer_phone", length = 40)
+    private String customerPhone;
+
+    @Column(name = "delivery_address", length = 300)
+    private String deliveryAddress;
+
+    @Column(name = "pickup_notes", length = 300)
+    private String pickupNotes;
+
+    @Column(name = "coupon_code", length = 40)
+    private String couponCode;
+
+    @Builder.Default
+    @Column(name = "discount_amount", nullable = false)
+    private BigDecimal discountAmount = BigDecimal.ZERO;
 }

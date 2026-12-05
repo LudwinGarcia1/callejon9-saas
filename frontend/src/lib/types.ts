@@ -92,10 +92,122 @@ export interface TableResponse {
   active: boolean;
 }
 
+export type CurrencyCode = "MXN" | "USD" | "COP" | "EUR";
+
+export type SeasonalThemeId =
+  | "NAVIDAD"
+  | "SAN_VALENTIN"
+  | "DIA_DE_MUERTOS"
+  | "HALLOWEEN"
+  | "FIESTAS_PATRIAS";
+
+export type OrderType = "DINE_IN" | "PICKUP" | "DELIVERY";
+
+export type PrepStation = "KITCHEN" | "BAR" | "DESSERTS" | "GRILL";
+
+export type ReservationEntryType = "RESERVATION" | "WAITLIST";
+
+export type ReservationStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "WAITING"
+  | "NOTIFIED"
+  | "SEATED"
+  | "CANCELED";
+
+export interface RecipeIngredientInput {
+  inventoryItemId: string;
+  quantity: number;
+}
+
+export interface RecipeIngredientView {
+  inventoryItemId: string;
+  ingredientName: string;
+  unit: string;
+  quantity: number;
+  unitCost: number;
+  lineCost: number;
+  availableStock: number;
+}
+
+export interface ReservationResponse {
+  id: string;
+  code: string;
+  entryType: ReservationEntryType;
+  customerName: string;
+  customerPhone: string;
+  partySize: number;
+  reservedDate: string | null;
+  reservedTime: string | null;
+  status: ReservationStatus;
+  tableId: string | null;
+  tableNumber: number | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreateReservationRequest {
+  entryType?: ReservationEntryType;
+  customerName: string;
+  customerPhone: string;
+  partySize: number;
+  reservedDate?: string | null;
+  reservedTime?: string | null;
+  tableId?: string | null;
+  notes?: string | null;
+}
+
+export interface UpdateReservationRequest {
+  status?: ReservationStatus;
+  tableId?: string | null;
+  clearTable?: boolean;
+  notes?: string | null;
+}
+
+export interface ProductModifierOption {
+  id: string;
+  name: string;
+  nameEn?: string | null;
+  priceDelta: number;
+}
+
+export interface ProductModifierGroup {
+  id: string;
+  name: string;
+  nameEn?: string | null;
+  required: boolean;
+  multiSelect: boolean;
+  maxSelect?: number | null;
+  options: ProductModifierOption[];
+}
+
+export interface OrderItemModifier {
+  groupName: string;
+  optionName: string;
+  priceDelta: number;
+}
+
+export interface SplitItemSelection {
+  orderItemId: string;
+  quantity: number;
+}
+
+export interface SplitItemsCheckoutRequest {
+  items: SplitItemSelection[];
+  tipPercent: number;
+  payments: PaymentRequest[];
+  couponCode?: string | null;
+  loyaltyPhone?: string | null;
+}
+
 export interface CategoryResponse {
   id: string;
   name: string;
   sortOrder: number;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  nameEn?: string | null;
+  prepStation?: PrepStation;
 }
 
 export interface ProductResponse {
@@ -112,6 +224,14 @@ export interface ProductResponse {
   vegetarian?: boolean;
   glutenFree?: boolean;
   isNew?: boolean;
+  modifierGroups?: ProductModifierGroup[];
+  nameEn?: string | null;
+  descriptionEn?: string | null;
+  recipeIngredients?: RecipeIngredientView[];
+  recipeCost?: number;
+  grossMarginPercent?: number | null;
+  autoDisableOnOutOfStock?: boolean;
+  soldOut?: boolean;
 }
 
 export interface OrderItemResponse {
@@ -120,8 +240,11 @@ export interface OrderItemResponse {
   productName: string;
   unitPrice: number;
   quantity: number;
+  paidQuantity?: number;
   kitchenStatus: KitchenItemStatus;
   notes: string | null;
+  modifiers?: OrderItemModifier[];
+  prepStation?: PrepStation;
 }
 
 export interface OrderResponse {
@@ -136,6 +259,13 @@ export interface OrderResponse {
   sentToKitchenAt: string | null;
   closedAt: string | null;
   items: OrderItemResponse[];
+  orderType?: OrderType;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  deliveryAddress?: string | null;
+  pickupNotes?: string | null;
+  couponCode?: string | null;
+  discountAmount?: number;
 }
 
 /**
@@ -165,6 +295,10 @@ export interface CreateTableRequest {
 export interface CreateCategoryRequest {
   name: string;
   sortOrder?: number;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  nameEn?: string | null;
+  prepStation?: PrepStation;
 }
 
 export interface CreateProductRequest {
@@ -179,6 +313,11 @@ export interface CreateProductRequest {
   vegetarian?: boolean;
   glutenFree?: boolean;
   isNew?: boolean;
+  modifierGroups?: ProductModifierGroup[];
+  nameEn?: string | null;
+  descriptionEn?: string | null;
+  recipeIngredients?: RecipeIngredientInput[];
+  autoDisableOnOutOfStock?: boolean;
 }
 
 /** PUT /api/v1/products/{id} — verificado contra UpdateProductRequest. El
@@ -196,6 +335,11 @@ export interface UpdateProductRequest {
   vegetarian?: boolean;
   glutenFree?: boolean;
   isNew?: boolean;
+  modifierGroups?: ProductModifierGroup[];
+  nameEn?: string | null;
+  descriptionEn?: string | null;
+  recipeIngredients?: RecipeIngredientInput[];
+  autoDisableOnOutOfStock?: boolean;
 }
 
 /** PATCH /api/v1/products/{id} — verificado contra UpdateProductStatusRequest. */
@@ -208,6 +352,10 @@ export interface UpdateProductStatusRequest {
 export interface UpdateCategoryRequest {
   name: string;
   sortOrder: number;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  nameEn?: string | null;
+  prepStation?: PrepStation;
 }
 
 /** PUT /api/v1/tables/{id} — verificado contra UpdateTableRequest. */
@@ -258,7 +406,23 @@ export interface AddOrderItemsRequest {
     productId: string;
     quantity: number;
     notes?: string;
+    modifierOptionIds?: string[];
   }[];
+}
+
+export interface CreateTakeoutOrderRequest {
+  orderType: "PICKUP" | "DELIVERY";
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress?: string | null;
+  notes?: string | null;
+  items: {
+    productId: string;
+    quantity: number;
+    notes?: string | null;
+    modifierOptionIds?: string[];
+  }[];
+  couponCode?: string | null;
 }
 
 /** GET /api/v1/auth/me — verificado contra AuthController.me / MeResponse. */
@@ -290,6 +454,38 @@ export interface SessionResponse {
   promoBannerText?: string | null;
   instagramHandle?: string | null;
   whatsappNumber?: string | null;
+  kitchenWarningMinutes?: number;
+  kitchenCriticalMinutes?: number;
+  kitchenSoundEnabled?: boolean;
+  waiterSoundEnabled?: boolean;
+  googleReviewsUrl?: string | null;
+  currencyCode?: CurrencyCode;
+  tipPresets?: string | null;
+  seasonalTheme?: SeasonalThemeId | null;
+  pickupEnabled?: boolean;
+  deliveryEnabled?: boolean;
+  deliveryFee?: number;
+  bilingualMenuEnabled?: boolean;
+  autoDeductInventory?: boolean;
+  reservationsEnabled?: boolean;
+}
+
+/** GET /api/v1/public/{slug}/branding — identidad publica ligera para /login?r=slug. */
+export interface PublicBrandingResponse {
+  restaurantName: string;
+  slug: string;
+  brandHue: number;
+  brandChroma: number;
+  brandHueDark: number;
+  brandChromaDark: number;
+  themeMode: "light" | "dark";
+  displayFont: "serif" | "grotesk" | "sans" | "playfair" | "outfit" | "cinzel";
+  cornerRadius: "organic" | "classic" | "sharp";
+  surfaceMood: "neutral" | "warm_paper" | "obsidian";
+  slogan?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  seasonalTheme?: SeasonalThemeId | null;
 }
 
 /** GET/PATCH /api/v1/settings — verificado contra RestaurantSettingsResponse. Solo ADMIN. */
@@ -321,6 +517,20 @@ export interface RestaurantSettingsResponse {
   address?: string | null;
   googleMapsUrl?: string | null;
   phoneNumber?: string | null;
+  kitchenWarningMinutes?: number;
+  kitchenCriticalMinutes?: number;
+  kitchenSoundEnabled?: boolean;
+  waiterSoundEnabled?: boolean;
+  googleReviewsUrl?: string | null;
+  currencyCode?: CurrencyCode;
+  tipPresets?: string | null;
+  seasonalTheme?: SeasonalThemeId | null;
+  pickupEnabled?: boolean;
+  deliveryEnabled?: boolean;
+  deliveryFee?: number;
+  bilingualMenuEnabled?: boolean;
+  autoDeductInventory?: boolean;
+  reservationsEnabled?: boolean;
 }
 
 /** PATCH /api/v1/settings. Actualizacion de zona horaria e identidad de marca (CAL-180). */
@@ -350,6 +560,20 @@ export interface UpdateRestaurantSettingsRequest {
   address?: string | null;
   googleMapsUrl?: string | null;
   phoneNumber?: string | null;
+  kitchenWarningMinutes?: number;
+  kitchenCriticalMinutes?: number;
+  kitchenSoundEnabled?: boolean;
+  waiterSoundEnabled?: boolean;
+  googleReviewsUrl?: string | null;
+  currencyCode?: CurrencyCode;
+  tipPresets?: string | null;
+  seasonalTheme?: SeasonalThemeId | "NONE" | "" | null;
+  pickupEnabled?: boolean;
+  deliveryEnabled?: boolean;
+  deliveryFee?: number;
+  bilingualMenuEnabled?: boolean;
+  autoDeductInventory?: boolean;
+  reservationsEnabled?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -367,6 +591,8 @@ export interface KitchenItemResponse {
   quantity: number;
   kitchenStatus: KitchenItemStatus;
   notes: string | null;
+  modifiers?: OrderItemModifier[];
+  prepStation?: PrepStation;
 }
 
 /**
@@ -387,6 +613,12 @@ export interface KitchenOrderResponse {
   status: OrderStatus;
   sentToKitchenAt: string | null;
   items: KitchenItemResponse[];
+  orderType?: OrderType;
+  customerName?: string | null;
+  deliveryAddress?: string | null;
+  pickupNotes?: string | null;
+  couponCode?: string | null;
+  discountAmount?: number;
 }
 
 /** POST /api/v1/kitchen/items/{itemId}/status — verificado contra UpdateKitchenItemStatusRequest. */
@@ -398,6 +630,8 @@ export interface UpdateKitchenItemStatusRequest {
 export interface CheckoutRequest {
   payments: PaymentRequest[];
   tipPercent: number;
+  couponCode?: string | null;
+  loyaltyPhone?: string | null;
 }
 
 export interface PreferenceResponse {
@@ -507,6 +741,8 @@ export interface TicketResponse {
   folio: string;
   items: TicketItemSnapshot[];
   subtotal: number;
+  couponCode?: string | null;
+  discountAmount?: number;
   tip: number;
   tipPercent: number;
   total: number;
@@ -624,6 +860,16 @@ export interface CategoryRevenueRow {
   share: number;
 }
 
+/** Rentabilidad real por platillo basada en el costo de su receta / escandallo. */
+export interface ProductProfitabilityRow {
+  productName: string;
+  unitsSold: number;
+  revenue: number;
+  estimatedCost: number;
+  grossProfit: number;
+  marginPercent: number;
+}
+
 /** GET /api/v1/analytics — verificado contra AnalyticsResponse. */
 export interface AnalyticsResponse {
   pareto: ParetoRow[];
@@ -637,6 +883,8 @@ export interface AnalyticsResponse {
   salesByHour?: SalesByHourRow[];
   /** Desglose de ingresos y unidades por categoria del menu. */
   categoryBreakdown?: CategoryRevenueRow[];
+  /** Rentabilidad real por platillo con receta/escandallo configurada. */
+  profitability?: ProductProfitabilityRow[];
 }
 
 /** GET /api/v1/inventory/items — verificado contra InventoryItemResponse. */
@@ -767,3 +1015,82 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   KITCHEN: "Cocina",
   CASHIER: "Cajero",
 };
+
+// ---------------------------------------------------------------------------
+// Bloque 3: Retencion y Marketing (#8 Cupones y #9 Lealtad / Tarjeta de Sellos)
+// ---------------------------------------------------------------------------
+
+export type CouponDiscountType = "PERCENT" | "FIXED";
+
+export interface TenantCoupon {
+  id: string;
+  code: string;
+  description: string | null;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minOrderAmount: number;
+  maxUses: number | null;
+  usedCount: number;
+  validFrom: string | null;
+  validUntil: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface CreateCouponRequest {
+  code: string;
+  description?: string | null;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minOrderAmount?: number | null;
+  maxUses?: number | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+}
+
+export interface CouponValidationResponse {
+  valid: boolean;
+  code: string;
+  description: string | null;
+  discountType: CouponDiscountType | null;
+  discountValue: number;
+  discountAmount: number;
+  finalSubtotal: number;
+  message: string;
+}
+
+export interface LoyaltyConfigResponse {
+  enabled: boolean;
+  stampsTarget: number;
+  rewardTitle: string;
+  minSpend: number;
+}
+
+export interface UpdateLoyaltyConfigRequest {
+  enabled?: boolean;
+  stampsTarget?: number;
+  rewardTitle?: string;
+  minSpend?: number;
+}
+
+export interface LoyaltyMember {
+  id: string;
+  customerPhone: string;
+  customerName: string;
+  customerEmail: string | null;
+  stamps: number;
+  totalVisits: number;
+  rewardsAvailable: number;
+  rewardsRedeemed: number;
+  totalSpent: number;
+  lastVisitAt: string | null;
+  createdAt: string;
+}
+
+export interface LoyaltyCardResponse {
+  enabled: boolean;
+  stampsTarget: number;
+  rewardTitle: string;
+  minSpend: number;
+  member: LoyaltyMember | null;
+}

@@ -1,6 +1,7 @@
 package com.callejon9.order.web.dto;
 
 import com.callejon9.order.domain.Order;
+import com.callejon9.order.domain.OrderType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -13,11 +14,22 @@ public record OrderSummaryResponse(
         int guestCount,
         String status,
         BigDecimal total,
-        Instant openedAt) {
+        Instant openedAt,
+        String orderType,
+        String customerName) {
 
     public static OrderSummaryResponse from(Order order) {
-        return new OrderSummaryResponse(order.getId(), order.getFolio(), order.getTableId(),
-                order.getWaiterId(), order.getGuestCount(), order.getStatus().name(),
-                order.getTotal(), order.getOpenedAt());
+        String type = order.getOrderType() != null ? order.getOrderType().name() : OrderType.DINE_IN.name();
+        return new OrderSummaryResponse(
+                order.getId(),
+                order.getFolio(),
+                order.getTableId(),
+                order.getWaiterId(),
+                order.getGuestCount(),
+                order.getStatus().name(),
+                order.getTotal(),
+                order.getOpenedAt(),
+                type,
+                order.getCustomerName());
     }
 }

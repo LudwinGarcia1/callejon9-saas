@@ -159,12 +159,13 @@ class TicketServiceTest {
 
             when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
             when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
-            when(pdfGenerator.generate(ticket, "Restaurante Callejón 9")).thenReturn(expectedBytes);
+            when(pdfGenerator.generate(ticket, "Restaurante Callejón 9", null, null, null, null, null, "MXN", null))
+                    .thenReturn(expectedBytes);
 
             byte[] pdfResult = ticketService.generatePdf(ticketId);
 
             assertThat(pdfResult).isEqualTo(expectedBytes);
-            verify(pdfGenerator).generate(ticket, "Restaurante Callejón 9");
+            verify(pdfGenerator).generate(ticket, "Restaurante Callejón 9", null, null, null, null, null, "MXN", null);
         }
 
         @Test
@@ -182,12 +183,13 @@ class TicketServiceTest {
 
             when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
             when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.empty());
-            when(pdfGenerator.generate(ticket, "")).thenReturn(new byte[]{1, 2, 3});
+            when(pdfGenerator.generate(ticket, "", null, null, null, null, null, "MXN", null))
+                    .thenReturn(new byte[]{1, 2, 3});
 
             byte[] pdfResult = ticketService.generatePdf(ticketId);
 
             assertThat(pdfResult).isNotEmpty();
-            verify(pdfGenerator).generate(ticket, "");
+            verify(pdfGenerator).generate(ticket, "", null, null, null, null, null, "MXN", null);
         }
 
         @Test
@@ -215,12 +217,15 @@ class TicketServiceTest {
 
             when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
             when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.of(tenant));
-            when(pdfGenerator.generate(ticket, "Bistro Del Valle", "El sabor que te abraza")).thenReturn(expectedBytes);
+            when(pdfGenerator.generate(
+                    ticket, "Bistro Del Valle", "El sabor que te abraza", null, null, null, null, "MXN", null))
+                    .thenReturn(expectedBytes);
 
             byte[] pdfResult = ticketService.generatePdf(ticketId);
 
             assertThat(pdfResult).isEqualTo(expectedBytes);
-            verify(pdfGenerator).generate(ticket, "Bistro Del Valle", "El sabor que te abraza");
+            verify(pdfGenerator).generate(
+                    ticket, "Bistro Del Valle", "El sabor que te abraza", null, null, null, null, "MXN", null);
         }
     }
 }

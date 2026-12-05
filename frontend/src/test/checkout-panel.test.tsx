@@ -61,3 +61,126 @@ it("preserves editable payments and displays the server error on rejection", asy
   expect((screen.getByLabelText("Monto recibido 1") as HTMLInputElement).value).toBe("500");
   expect((screen.getByRole("button", { name: "Confirmar cobro" }) as HTMLButtonElement).disabled).toBe(false);
 });
+
+it("allows split by item mode and posts selected quantities to /checkout-items", async () => {
+  const itemizedOrder: OrderResponse = {
+    ...order,
+    total: 360,
+    items: [
+      {
+        id: "oi-tacos",
+        productId: "p-1",
+        productName: "Tacos al Pastor",
+        unitPrice: 120,
+        quantity: 2,
+        paidQuantity: 0,
+        kitchenStatus: "READY",
+        notes: null,
+        modifiers: [{ groupName: "Salsa", optionName: "Habanero", priceDelta: 0 }],
+      },
+      {
+        id: "oi-bebida",
+        productId: "p-2",
+        productName: "Margarita",
+        unitPrice: 120,
+        quantity: 1,
+        paidQuantity: 0,
+        kitchenStatus: "READY",
+        notes: null,
+      },
+    ],
+  };
+  client.setQueryData(queryKeys.orders.detail("o1"), itemizedOrder);
+  vi.mocked(api.get).mockResolvedValue(itemizedOrder);
+
+  const partialTicket: TicketResponse = {
+    id: "t-split",
+    saleId: "s-split",
+    orderId: "o1",
+    folio: "TCK-SPLIT-1",
+    items: [{ productId: "p-1", productName: "Tacos al Pastor (Habanero)", unitPrice: 120, quantity: 1, subtotal: 120 }],
+    subtotal: 120,
+    total: 120,
+    tip: 0,
+    tipPercent: 0,
+    paymentMethod: "CASH",
+    closedAt: "2026-10-08T12:05:00Z",
+    change: 0,
+    payments: [{ method: "CASH", amount: 120, receivedAmount: 120, change: 0 }],
+  };
+  vi.mocked(api.post).mockResolvedValue(partialTicket);
+
+  mount();
+
+  // Mostrar modificadores en el desglose
+  expect(screen.getByText(/Habanero/)).toBeDefined();
+
+  // Cambiar a modo "Cobrar por platillo"
+  fireEvent.click(screen.getByRole("button", { name: /Cobrar por platillo/i }));
+  fireEvent.click(screen.getByRole("button", { name: "Seleccionar 1 Tacos al Pastor" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pago único exacto" }));
+  fireEvent.click(screen.getByRole("button", { name: /Cobrar platillos elegidos/i }));
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith("/api/v1/orders/o1/checkout-items", {
+      items: [{ orderItemId: "oi-tacos", quantity: 1 }],
+      tipPercent: 0,
+      payments: [{ method: "CASH", amount: 120 }],
+    }),
+  );
+  await screen.findByText("TCK-SPLIT-1");
+});
+
+it("applies a valid coupon and sends couponCode + loyaltyPhone in checkout", async () => {
+  vi.mocked(api.post).mockImplementation(async (url) => {
+    if (url === "/api/v1/marketing/coupons/validate") {
+      return {
+        valid: true,
+        code: "BIENVENIDO15",
+        description: "15% OFF",
+        discountType: "PERCENT",
+        discountValue: 15,
+        discountAmount: 75,
+        finalSubtotal: 425,
+        message: "Cupón aplicado: -$75.00",
+      };
+    }
+    return {
+      id: "t-cp",
+      saleId: "s-cp",
+      orderId: "o1",
+      folio: "TCK-CP-1",
+      items: [],
+      subtotal: 500,
+      couponCode: "BIENVENIDO15",
+      discountAmount: 75,
+      tip: 0,
+      tipPercent: 0,
+      total: 425,
+      paymentMethod: "CASH",
+      closedAt: "2026-10-08T12:10:00Z",
+      change: 0,
+      payments: [{ method: "CASH", amount: 425, receivedAmount: 425, change: 0 }],
+    } satisfies TicketResponse;
+  });
+
+  mount();
+  fireEvent.change(screen.getByLabelText("Código de cupón"), { target: { value: "BIENVENIDO15" } });
+  fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+
+  await screen.findByText("Cupón BIENVENIDO15");
+
+  fireEvent.change(screen.getByLabelText("Teléfono de lealtad"), { target: { value: "5512345678" } });
+  fireEvent.click(screen.getByRole("button", { name: "Pago único exacto" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar cobro" }));
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith("/api/v1/orders/o1/checkout", {
+      tipPercent: 0,
+      payments: [{ method: "CASH", amount: 425 }],
+      couponCode: "BIENVENIDO15",
+      loyaltyPhone: "5512345678",
+    }),
+  );
+  await screen.findByText("TCK-CP-1");
+});

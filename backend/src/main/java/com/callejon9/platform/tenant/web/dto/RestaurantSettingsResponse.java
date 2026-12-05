@@ -1,6 +1,7 @@
 package com.callejon9.platform.tenant.web.dto;
 
 import com.callejon9.platform.tenant.domain.Tenant;
+import java.math.BigDecimal;
 
 /** Configuracion del restaurante activo que el ADMIN puede consultar y actualizar. */
 public record RestaurantSettingsResponse(
@@ -30,7 +31,21 @@ public record RestaurantSettingsResponse(
         String openingHours,
         String address,
         String googleMapsUrl,
-        String phoneNumber) {
+        String phoneNumber,
+        int kitchenWarningMinutes,
+        int kitchenCriticalMinutes,
+        boolean kitchenSoundEnabled,
+        boolean waiterSoundEnabled,
+        String googleReviewsUrl,
+        String currencyCode,
+        String tipPresets,
+        String seasonalTheme,
+        boolean pickupEnabled,
+        boolean deliveryEnabled,
+        BigDecimal deliveryFee,
+        boolean bilingualMenuEnabled,
+        boolean autoDeductInventory,
+        boolean reservationsEnabled) {
 
     public static RestaurantSettingsResponse from(Tenant tenant) {
         return new RestaurantSettingsResponse(
@@ -60,6 +75,20 @@ public record RestaurantSettingsResponse(
                 tenant.getOpeningHours(),
                 tenant.getAddress(),
                 tenant.getGoogleMapsUrl(),
-                tenant.getPhoneNumber());
+                tenant.getPhoneNumber(),
+                tenant.getKitchenWarningMinutes(),
+                tenant.getKitchenCriticalMinutes(),
+                tenant.isKitchenSoundEnabled(),
+                tenant.isWaiterSoundEnabled(),
+                tenant.getGoogleReviewsUrl(),
+                tenant.getCurrencyCode(),
+                tenant.getTipPresets(),
+                tenant.getSeasonalTheme(),
+                tenant.isPickupEnabled(),
+                tenant.isDeliveryEnabled(),
+                tenant.getDeliveryFee(),
+                tenant.isBilingualMenuEnabled(),
+                tenant.isAutoDeductInventory(),
+                tenant.isReservationsEnabled());
     }
 }

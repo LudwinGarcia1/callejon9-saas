@@ -1,5 +1,6 @@
 package com.callejon9.kitchen.service;
 
+import com.callejon9.catalog.domain.PrepStation;
 import com.callejon9.kitchen.event.KitchenItemStatusChangedEvent;
 import com.callejon9.kitchen.web.dto.KitchenItemResponse;
 import com.callejon9.order.domain.KitchenItemStatus;
@@ -54,9 +55,22 @@ public class KitchenService {
 
     @Transactional(readOnly = true)
     public List<OrderWithItems> listSentOrders() {
+        return listSentOrders(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderWithItems> listSentOrders(PrepStation stationFilter) {
         return orderRepository.findByStatusOrderBySentToKitchenAtAsc(OrderStatus.SENT).stream()
-                .map(order -> new OrderWithItems(
-                        order, orderItemRepository.findByOrderIdOrderByOrderedAt(order.getId())))
+                .map(order -> {
+                    List<OrderItem> items = orderItemRepository.findByOrderIdOrderByOrderedAt(order.getId());
+                    if (stationFilter != null) {
+                        items = items.stream()
+                                .filter(it -> (it.getPrepStation() != null ? it.getPrepStation() : PrepStation.KITCHEN) == stationFilter)
+                                .toList();
+                    }
+                    return new OrderWithItems(order, items);
+                })
+                .filter(owi -> stationFilter == null || !owi.items().isEmpty())
                 .toList();
     }
 

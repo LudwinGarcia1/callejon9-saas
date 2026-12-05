@@ -28,8 +28,16 @@ import { FieldError } from "@/components/shared/field-error";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
-import type { CategoryResponse, ProductResponse, UpdateProductRequest } from "@/lib/types";
+import type {
+  CategoryResponse,
+  ProductModifierGroup,
+  ProductResponse,
+  RecipeIngredientInput,
+  UpdateProductRequest,
+} from "@/lib/types";
 import { ProductMediaFields, type ProductMediaState } from "./product-media-fields";
+import { ProductModifiersEditor } from "./product-modifiers-editor";
+import { ProductRecipeEditor } from "./product-recipe-editor";
 
 const NO_CATEGORY = "none";
 
@@ -56,6 +64,18 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
     glutenFree: Boolean(product?.glutenFree),
     isNew: Boolean(product?.isNew),
   });
+  const [modifierGroups, setModifierGroups] = useState<ProductModifierGroup[]>(
+    product?.modifierGroups ?? [],
+  );
+  const [recipeIngredients, setRecipeIngredients] = useState<RecipeIngredientInput[]>(
+    (product?.recipeIngredients ?? []).map((r) => ({
+      inventoryItemId: r.inventoryItemId,
+      quantity: Number(r.quantity),
+    })),
+  );
+  const [autoDisableOnOutOfStock, setAutoDisableOnOutOfStock] = useState<boolean>(
+    Boolean(product?.autoDisableOnOutOfStock),
+  );
   const queryClient = useQueryClient();
 
   const updateMutation = useMutation({
@@ -82,6 +102,8 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const description = String(formData.get("description") ?? "").trim();
+    const nameEn = String(formData.get("nameEn") ?? "").trim();
+    const descriptionEn = String(formData.get("descriptionEn") ?? "").trim();
     const originalTrim = media.originalPrice.trim();
 
     updateMutation.mutate({
@@ -97,6 +119,11 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
       vegetarian: media.vegetarian,
       glutenFree: media.glutenFree,
       isNew: media.isNew,
+      modifierGroups,
+      nameEn,
+      descriptionEn,
+      recipeIngredients,
+      autoDisableOnOutOfStock,
     });
   }
 
@@ -200,6 +227,35 @@ export function EditProductDialog({ product, categories, onOpenChange }: EditPro
               disabled={updateMutation.isPending}
               onChange={(patch) => setMedia((prev) => ({ ...prev, ...patch }))}
             />
+
+            <ProductModifiersEditor
+              groups={modifierGroups}
+              disabled={updateMutation.isPending}
+              onChange={setModifierGroups}
+            />
+
+            <ProductRecipeEditor
+              value={recipeIngredients}
+              onChange={setRecipeIngredients}
+              autoDisableOnOutOfStock={autoDisableOnOutOfStock}
+              onAutoDisableChange={setAutoDisableOnOutOfStock}
+              salePrice={Number(priceStr || product.price || 0)}
+              disabled={updateMutation.isPending}
+            />
+
+            <div className="space-y-2 rounded-xl border border-border/70 bg-muted/15 p-3">
+              <p className="text-xs font-bold text-foreground">🌐 Traducción al inglés (opcional · Menú bilingüe)</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="edit-product-nameEn" className="text-[11px] text-muted-foreground">Nombre (EN)</Label>
+                  <Input id="edit-product-nameEn" name="nameEn" maxLength={160} defaultValue={product.nameEn ?? ""} placeholder="e.g. Al Pastor Tacos" disabled={updateMutation.isPending} className="h-9 text-xs" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="edit-product-descriptionEn" className="text-[11px] text-muted-foreground">Descripción (EN)</Label>
+                  <Input id="edit-product-descriptionEn" name="descriptionEn" defaultValue={product.descriptionEn ?? ""} placeholder="Served with pineapple and cilantro" disabled={updateMutation.isPending} className="h-9 text-xs" />
+                </div>
+              </div>
+            </div>
 
             <DialogFooter>
               <Button

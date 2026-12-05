@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -14,5 +15,10 @@ import java.util.UUID;
 public record AddOrderItemRequest(
         @NotNull UUID productId,
         @NotNull @Min(1) @Max(99) Integer quantity,
-        @Size(max = 500) String notes) {
+        @Size(max = 500) String notes,
+        List<String> modifierOptionIds) {
+
+    public AddOrderItemRequest(UUID productId, Integer quantity, String notes) {
+        this(productId, quantity, notes, null);
+    }
 }

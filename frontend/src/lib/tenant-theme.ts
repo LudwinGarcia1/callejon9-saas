@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import type { CurrencyCode, SeasonalThemeId } from "./types";
 
 /**
  * Identidad visual de un restaurante. Son las decisiones que un tenant
@@ -56,6 +57,14 @@ export interface TenantIdentity {
   googleMapsUrl?: string | null;
   /** Teléfono de contacto o reservaciones. */
   phoneNumber?: string | null;
+  /** Enlace directo de Reseñas en Google Maps. */
+  googleReviewsUrl?: string | null;
+  /** Moneda operativa del negocio (MXN, USD, COP, EUR). */
+  currencyCode?: CurrencyCode;
+  /** Porcentajes sugeridos de propina separados por coma. */
+  tipPresets?: string | null;
+  /** Tema estacional temporal (sin sobrescribir la marca guardada). */
+  seasonalTheme?: SeasonalThemeId | null;
 }
 
 /** Lista cerrada de tipografias de display permitidas. */
@@ -223,6 +232,10 @@ export const DEFAULT_IDENTITY: TenantIdentity = {
   address: null,
   googleMapsUrl: null,
   phoneNumber: null,
+  googleReviewsUrl: null,
+  currencyCode: "MXN",
+  tipPresets: "10,15,20",
+  seasonalTheme: null,
 };
 
 /**
@@ -446,6 +459,10 @@ export type IdentitySource =
       address?: string | null;
       googleMapsUrl?: string | null;
       phoneNumber?: string | null;
+      googleReviewsUrl?: string | null;
+      currencyCode?: CurrencyCode | null;
+      tipPresets?: string | null;
+      seasonalTheme?: SeasonalThemeId | null;
     }
   | null
   | undefined;
@@ -489,6 +506,10 @@ export function resolveIdentity(source: IdentitySource): TenantIdentity {
   const address = source.address ?? slugFallback?.address ?? null;
   const googleMapsUrl = source.googleMapsUrl ?? slugFallback?.googleMapsUrl ?? null;
   const phoneNumber = source.phoneNumber ?? slugFallback?.phoneNumber ?? null;
+  const googleReviewsUrl = source.googleReviewsUrl ?? slugFallback?.googleReviewsUrl ?? null;
+  const currencyCode = (source.currencyCode ?? slugFallback?.currencyCode ?? "MXN") as CurrencyCode;
+  const tipPresets = source.tipPresets ?? slugFallback?.tipPresets ?? "10,15,20";
+  const seasonalTheme = source.seasonalTheme ?? slugFallback?.seasonalTheme ?? null;
 
   return {
     hue,
@@ -515,6 +536,10 @@ export function resolveIdentity(source: IdentitySource): TenantIdentity {
     address,
     googleMapsUrl,
     phoneNumber,
+    googleReviewsUrl,
+    currencyCode,
+    tipPresets,
+    seasonalTheme,
   };
 }
 

@@ -27,4 +27,6 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByStatusOrderBySentToKitchenAtAsc(OrderStatus status);
 
     Optional<Order> findFirstByTableIdAndStatusInOrderByOpenedAtDesc(UUID tableId, Collection<OrderStatus> statuses);
+
+    Optional<Order> findByFolio(String folio);
 }

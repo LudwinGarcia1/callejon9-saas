@@ -5,6 +5,7 @@ import {
   formatRoundedCurrency,
   formatShortDate,
   formatShortTime,
+  parseTipPresets,
   todayIsoDate,
 } from "../lib/format";
 
@@ -56,5 +57,19 @@ describe("todayIsoDate — hoy en la zona del restaurante (CAL-19)", () => {
     vi.setSystemTime(new Date("2026-10-21T05:30:00Z"));
     expect(todayIsoDate("America/Mexico_City")).toBe("2026-10-20");
     expect(todayIsoDate("America/Cancun")).toBe("2026-10-21");
+  });
+});
+
+describe("monedas y propinas configurables", () => {
+  it("formatea montos en EUR, USD y COP además de MXN", () => {
+    expect(formatCurrency(120, "EUR")).toContain("€");
+    expect(formatCurrency(120, "USD")).toContain("$120.00");
+    expect(formatCurrency(50000, "COP")).toContain("50");
+  });
+
+  it("parseTipPresets ordena y deduplica porcentajes o cae al default 10,15,20", () => {
+    expect(parseTipPresets("15, 5, 10, 10")).toEqual([5, 10, 15]);
+    expect(parseTipPresets("")).toEqual([10, 15, 20]);
+    expect(parseTipPresets("invalido")).toEqual([10, 15, 20]);
   });
 });

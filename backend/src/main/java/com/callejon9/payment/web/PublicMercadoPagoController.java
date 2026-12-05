@@ -97,6 +97,7 @@ public class PublicMercadoPagoController {
                     .orElseThrow(() -> new BusinessRuleException("La mesa " + tableNumber + " no tiene ninguna comanda pendiente de pago."));
 
             var tipPercent = request != null ? request.tipPercent() : null;
+            var items = request != null ? request.items() : null;
 
             return mercadoPagoService.createPreferenceForOrder(
                     tenant.getId(),
@@ -104,7 +105,8 @@ public class PublicMercadoPagoController {
                     tipPercent,
                     tenant.getName(),
                     tenant.getSlug(),
-                    tableNumber
+                    tableNumber,
+                    items
             );
         }));
     }
@@ -147,7 +149,8 @@ public class PublicMercadoPagoController {
                     .orElseThrow(() -> new BusinessRuleException("La mesa no tiene comanda activa por pagar."));
 
             var tipPercent = request != null ? request.tipPercent() : null;
-            return mercadoPagoService.simulateApproval(tenant.getId(), order.getId(), tipPercent);
+            var items = request != null ? request.items() : null;
+            return mercadoPagoService.simulateApproval(tenant.getId(), order.getId(), tipPercent, items);
         }));
     }
 
@@ -171,6 +174,51 @@ public class PublicMercadoPagoController {
             String paymentId = request != null ? request.paymentId() : null;
             String externalReference = request != null ? request.externalReference() : null;
             return mercadoPagoService.syncPayment(tenant.getId(), order.getId(), paymentId, externalReference);
+        }));
+    }
+
+    @PostMapping("/{slug}/takeout-orders/{folio}/mercadopago/preference")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PreferenceResponse createTakeoutPreference(
+            @PathVariable String slug,
+            @PathVariable String folio,
+            @Valid @RequestBody(required = false) CreatePreferenceRequest request) {
+        Tenant tenant = tenantRepository.findBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException("El restaurante '" + slug + "' no existe."));
+        return TenantContext.callAs(tenant.getId(), () -> transactionTemplate.execute(status -> {
+            Order order = orderRepository.findByFolio(folio)
+                    .orElseThrow(() -> new ResourceNotFoundException("La orden '" + folio + "' no existe."));
+            var tipPercent = request != null ? request.tipPercent() : null;
+            return mercadoPagoService.createPreferenceForOrder(
+                    tenant.getId(), order.getId(), tipPercent, tenant.getName(), tenant.getSlug(), null, null);
+        }));
+    }
+
+    @PostMapping("/{slug}/takeout-orders/{folio}/mercadopago/simulate-approval")
+    public PaymentStatusResponse simulateTakeoutApproval(
+            @PathVariable String slug,
+            @PathVariable String folio,
+            @Valid @RequestBody(required = false) CreatePreferenceRequest request) {
+        Tenant tenant = tenantRepository.findBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException("El restaurante '" + slug + "' no existe."));
+        return TenantContext.callAs(tenant.getId(), () -> transactionTemplate.execute(status -> {
+            Order order = orderRepository.findByFolio(folio)
+                    .orElseThrow(() -> new ResourceNotFoundException("La orden '" + folio + "' no existe."));
+            var tipPercent = request != null ? request.tipPercent() : null;
+            return mercadoPagoService.simulateApproval(tenant.getId(), order.getId(), tipPercent, null);
+        }));
+    }
+
+    @GetMapping("/{slug}/takeout-orders/{folio}/payment-status")
+    public PaymentStatusResponse getTakeoutPaymentStatus(
+            @PathVariable String slug,
+            @PathVariable String folio) {
+        Tenant tenant = tenantRepository.findBySlug(slug)
+                .orElseThrow(() -> new ResourceNotFoundException("El restaurante '" + slug + "' no existe."));
+        return TenantContext.callAs(tenant.getId(), () -> transactionTemplate.execute(status -> {
+            Order order = orderRepository.findByFolio(folio)
+                    .orElseThrow(() -> new ResourceNotFoundException("La orden '" + folio + "' no existe."));
+            return mercadoPagoService.getPaymentStatus(tenant.getId(), order.getId());
         }));
     }
 }

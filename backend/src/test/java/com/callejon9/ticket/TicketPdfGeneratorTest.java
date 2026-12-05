@@ -140,4 +140,39 @@ class TicketPdfGeneratorTest {
                     .contains("¡Vuelve pronto por más tacos!");
         }
     }
+
+    @Test
+    @DisplayName("El recibo refleja la moneda configurada y el enlace de reseñas de Google")
+    void receiptContainsCurrencyAndGoogleReviewsUrl() throws Exception {
+        var ticket = Ticket.builder()
+                .folio("TCK-EUR-7")
+                .closedAt(Instant.now())
+                .itemsSnapshot(List.of())
+                .subtotal(new BigDecimal("42.50"))
+                .tip(new BigDecimal("4.25"))
+                .total(new BigDecimal("46.75"))
+                .paymentMethod(PaymentMethod.CARD)
+                .change(BigDecimal.ZERO)
+                .paymentsSnapshot(List.of())
+                .build();
+
+        byte[] pdf = new TicketPdfGenerator().generate(
+                ticket,
+                "Taberna Sol",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "EUR",
+                "https://g.page/r/taberna-sol/review"
+        );
+
+        try (var reader = new PdfReader(pdf)) {
+            var text = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertThat(text)
+                    .contains("46.75 EUR")
+                    .contains("https://g.page/r/taberna-sol/review");
+        }
+    }
 }

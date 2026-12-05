@@ -42,6 +42,20 @@ describe("lib/kitchen-timing (Semáforo y temporizadores de cocina)", () => {
       const inTwoMinutes = new Date(BASE_TIME + 2 * 60_000).toISOString();
       expect(orderAge(inTwoMinutes, BASE_TIME)).toBe("normal");
     });
+
+    it("respeta umbrales personalizados por restaurante (cafetería 5/10 min vs asador 20/35 min)", () => {
+      const sixMinutesAgo = new Date(BASE_TIME - 6 * 60_000).toISOString();
+      const twelveMinutesAgo = new Date(BASE_TIME - 12 * 60_000).toISOString();
+      const twentyTwoMinutesAgo = new Date(BASE_TIME - 22 * 60_000).toISOString();
+
+      const cafe = { warningMinutes: 5, criticalMinutes: 10 };
+      expect(orderAge(sixMinutesAgo, BASE_TIME, cafe)).toBe("warning");
+      expect(orderAge(twelveMinutesAgo, BASE_TIME, cafe)).toBe("critical");
+
+      const steakhouse = { warningMinutes: 20, criticalMinutes: 35 };
+      expect(orderAge(twelveMinutesAgo, BASE_TIME, steakhouse)).toBe("normal");
+      expect(orderAge(twentyTwoMinutesAgo, BASE_TIME, steakhouse)).toBe("warning");
+    });
   });
 
   describe("elapsedLabel — Etiquetas de tiempo transcurrido en lenguaje humano", () => {

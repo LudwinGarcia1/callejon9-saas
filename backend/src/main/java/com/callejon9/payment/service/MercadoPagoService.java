@@ -13,6 +13,7 @@ import com.callejon9.payment.web.dto.PreferenceResponse;
 import com.callejon9.platform.tenant.domain.Tenant;
 import com.callejon9.platform.tenant.repository.TenantRepository;
 import com.callejon9.sale.service.CheckoutService;
+import com.callejon9.sale.web.dto.SplitItemSelection;
 import com.callejon9.shared.error.BusinessRuleException;
 import com.callejon9.shared.error.ResourceNotFoundException;
 import com.callejon9.table.domain.RestaurantTable;
@@ -79,6 +80,17 @@ public class MercadoPagoService {
             String restaurantName,
             String restaurantSlug,
             Integer tableNumber) {
+        return createPreferenceForOrder(tenantId, orderId, tipPercent, restaurantName, restaurantSlug, tableNumber, null);
+    }
+
+    public PreferenceResponse createPreferenceForOrder(
+            UUID tenantId,
+            UUID orderId,
+            BigDecimal tipPercent,
+            String restaurantName,
+            String restaurantSlug,
+            Integer tableNumber,
+            List<SplitItemSelection> selectedItems) {
 
         return TenantContext.callAs(tenantId, () -> transactionTemplate.execute(status -> {
             Order order = orderRepository.findById(orderId)
@@ -97,10 +109,31 @@ public class MercadoPagoService {
             }
 
             BigDecimal effectiveTipPercent = tipPercent != null ? tipPercent : BigDecimal.ZERO;
-            BigDecimal subtotal = items.stream()
-                    .map(it -> it.getUnitPrice().multiply(BigDecimal.valueOf(it.getQuantity())))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal subtotal;
+            if (selectedItems != null && !selectedItems.isEmpty()) {
+                var itemMap = items.stream().collect(java.util.stream.Collectors.toMap(OrderItem::getId, it -> it));
+                subtotal = BigDecimal.ZERO;
+                for (SplitItemSelection sel : selectedItems) {
+                    OrderItem item = itemMap.get(sel.orderItemId());
+                    if (item == null) {
+                        throw new BusinessRuleException("Uno de los platillos seleccionados no pertenece a esta orden.");
+                    }
+                    int remaining = item.getQuantity() - item.getPaidQuantity();
+                    if (sel.quantity() <= 0 || sel.quantity() > remaining) {
+                        throw new BusinessRuleException("Cantidad inválida para " + item.getProductName() + ".");
+                    }
+                    subtotal = subtotal.add(item.getUnitPrice().multiply(BigDecimal.valueOf(sel.quantity())));
+                }
+                subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
+            } else {
+                subtotal = items.stream()
+                        .map(it -> it.getUnitPrice().multiply(BigDecimal.valueOf(Math.max(0, it.getQuantity() - it.getPaidQuantity()))))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .setScale(2, RoundingMode.HALF_UP);
+            }
+            if (subtotal.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessRuleException("No hay saldo pendiente por pagar en esta orden.");
+            }
             BigDecimal tip = subtotal.multiply(effectiveTipPercent)
                     .divide(BigDecimal.valueOf(100), 10, RoundingMode.HALF_UP)
                     .setScale(2, RoundingMode.HALF_UP);
@@ -113,6 +146,8 @@ public class MercadoPagoService {
             String successBackUrl;
             if (tableNumber != null && restaurantSlug != null) {
                 successBackUrl = properties.getFrontendBaseUrl() + "/m/" + restaurantSlug + "/" + tableNumber;
+            } else if (restaurantSlug != null) {
+                successBackUrl = properties.getFrontendBaseUrl() + "/m/" + restaurantSlug;
             } else {
                 successBackUrl = properties.getFrontendBaseUrl() + "/cashier";
             }
@@ -135,7 +170,8 @@ public class MercadoPagoService {
             boolean isPaid = order.getStatus() == OrderStatus.PAID;
             String ticketFolio = null;
             if (isPaid) {
-                ticketFolio = ticketRepository.findByOrderId(orderId)
+                ticketFolio = ticketRepository.findFirstByOrderIdOrderByClosedAtDesc(orderId)
+                        .or(() -> ticketRepository.findByOrderId(orderId))
                         .map(Ticket::getFolio)
                         .orElse(null);
             }
@@ -157,7 +193,8 @@ public class MercadoPagoService {
                     .orElseThrow(() -> new ResourceNotFoundException("La orden " + orderId + " no existe."));
 
             if (order.getStatus() == OrderStatus.PAID) {
-                String ticketFolio = ticketRepository.findByOrderId(orderId)
+                String ticketFolio = ticketRepository.findFirstByOrderIdOrderByClosedAtDesc(orderId)
+                        .or(() -> ticketRepository.findByOrderId(orderId))
                         .map(Ticket::getFolio)
                         .orElse(null);
                 return new PaymentStatusResponse(
@@ -444,12 +481,20 @@ public class MercadoPagoService {
     }
 
     public PaymentStatusResponse simulateApproval(UUID tenantId, UUID orderId, BigDecimal tipPercent) {
+        return simulateApproval(tenantId, orderId, tipPercent, null);
+    }
+
+    public PaymentStatusResponse simulateApproval(
+            UUID tenantId,
+            UUID orderId,
+            BigDecimal tipPercent,
+            List<SplitItemSelection> selectedItems) {
         return TenantContext.callAs(tenantId, () -> transactionTemplate.execute(status -> {
-            Ticket ticket = checkoutService.checkoutMercadoPago(
-                    orderId,
-                    tipPercent != null ? tipPercent : BigDecimal.ZERO,
-                    "MOCK-PAYMENT-" + UUID.randomUUID()
-            );
+            BigDecimal effectiveTip = tipPercent != null ? tipPercent : BigDecimal.ZERO;
+            String paymentId = "MOCK-PAYMENT-" + UUID.randomUUID();
+            Ticket ticket = (selectedItems != null && !selectedItems.isEmpty())
+                    ? checkoutService.checkoutByItems(orderId, selectedItems, effectiveTip, null, null, paymentId)
+                    : checkoutService.checkoutMercadoPago(orderId, effectiveTip, paymentId);
 
             Order order = orderRepository.findById(orderId).orElseThrow();
             return new PaymentStatusResponse(

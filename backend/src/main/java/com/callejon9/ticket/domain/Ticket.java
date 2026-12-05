@@ -58,6 +58,13 @@ public class Ticket extends TenantScopedEntity {
     @Column(nullable = false)
     private BigDecimal subtotal;
 
+    @Column(name = "coupon_code", length = 40)
+    private String couponCode;
+
+    @Builder.Default
+    @Column(name = "discount_amount", nullable = false)
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
     @Column(nullable = false)
     private BigDecimal tip;
 

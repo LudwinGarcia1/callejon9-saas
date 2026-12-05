@@ -49,6 +49,8 @@ public class TicketService {
         String ticketFooterMessage = tenant != null ? tenant.getTicketFooterMessage() : null;
         String wifiSsid = tenant != null ? tenant.getWifiSsid() : null;
         String wifiPassword = tenant != null ? tenant.getWifiPassword() : null;
+        String currencyCode = tenant != null ? tenant.getCurrencyCode() : Tenant.DEFAULT_CURRENCY_CODE;
+        String googleReviewsUrl = tenant != null ? tenant.getGoogleReviewsUrl() : null;
         return pdfGenerator.generate(
                 ticket,
                 restaurantName,
@@ -56,6 +58,8 @@ public class TicketService {
                 taxId,
                 ticketFooterMessage,
                 wifiSsid,
-                wifiPassword);
+                wifiPassword,
+                currencyCode,
+                googleReviewsUrl);
     }
 }

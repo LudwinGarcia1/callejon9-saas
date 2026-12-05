@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArmchairIcon,
   BellRing,
+  CalendarClockIcon,
   CheckCircle2Icon,
   ClockIcon,
   SearchIcon,
@@ -17,12 +18,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScreenShell } from "@/components/layout/screen-shell";
 import { Money } from "@/components/shared/money";
 import { QueryState } from "@/components/shared/query-state";
+import { ReservationsManager } from "@/components/shared/reservations-manager";
 import { StatusDot, statusTone } from "@/components/shared/status-badge";
 import { useOpenOrders } from "@/hooks/use-open-orders";
 import { useWaiterCalls } from "@/hooks/use-waiter-calls";
@@ -61,6 +64,7 @@ export function WaiterView() {
   const [selectedFreeTable, setSelectedFreeTable] = useState<TableResponse | null>(null);
   const [filter, setFilter] = useState<TableFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showReservations, setShowReservations] = useState(false);
 
   const tablesQuery = useQuery({
     queryKey: queryKeys.tables.all(),
@@ -166,9 +170,21 @@ export function WaiterView() {
               {readyOrdersCount} {readyOrdersCount === 1 ? "orden lista" : "órdenes listas"}
             </span>
           )}
+          <Button
+            type="button"
+            variant={showReservations ? "brand" : "outline"}
+            size="sm"
+            onClick={() => setShowReservations((prev) => !prev)}
+            className="gap-1.5"
+          >
+            <CalendarClockIcon className="size-3.5" />
+            {showReservations ? "Ocultar agenda" : "Reservaciones / Espera"}
+          </Button>
         </div>
       }
     >
+      {showReservations && <ReservationsManager />}
+
       {/* 3 TARJETAS DE ESTADO DEL SALON */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="border-brand/30 bg-gradient-to-br from-brand/10 via-card to-card shadow-xs">

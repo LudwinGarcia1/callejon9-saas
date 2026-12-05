@@ -16,5 +16,17 @@ public record AnalyticsResponse(
         List<TopProductRow> topProducts,
         AnalyticsSummary summary,
         List<SalesByHourRow> salesByHour,
-        List<CategoryRevenueRow> categoryBreakdown) {
+        List<CategoryRevenueRow> categoryBreakdown,
+        List<ProductProfitabilityRow> profitability) {
+
+    public AnalyticsResponse(
+            List<ParetoRow> pareto,
+            List<SalesByDayRow> salesByDay,
+            List<PaymentMixRow> paymentMix,
+            List<TopProductRow> topProducts,
+            AnalyticsSummary summary,
+            List<SalesByHourRow> salesByHour,
+            List<CategoryRevenueRow> categoryBreakdown) {
+        this(pareto, salesByDay, paymentMix, topProducts, summary, salesByHour, categoryBreakdown, List.of());
+    }
 }

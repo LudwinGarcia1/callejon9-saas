@@ -41,6 +41,21 @@ public class TicketPdfGenerator {
             String ticketFooterMessage,
             String wifiSsid,
             String wifiPassword) {
+        return generate(ticket, restaurantName, slogan, taxId, ticketFooterMessage, wifiSsid, wifiPassword, "MXN", null);
+    }
+
+    public byte[] generate(
+            Ticket ticket,
+            String restaurantName,
+            String slogan,
+            String taxId,
+            String ticketFooterMessage,
+            String wifiSsid,
+            String wifiPassword,
+            String currencyCode,
+            String googleReviewsUrl) {
+        String currency = (currencyCode == null || currencyCode.isBlank()) ? "MXN" : currencyCode.trim().toUpperCase();
+        String symbol = "EUR".equals(currency) ? "€" : "$";
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Document document = new Document();
@@ -68,16 +83,16 @@ public class TicketPdfGenerator {
             document.add(buildItemsTable(ticket, normalFont, boldFont));
 
             document.add(new Paragraph(" "));
-            document.add(new Paragraph("Subtotal: $" + ticket.getSubtotal().toPlainString(), normalFont));
-            document.add(new Paragraph("Propina: $" + ticket.getTip().toPlainString(), normalFont));
-            document.add(new Paragraph("Total: $" + ticket.getTotal().toPlainString(), boldFont));
+            document.add(new Paragraph("Subtotal: " + symbol + ticket.getSubtotal().toPlainString(), normalFont));
+            document.add(new Paragraph("Propina: " + symbol + ticket.getTip().toPlainString(), normalFont));
+            document.add(new Paragraph("Total: " + symbol + ticket.getTotal().toPlainString() + " " + currency, boldFont));
             document.add(new Paragraph(
                     "Metodo de pago: " + paymentMethodLabel(ticket), normalFont));
             for (var payment : ticket.getPaymentsSnapshot()) {
-                document.add(new Paragraph(paymentMethodLabel(payment.method()) + ": $" + payment.amount().toPlainString()
-                        + " | Recibido: $" + payment.receivedAmount().toPlainString(), normalFont));
+                document.add(new Paragraph(paymentMethodLabel(payment.method()) + ": " + symbol + payment.amount().toPlainString()
+                        + " | Recibido: " + symbol + payment.receivedAmount().toPlainString(), normalFont));
             }
-            document.add(new Paragraph("Cambio: $" + ticket.getChange().toPlainString(), normalFont));
+            document.add(new Paragraph("Cambio: " + symbol + ticket.getChange().toPlainString(), normalFont));
 
             if (wifiSsid != null && !wifiSsid.isBlank()) {
                 document.add(new Paragraph(" "));
@@ -86,6 +101,11 @@ public class TicketPdfGenerator {
                     wifiText += " | Clave: " + wifiPassword.trim();
                 }
                 document.add(new Paragraph(wifiText, wifiFont));
+            }
+
+            if (googleReviewsUrl != null && !googleReviewsUrl.isBlank()) {
+                document.add(new Paragraph(" "));
+                document.add(new Paragraph("¡Califícanos en Google!: " + googleReviewsUrl.trim(), wifiFont));
             }
 
             document.add(new Paragraph(" "));

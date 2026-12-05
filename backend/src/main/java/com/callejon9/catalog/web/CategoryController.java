@@ -41,13 +41,26 @@ public class CategoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public CategoryResponse create(@Valid @RequestBody CreateCategoryRequest request) {
         return CategoryResponse.from(
-                categoryService.createCategory(request.name(), request.sortOrderOrDefault()));
+                categoryService.createCategory(
+                        request.name(),
+                        request.sortOrderOrDefault(),
+                        request.availableFrom(),
+                        request.availableUntil(),
+                        request.nameEn(),
+                        request.prepStation()));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public CategoryResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateCategoryRequest request) {
         return CategoryResponse.from(
-                categoryService.updateCategory(id, request.name(), request.sortOrder()));
+                categoryService.updateCategory(
+                        id,
+                        request.name(),
+                        request.sortOrder(),
+                        request.availableFrom(),
+                        request.availableUntil(),
+                        request.nameEn(),
+                        request.prepStation()));
     }
 }

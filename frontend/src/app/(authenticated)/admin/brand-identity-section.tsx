@@ -40,6 +40,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QueryState } from "@/components/shared/query-state";
+import { SeasonalBanner } from "@/components/shared/seasonal-banner";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
@@ -1504,6 +1505,15 @@ export function BrandIdentitySection() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Banner estacional temporal si está activo */}
+                  {saved?.seasonalTheme && (
+                    <SeasonalBanner
+                      seasonalTheme={saved.seasonalTheme}
+                      compact
+                      className="mt-2 rounded-md"
+                    />
+                  )}
 
                   {/* Banner promocional destacado si existe */}
                   {activePromoBannerText && (

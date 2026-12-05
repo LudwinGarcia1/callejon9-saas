@@ -21,6 +21,8 @@ vi.mock("@/hooks/use-session", () => ({
       ticketFooterMessage: "¡Gracias por visitarnos, vuelve pronto!",
       wifiSsid: "Taqueria_WiFi",
       wifiPassword: "tacosricos123",
+      googleReviewsUrl: "https://g.page/r/taqueria-el-pastor/review",
+      currencyCode: "MXN",
     },
     isLoading: false,
     logout: vi.fn(),
@@ -83,8 +85,10 @@ describe("ThermalReceiptDialog", () => {
     expect(screen.getByText(/Taqueria_WiFi/i)).toBeDefined();
     expect(screen.getByText(/tacosricos123/i)).toBeDefined();
 
-    // Mensaje personalizado de despedida
+    // Mensaje personalizado de despedida y bloque de QR de Reseñas en Google
     expect(screen.getByText(/¡Gracias por visitarnos, vuelve pronto!/i)).toBeDefined();
+    expect(screen.getByTestId("thermal-google-reviews-qr")).toBeDefined();
+    expect(screen.getByText(/¡CALIFÍCANOS EN GOOGLE!/i)).toBeDefined();
   });
 
   it("invoca window.print() al hacer click en Imprimir", () => {

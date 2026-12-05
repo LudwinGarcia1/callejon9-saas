@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangleIcon,
@@ -9,8 +9,11 @@ import {
   ClockIcon,
   FlameIcon,
   MessageSquareWarningIcon,
+  PrinterIcon,
   RadioIcon,
   UtensilsIcon,
+  Volume2Icon,
+  VolumeXIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,19 +23,99 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QueryState } from "@/components/shared/query-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useKitchenChannel } from "@/hooks/use-kitchen-channel";
+import { useSession } from "@/hooks/use-session";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
-import { elapsedLabel, orderAge, type OrderAge } from "@/lib/kitchen-timing";
+import {
+  DEFAULT_CRITICAL_AFTER_MINUTES,
+  DEFAULT_WARNING_AFTER_MINUTES,
+  elapsedLabel,
+  orderAge,
+  type OrderAge,
+} from "@/lib/kitchen-timing";
 import { queryKeys } from "@/lib/query-keys";
+import { playKitchenOrderChime } from "@/lib/sound-alerts";
 import { cn } from "@/lib/utils";
 import {
   KITCHEN_STATUS_LABELS,
   type KitchenItemResponse,
   type KitchenItemStatus,
   type KitchenOrderResponse,
+  type PrepStation,
   type TableResponse,
   type UpdateKitchenItemStatusRequest,
 } from "@/lib/types";
+
+type StationFilter = "ALL" | PrepStation;
+
+const STATION_TABS: { id: StationFilter; label: string; emoji: string }[] = [
+  { id: "ALL", label: "Todas las estaciones", emoji: "📋" },
+  { id: "KITCHEN", label: "Cocina", emoji: "🍳" },
+  { id: "BAR", label: "Barra", emoji: "🍹" },
+  { id: "DESSERTS", label: "Postres", emoji: "🍰" },
+  { id: "GRILL", label: "Parrilla", emoji: "🔥" },
+];
+
+const STATION_BADGE: Record<PrepStation, string> = {
+  KITCHEN: "🍳 Cocina",
+  BAR: "🍹 Barra",
+  DESSERTS: "🍰 Postres",
+  GRILL: "🔥 Parrilla",
+};
+
+function printKitchenChit80mm(
+  order: KitchenOrderResponse,
+  destinationLabel: string,
+  stationLabel: string,
+) {
+  if (typeof window === "undefined") return;
+  const popup = window.open("", "_blank", "width=340,height=600");
+  if (!popup) {
+    toast.error("Permite ventanas emergentes para imprimir la comanda térmica 80mm.");
+    return;
+  }
+  const escapeHtml = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const timeText = new Date(order.sentToKitchenAt ?? Date.now()).toLocaleTimeString("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const itemsHtml = order.items
+    .map((item) => {
+      const mods = (item.modifiers ?? [])
+        .map((m) => `<div class="mod">+ ${escapeHtml(m.optionName)}</div>`)
+        .join("");
+      const note = item.notes ? `<div class="note">NOTA: ${escapeHtml(item.notes)}</div>` : "";
+      return `<div class="item"><div class="row"><span class="qty">${item.quantity}x</span><span class="name">${escapeHtml(item.productName)}</span></div>${mods}${note}</div>`;
+    })
+    .join("");
+
+  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Comanda ${escapeHtml(order.folio)}</title><style>
+    @page { size: 80mm auto; margin: 2mm; }
+    body { font-family: 'Courier New', monospace; width: 76mm; margin: 0 auto; color: #000; font-size: 13px; }
+    .hdr { text-align: center; border-bottom: 2px dashed #000; padding-bottom: 6px; margin-bottom: 8px; }
+    .station { font-size: 12px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }
+    .dest { font-size: 20px; font-weight: 900; margin: 4px 0; }
+    .meta { font-size: 12px; }
+    .item { padding: 6px 0; border-bottom: 1px dotted #000; }
+    .row { display: flex; gap: 8px; font-size: 16px; font-weight: 900; }
+    .qty { min-width: 28px; }
+    .mod { margin-left: 36px; font-size: 13px; font-weight: 700; }
+    .note { margin-left: 36px; font-size: 13px; font-weight: 900; background: #000; color: #fff; padding: 2px 4px; margin-top: 2px; display: inline-block; }
+    .extra { margin-top: 6px; font-size: 12px; font-weight: 700; }
+  </style></head><body>
+    <div class="hdr">
+      <div class="station">COMANDA · ${escapeHtml(stationLabel)}</div>
+      <div class="dest">${escapeHtml(destinationLabel)}</div>
+      <div class="meta">${escapeHtml(order.folio)} · ${escapeHtml(timeText)}</div>
+      ${order.deliveryAddress ? `<div class="extra">DIR: ${escapeHtml(order.deliveryAddress)}</div>` : ""}
+      ${order.pickupNotes ? `<div class="extra">OBS: ${escapeHtml(order.pickupNotes)}</div>` : ""}
+    </div>
+    ${itemsHtml}
+    <script>window.onload = function(){ window.print(); };</script>
+  </body></html>`);
+  popup.document.close();
+}
 
 const KITCHEN_POLL_INTERVAL_MS = 5_000;
 const KITCHEN_POLL_INTERVAL_LIVE_MS = 30_000;
@@ -77,25 +160,84 @@ function isReadyOrBeyond(status: KitchenItemStatus): boolean {
 }
 
 export function KitchenView() {
+  const { user } = useSession();
   const queryClient = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
   const [filter, setFilter] = useState<KitchenFilter>("ALL");
+  const [stationFilter, setStationFilter] = useState<StationFilter>(() => {
+    if (typeof window === "undefined") return "ALL";
+    const param = new URLSearchParams(window.location.search).get("station")?.toUpperCase();
+    if (param === "KITCHEN" || param === "BAR" || param === "DESSERTS" || param === "GRILL") {
+      return param;
+    }
+    return "ALL";
+  });
+  const [localMuted, setLocalMuted] = useState(false);
+  const seenOrderIdsRef = useRef<Set<string> | null>(null);
+
+  function handleStationChange(next: StationFilter) {
+    setStationFilter(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (next === "ALL") {
+        url.searchParams.delete("station");
+      } else {
+        url.searchParams.set("station", next);
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
+  }
+
+  const warningMinutes = user?.kitchenWarningMinutes ?? DEFAULT_WARNING_AFTER_MINUTES;
+  const criticalMinutes = user?.kitchenCriticalMinutes ?? DEFAULT_CRITICAL_AFTER_MINUTES;
+  const tenantSoundEnabled = user?.kitchenSoundEnabled ?? true;
+  const soundActive = tenantSoundEnabled && !localMuted;
+  const thresholds = useMemo(
+    () => ({ warningMinutes, criticalMinutes }),
+    [warningMinutes, criticalMinutes],
+  );
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
     return () => clearInterval(id);
   }, []);
 
-  const { connected } = useKitchenChannel(() => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.orders() });
+  const { connected } = useKitchenChannel((event) => {
+    // Una comanda nueva llega como OrderResponse (sin orderId); un cambio de platillo trae orderId.
+    if (!("orderId" in event)) {
+      if (soundActive) {
+        playKitchenOrderChime();
+      }
+      seenOrderIdsRef.current?.add(event.id);
+    }
+    queryClient.invalidateQueries({ queryKey: ["kitchen", "orders"] });
   });
 
   const ordersQuery = useQuery({
-    queryKey: queryKeys.kitchen.orders(),
-    queryFn: () => api.get<KitchenOrderResponse[]>(endpoints.kitchen.orders()),
+    queryKey: queryKeys.kitchen.orders(stationFilter),
+    queryFn: () => api.get<KitchenOrderResponse[]>(endpoints.kitchen.orders(stationFilter)),
     refetchInterval: connected ? KITCHEN_POLL_INTERVAL_LIVE_MS : KITCHEN_POLL_INTERVAL_MS,
     refetchIntervalInBackground: false,
   });
+
+  // Fallback sonoro también si llegó una comanda nueva por polling sin WebSocket.
+  useEffect(() => {
+    if (!ordersQuery.data) return;
+    if (seenOrderIdsRef.current === null) {
+      seenOrderIdsRef.current = new Set(ordersQuery.data.map((o) => o.id));
+      return;
+    }
+    let hasNewOrder = false;
+    for (const order of ordersQuery.data) {
+      if (!seenOrderIdsRef.current.has(order.id)) {
+        seenOrderIdsRef.current.add(order.id);
+        hasNewOrder = true;
+      }
+    }
+    if (hasNewOrder && soundActive) {
+      playKitchenOrderChime();
+    }
+  }, [ordersQuery.data, soundActive]);
 
   const tablesQuery = useQuery({
     queryKey: queryKeys.tables.all(),
@@ -109,11 +251,11 @@ export function KitchenView() {
       } satisfies UpdateKitchenItemStatusRequest),
     onSuccess: (updatedItem) => {
       const orders = queryClient.getQueryData<KitchenOrderResponse[]>(
-        queryKeys.kitchen.orders(),
+        queryKeys.kitchen.orders(stationFilter),
       );
       const order = orders?.find((candidate) => candidate.id === updatedItem.orderId);
 
-      queryClient.invalidateQueries({ queryKey: queryKeys.kitchen.orders() });
+      queryClient.invalidateQueries({ queryKey: ["kitchen", "orders"] });
       toast.success(
         `${updatedItem.productName} -> ${KITCHEN_STATUS_LABELS[updatedItem.kitchenStatus]}.`,
       );
@@ -143,7 +285,7 @@ export function KitchenView() {
     let prepItems = 0;
     let urgentOrders = 0;
     for (const order of orders) {
-      const age = orderAge(order.sentToKitchenAt, now);
+      const age = orderAge(order.sentToKitchenAt, now, thresholds);
       if (age !== "normal") urgentOrders++;
       for (const item of order.items) {
         if (item.kitchenStatus === "PENDING") pendingItems += item.quantity;
@@ -151,22 +293,28 @@ export function KitchenView() {
       }
     }
     return { pendingItems, prepItems, urgentOrders };
-  }, [orders, now]);
+  }, [orders, now, thresholds]);
 
   const visibleOrders = useMemo(() => {
     return orders.filter((order) => {
-      if (filter === "URGENT") return orderAge(order.sentToKitchenAt, now) !== "normal";
+      if (filter === "URGENT") return orderAge(order.sentToKitchenAt, now, thresholds) !== "normal";
       if (filter === "PENDING") return order.items.some((i) => i.kitchenStatus === "PENDING");
       if (filter === "IN_PREPARATION") {
         return order.items.some((i) => i.kitchenStatus === "IN_PREPARATION");
       }
       return true;
     });
-  }, [orders, filter, now]);
+  }, [orders, filter, now, thresholds]);
 
-  function tableLabel(tableId: string | null): string {
-    if (!tableId) return "Para llevar";
-    const table = tablesQuery.data?.find((candidate) => candidate.id === tableId);
+  function tableLabel(order: KitchenOrderResponse): string {
+    if (order.orderType === "PICKUP") {
+      return `🛍️ Para llevar${order.customerName ? ` · ${order.customerName}` : ""}`;
+    }
+    if (order.orderType === "DELIVERY") {
+      return `🛵 Domicilio${order.customerName ? ` · ${order.customerName}` : ""}`;
+    }
+    if (!order.tableId) return "Para llevar";
+    const table = tablesQuery.data?.find((candidate) => candidate.id === order.tableId);
     return table ? `Mesa ${table.number}` : "Mesa";
   }
 
@@ -177,7 +325,42 @@ export function KitchenView() {
         subtitle="Comandas ordenadas por antigüedad con control de tiempos y notas destacadas."
         contentClassName="flex flex-col gap-5"
         actions={
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              title="Umbrales de semáforo configurados por el restaurante"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/70 px-3 py-1 font-mono text-[11px] font-semibold text-muted-foreground"
+            >
+              <ClockIcon className="size-3 text-amber-400" />
+              <span>≥{warningMinutes}m</span>
+              <span className="opacity-40">/</span>
+              <span className="text-rose-400">≥{criticalMinutes}m</span>
+            </span>
+            <button
+              type="button"
+              disabled={!tenantSoundEnabled}
+              onClick={() => setLocalMuted((muted) => !muted)}
+              title={
+                !tenantSoundEnabled
+                  ? "Alertas sonoras desactivadas en Administración"
+                  : soundActive
+                  ? "Silenciar alertas sonoras en esta pantalla"
+                  : "Activar alertas sonoras en esta pantalla"
+              }
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors",
+                soundActive
+                  ? "border-brand/40 bg-brand/15 text-brand hover:bg-brand/25"
+                  : "border-border/80 bg-muted/40 text-muted-foreground hover:text-foreground",
+                !tenantSoundEnabled && "cursor-not-allowed opacity-60",
+              )}
+            >
+              {soundActive ? (
+                <Volume2Icon className="size-3.5" />
+              ) : (
+                <VolumeXIcon className="size-3.5" />
+              )}
+              {!tenantSoundEnabled ? "Sonido off" : soundActive ? "Sonido" : "Silenciado"}
+            </button>
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider",
@@ -193,6 +376,30 @@ export function KitchenView() {
           </div>
         }
       >
+        {/* SELECTOR DE ESTACIONES KDS (COCINA / BARRA / POSTRES / PARRILLA) */}
+        <div
+          role="group"
+          aria-label="Estación de preparación KDS"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {STATION_TABS.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              aria-pressed={stationFilter === st.id}
+              onClick={() => handleStationChange(st.id)}
+              className={cn(
+                "rounded-xl border px-3.5 py-2 text-xs font-bold transition-all active:scale-95",
+                stationFilter === st.id
+                  ? "border-brand bg-brand text-brand-foreground shadow-sm"
+                  : "border-border/80 bg-card text-muted-foreground hover:border-brand/50 hover:text-foreground",
+              )}
+            >
+              {st.emoji} {st.label}
+            </button>
+          ))}
+        </div>
+
         {/* BARRA DE RESUMEN Y FILTROS DE ESTACION */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/80 p-3.5 shadow-xs">
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -266,7 +473,7 @@ export function KitchenView() {
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {visibleOrders.map((order) => {
-                const age = orderAge(order.sentToKitchenAt, now);
+                const age = orderAge(order.sentToKitchenAt, now, thresholds);
                 const totalItems = order.items.length;
                 const doneItems = order.items.filter((i) => isReadyOrBeyond(i.kitchenStatus)).length;
                 const progressPct = totalItems > 0 ? (doneItems / totalItems) * 100 : 0;
@@ -299,11 +506,34 @@ export function KitchenView() {
                               {elapsedLabel(order.sentToKitchenAt, now)}
                             </span>
                           </div>
-                          <p className="mt-2 font-display text-[32px] font-bold leading-none text-foreground">
-                            {tableLabel(order.tableId)}
+                          <p className="mt-2 font-display text-[28px] font-bold leading-tight text-foreground">
+                            {tableLabel(order)}
                           </p>
+                          {(order.deliveryAddress || order.pickupNotes) && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {order.deliveryAddress && <span>📍 {order.deliveryAddress}</span>}
+                              {order.deliveryAddress && order.pickupNotes && " · "}
+                              {order.pickupNotes && <span>📝 {order.pickupNotes}</span>}
+                            </p>
+                          )}
                         </div>
-                        <StatusBadge kind="order" status={order.status} />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            title="Imprimir comanda térmica 80mm"
+                            aria-label={`Imprimir comanda ${order.folio}`}
+                            onClick={() => {
+                              const currentStationLabel =
+                                STATION_TABS.find((t) => t.id === stationFilter)?.label ?? "Cocina";
+                              printKitchenChit80mm(order, tableLabel(order), currentStationLabel);
+                            }}
+                          >
+                            <PrinterIcon className="size-3.5" />
+                          </Button>
+                          <StatusBadge kind="order" status={order.status} />
+                        </div>
                       </header>
 
                       {/* Barra de progreso de la comanda */}
@@ -348,7 +578,24 @@ export function KitchenView() {
                                     <span className={cn(done && "line-through")}>
                                       {item.productName}
                                     </span>
+                                    {stationFilter === "ALL" && item.prepStation && item.prepStation !== "KITCHEN" && (
+                                      <span className="inline-flex shrink-0 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                        {STATION_BADGE[item.prepStation]}
+                                      </span>
+                                    )}
                                   </p>
+                                  {item.modifiers && item.modifiers.length > 0 && (
+                                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                      {item.modifiers.map((mod, mIdx) => (
+                                        <span
+                                          key={mIdx}
+                                          className="inline-flex items-center rounded-lg border border-brand/40 bg-brand/12 px-2 py-0.5 text-[11px] font-bold text-brand"
+                                        >
+                                          + {mod.optionName}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                   {item.notes && (
                                     <div className="mt-2 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/12 px-3 py-2 text-xs font-semibold text-amber-200">
                                       <MessageSquareWarningIcon className="mt-0.5 size-4 shrink-0 text-amber-400" />

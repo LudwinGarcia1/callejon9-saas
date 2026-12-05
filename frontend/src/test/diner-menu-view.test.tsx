@@ -290,4 +290,187 @@ describe("DinerMenuView (Auto-pedido y Menú QR)", () => {
 
     get.mockRestore();
   });
+
+  it("aplica saludo por horario, filtra categorías programadas, muestra banner estacional y reseñas Google al pedir la cuenta", async () => {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockImplementation(async (path: string) => {
+      if (path.endsWith("/catalog")) {
+        return {
+          restaurantName: "Café Sol",
+          slug: "cafe-sol",
+          timezone: "America/Mexico_City",
+          seasonalTheme: "FIESTAS_PATRIAS",
+          currencyCode: "USD",
+          tipPresets: "5,10,15",
+          googleReviewsUrl: "https://g.page/r/cafe-sol/review",
+          categories: [
+            { id: "cat-br", name: "Desayunos", availableFrom: "07:00", availableUntil: "12:30" },
+            { id: "cat-hh", name: "Happy Hour", availableFrom: "17:00", availableUntil: "20:00" },
+          ],
+          products: [
+            {
+              id: "p-br",
+              name: "Chilaquiles Verdes",
+              description: "Con crema y queso fresco",
+              price: 12,
+              categoryId: "cat-br",
+            },
+            {
+              id: "p-hh",
+              name: "Mezcalita de Maracuyá",
+              description: "Coctel artesanal 2x1",
+              price: 9,
+              categoryId: "cat-hh",
+            },
+          ],
+        };
+      }
+      return {
+        id: "ord-1",
+        folio: "ORD-10",
+        tableId: "t-1",
+        waiterId: null,
+        guestCount: 2,
+        status: "SENT",
+        total: 12,
+        openedAt: "2026-12-01T15:00:00Z",
+        sentToKitchenAt: "2026-12-01T15:00:00Z",
+        closedAt: null,
+        items: [
+          {
+            id: "oi-1",
+            productId: "p-br",
+            productName: "Chilaquiles Verdes",
+            unitPrice: 12,
+            quantity: 1,
+            kitchenStatus: "PENDING",
+            notes: null,
+          },
+        ],
+      };
+    });
+
+    // 09:30 hora CDMX (15:30Z): Desayunos activo, Happy Hour fuera de horario
+    render(
+      <DinerMenuView
+        slug="cafe-sol"
+        tableNumber="2"
+        now={new Date("2026-12-01T15:30:00Z")}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Chilaquiles Verdes").length).toBeGreaterThan(0);
+    });
+
+    // Saludo matutino y banner estacional
+    expect(screen.getByTestId("menu-time-greeting").textContent).toContain("¡Buenos días!");
+    expect(screen.getByRole("region", { name: /Ambiente estacional: Fiestas Patrias/i })).toBeDefined();
+
+    // Happy Hour está oculto por horario hasta pulsar "Ver toda la carta"
+    expect(screen.queryByText("Mezcalita de Maracuyá")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Ver toda la carta/i }));
+    expect(await screen.findByText("Mezcalita de Maracuyá")).toBeDefined();
+
+    // Abrir "Cuenta": propinas configurables (5%, 10%, 15%) + USD + tarjeta de Google Reviews
+    fireEvent.click(screen.getByRole("button", { name: /Cuenta/i }));
+    expect(await screen.findByTestId("diner-google-reviews-card")).toBeDefined();
+    expect(screen.getByText(/¡Califícanos en Google!/i)).toBeDefined();
+    expect(screen.getByRole("button", { name: "5%" })).toBeDefined();
+    expect(screen.getAllByText(/USD/i).length).toBeGreaterThan(0);
+
+    get.mockRestore();
+  });
+
+  it("soporta modificadores con costo extra, menú bilingüe ES/EN y división de cuenta por platillo", async () => {
+    const { api } = await import("@/lib/api");
+    const get = vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url.includes("/catalog")) {
+        return {
+          restaurantName: "Bistró Mar",
+          slug: "bistro-mar",
+          timezone: "America/Mexico_City",
+          currencyCode: "MXN",
+          tipPresets: "10,15,20",
+          bilingualMenuEnabled: true,
+          categories: [{ id: "cat-1", name: "Platos Fuertes", nameEn: "Main Courses" }],
+          products: [
+            {
+              id: "p-burger",
+              name: "Hamburguesa Trufada",
+              nameEn: "Truffle Burger",
+              description: "Carne angus con queso suizo",
+              descriptionEn: "Angus beef with Swiss cheese",
+              price: 200,
+              categoryId: "cat-1",
+              modifierGroups: [
+                {
+                  id: "g-ext",
+                  name: "Extras",
+                  nameEn: "Add-ons",
+                  required: false,
+                  multiSelect: true,
+                  maxSelect: 2,
+                  options: [
+                    { id: "opt-bacon", name: "Tocino extra", nameEn: "Extra bacon", priceDelta: 30 },
+                  ],
+                },
+              ],
+            },
+          ],
+        };
+      }
+      return {
+        id: "ord-split-1",
+        folio: "ORD-55",
+        tableId: "t-5",
+        waiterId: null,
+        guestCount: 2,
+        status: "SENT",
+        total: 460,
+        openedAt: "2026-12-01T18:00:00Z",
+        sentToKitchenAt: "2026-12-01T18:00:00Z",
+        closedAt: null,
+        items: [
+          {
+            id: "oi-burger",
+            productId: "p-burger",
+            productName: "Hamburguesa Trufada",
+            unitPrice: 230,
+            quantity: 2,
+            paidQuantity: 0,
+            kitchenStatus: "READY",
+            notes: null,
+            modifiers: [{ groupName: "Extras", optionName: "Tocino extra", priceDelta: 30 }],
+          },
+        ],
+      };
+    });
+
+    render(<DinerMenuView slug="bistro-mar" tableNumber="5" />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Hamburguesa Trufada").length).toBeGreaterThan(0);
+    });
+
+    // 1) Modificadores con costo extra (+$30 -> $230)
+    fireEvent.click(screen.getAllByText("Hamburguesa Trufada")[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Tocino extra/i }));
+    expect(screen.getAllByText(/\$230\.00/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Agregar a la orden/i }));
+
+    // 2) División de cuenta por platillo
+    fireEvent.click(screen.getByRole("button", { name: /Cuenta/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Dividir por platillo/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Elegir 1 Hamburguesa Trufada/i }));
+    expect(screen.getByRole("button", { name: /Pagar mi parte con Mercado Pago/i })).toBeDefined();
+
+    // 3) Menú Bilingüe ES / EN
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getAllByText("Truffle Burger").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Main Courses/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Table 5")).toBeDefined();
+
+    get.mockRestore();
+  });
 });

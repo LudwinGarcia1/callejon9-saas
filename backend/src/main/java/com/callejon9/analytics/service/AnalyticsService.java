@@ -11,10 +11,15 @@ import com.callejon9.analytics.web.dto.CategoryRevenueRow;
 import com.callejon9.analytics.web.dto.PaymentMixAggregate;
 import com.callejon9.analytics.web.dto.PaymentMixRow;
 import com.callejon9.analytics.web.dto.ParetoRow;
+import com.callejon9.analytics.web.dto.ProductProfitabilityRow;
 import com.callejon9.analytics.web.dto.ProductRevenueAggregate;
 import com.callejon9.analytics.web.dto.SalesByDayRow;
 import com.callejon9.analytics.web.dto.SalesByHourRow;
 import com.callejon9.analytics.web.dto.TopProductRow;
+import com.callejon9.catalog.domain.Product;
+import com.callejon9.catalog.repository.ProductRepository;
+import com.callejon9.catalog.service.RecipeService;
+import com.callejon9.inventory.domain.InventoryItem;
 import com.callejon9.shared.time.BusinessCalendar;
 import com.callejon9.shared.time.InstantRange;
 import com.callejon9.shared.time.TenantCalendar;
@@ -24,9 +29,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,10 +64,23 @@ public class AnalyticsService {
 
     private final AnalyticsRepository analyticsRepository;
     private final BusinessCalendar businessCalendar;
+    private final ProductRepository productRepository;
+    private final RecipeService recipeService;
 
     public AnalyticsService(AnalyticsRepository analyticsRepository, BusinessCalendar businessCalendar) {
+        this(analyticsRepository, businessCalendar, null, null);
+    }
+
+    @Autowired
+    public AnalyticsService(
+            AnalyticsRepository analyticsRepository,
+            BusinessCalendar businessCalendar,
+            ProductRepository productRepository,
+            RecipeService recipeService) {
         this.analyticsRepository = analyticsRepository;
         this.businessCalendar = businessCalendar;
+        this.productRepository = productRepository;
+        this.recipeService = recipeService;
     }
 
     @Transactional(readOnly = true)
@@ -83,7 +104,54 @@ public class AnalyticsService {
                 buildTopProducts(range),
                 buildSummary(range, previousRange),
                 buildSalesByHour(range, calendar.zone()),
-                buildCategoryBreakdown(range));
+                buildCategoryBreakdown(range),
+                buildProfitability(range));
+    }
+
+    private List<ProductProfitabilityRow> buildProfitability(InstantRange range) {
+        if (productRepository == null || recipeService == null) {
+            return List.of();
+        }
+        List<Product> allProducts = productRepository.findAllByOrderByName();
+        if (allProducts == null || allProducts.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, InventoryItem> inventoryById = recipeService.loadInventoryMap();
+        Map<String, BigDecimal> unitCostByName = new HashMap<>();
+        for (Product product : allProducts) {
+            if (product.getRecipeIngredients() != null && !product.getRecipeIngredients().isEmpty()) {
+                var eval = recipeService.evaluate(product, inventoryById);
+                unitCostByName.put(product.getName().toLowerCase(), eval.recipeCost());
+            }
+        }
+        if (unitCostByName.isEmpty()) {
+            return List.of();
+        }
+
+        List<TopProductRow> sold = analyticsRepository.productUnitsSold(range.start(), range.endExclusive());
+        if (sold == null || sold.isEmpty()) {
+            return List.of();
+        }
+
+        List<ProductProfitabilityRow> rows = new ArrayList<>();
+        for (TopProductRow row : sold) {
+            BigDecimal unitRecipeCost = unitCostByName.get(row.productName().toLowerCase());
+            if (unitRecipeCost == null) {
+                continue;
+            }
+            BigDecimal revenue = safeAmount(row.revenue());
+            BigDecimal estimatedCost = unitRecipeCost
+                    .multiply(BigDecimal.valueOf(row.quantity()))
+                    .setScale(SHARE_SCALE, RoundingMode.HALF_UP);
+            BigDecimal grossProfit = revenue.subtract(estimatedCost).setScale(SHARE_SCALE, RoundingMode.HALF_UP);
+            BigDecimal marginPercent = revenue.signum() > 0
+                    ? grossProfit.multiply(HUNDRED).divide(revenue, 1, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
+            rows.add(new ProductProfitabilityRow(
+                    row.productName(), row.quantity(), revenue, estimatedCost, grossProfit, marginPercent));
+        }
+        rows.sort(Comparator.comparing(ProductProfitabilityRow::grossProfit).reversed());
+        return List.copyOf(rows);
     }
 
     /** Los {@value #TOP_SELLERS_LIMIT} productos con mas unidades vendidas del rango. */

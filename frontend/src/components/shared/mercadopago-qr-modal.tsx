@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Money } from "@/components/shared/money";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
-import type { PaymentStatusResponse, PreferenceResponse } from "@/lib/types";
+import type { PaymentStatusResponse, PreferenceResponse, SplitItemSelection } from "@/lib/types";
 
 interface MercadoPagoQrModalProps {
   orderId: string;
@@ -18,6 +18,8 @@ interface MercadoPagoQrModalProps {
   onPaid: () => void;
   publicSlug?: string;
   publicTableNumber?: string | number;
+  publicTakeoutFolio?: string;
+  selectedItems?: SplitItemSelection[];
 }
 
 export function MercadoPagoQrModal({
@@ -28,6 +30,8 @@ export function MercadoPagoQrModal({
   onPaid,
   publicSlug,
   publicTableNumber,
+  publicTakeoutFolio,
+  selectedItems,
 }: MercadoPagoQrModalProps) {
   const [loading, setLoading] = useState(false);
   const [preference, setPreference] = useState<PreferenceResponse | null>(null);
@@ -36,8 +40,15 @@ export function MercadoPagoQrModal({
   const [simulating, setSimulating] = useState(false);
   const [checking, setChecking] = useState(false);
 
+  const selectedItemsKey = selectedItems && selectedItems.length > 0
+    ? selectedItems.map((it) => `${it.orderItemId}:${it.quantity}`).join(",")
+    : "";
+
   useEffect(() => {
-    if (!isOpen || (!orderId && !(publicSlug && publicTableNumber))) {
+    const hasTarget = Boolean(
+      orderId || (publicSlug && publicTableNumber) || (publicSlug && publicTakeoutFolio),
+    );
+    if (!isOpen || !hasTarget) {
       setPreference(null);
       setQrDataUrl(null);
       setPaid(false);
@@ -47,11 +58,19 @@ export function MercadoPagoQrModal({
     let isMounted = true;
     setLoading(true);
 
-    const preferenceEndpoint = publicSlug && publicTableNumber
-      ? endpoints.publicMenu.mercadopagoPreference(publicSlug, publicTableNumber)
-      : endpoints.orders.mercadopagoPreference(orderId);
+    const preferenceEndpoint =
+      publicSlug && publicTakeoutFolio
+        ? endpoints.publicMenu.takeoutMpPreference(publicSlug, publicTakeoutFolio)
+        : publicSlug && publicTableNumber
+        ? endpoints.publicMenu.mercadopagoPreference(publicSlug, publicTableNumber)
+        : endpoints.orders.mercadopagoPreference(orderId);
 
-    api.post<PreferenceResponse>(preferenceEndpoint, { tipPercent })
+    const payload =
+      selectedItems && selectedItems.length > 0
+        ? { tipPercent, items: selectedItems }
+        : { tipPercent };
+
+    api.post<PreferenceResponse>(preferenceEndpoint, payload)
       .then(async (pref) => {
         if (!isMounted) return;
         setPreference(pref);
@@ -81,7 +100,8 @@ export function MercadoPagoQrModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, orderId, tipPercent, publicSlug, publicTableNumber]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, orderId, tipPercent, publicSlug, publicTableNumber, publicTakeoutFolio, selectedItemsKey]);
 
   // Polling para detectar cuando el webhook o Mercado Pago apruebe la orden
   useEffect(() => {
@@ -90,10 +110,13 @@ export function MercadoPagoQrModal({
     const interval = setInterval(async () => {
       try {
         let res: PaymentStatusResponse;
-        if (preference.isMock) {
-          const statusEndpoint = publicSlug && publicTableNumber
-            ? endpoints.publicMenu.paymentStatus(publicSlug, publicTableNumber)
-            : endpoints.orders.paymentStatus(orderId);
+        if (preference.isMock || (publicSlug && publicTakeoutFolio)) {
+          const statusEndpoint =
+            publicSlug && publicTakeoutFolio
+              ? endpoints.publicMenu.takeoutPaymentStatus(publicSlug, publicTakeoutFolio)
+              : publicSlug && publicTableNumber
+              ? endpoints.publicMenu.paymentStatus(publicSlug, publicTableNumber)
+              : endpoints.orders.paymentStatus(orderId);
           res = await api.get<PaymentStatusResponse>(statusEndpoint);
         } else {
           const syncEndpoint = publicSlug && publicTableNumber
@@ -118,18 +141,23 @@ export function MercadoPagoQrModal({
     }, 2500);
 
     return () => clearInterval(interval);
-  }, [isOpen, paid, preference, orderId, publicSlug, publicTableNumber, onPaid, onClose]);
+  }, [isOpen, paid, preference, orderId, publicSlug, publicTableNumber, publicTakeoutFolio, onPaid, onClose]);
 
   async function handleManualCheck() {
     if (!preference || paid || checking) return;
     setChecking(true);
     try {
-      const syncEndpoint = publicSlug && publicTableNumber
-        ? endpoints.publicMenu.mercadopagoSync(publicSlug, publicTableNumber)
-        : endpoints.orders.mercadopagoSync(orderId);
-      const res = await api.post<PaymentStatusResponse>(syncEndpoint, {
-        externalReference: preference.externalReference,
-      });
+      const res =
+        publicSlug && publicTakeoutFolio
+          ? await api.get<PaymentStatusResponse>(
+              endpoints.publicMenu.takeoutPaymentStatus(publicSlug, publicTakeoutFolio),
+            )
+          : await api.post<PaymentStatusResponse>(
+              publicSlug && publicTableNumber
+                ? endpoints.publicMenu.mercadopagoSync(publicSlug, publicTableNumber)
+                : endpoints.orders.mercadopagoSync(orderId),
+              { externalReference: preference.externalReference },
+            );
       if (res.paid) {
         setPaid(true);
         toast.success(`¡Pago recibido con Mercado Pago! Folio: ${res.ticketFolio || res.folio}`);
@@ -150,11 +178,19 @@ export function MercadoPagoQrModal({
   async function handleSimulate() {
     setSimulating(true);
     try {
-      const simEndpoint = publicSlug && publicTableNumber
-        ? endpoints.publicMenu.mercadopagoSimulate(publicSlug, publicTableNumber)
-        : endpoints.orders.mercadopagoSimulate(orderId);
+      const simEndpoint =
+        publicSlug && publicTakeoutFolio
+          ? endpoints.publicMenu.takeoutMpSimulate(publicSlug, publicTakeoutFolio)
+          : publicSlug && publicTableNumber
+          ? endpoints.publicMenu.mercadopagoSimulate(publicSlug, publicTableNumber)
+          : endpoints.orders.mercadopagoSimulate(orderId);
 
-      const res = await api.post<PaymentStatusResponse>(simEndpoint, { tipPercent });
+      const payload =
+        selectedItems && selectedItems.length > 0
+          ? { tipPercent, items: selectedItems }
+          : { tipPercent };
+
+      const res = await api.post<PaymentStatusResponse>(simEndpoint, payload);
       if (res.paid) {
         setPaid(true);
         toast.success(`Cobro simulado con éxito. Ticket: ${res.ticketFolio}`);

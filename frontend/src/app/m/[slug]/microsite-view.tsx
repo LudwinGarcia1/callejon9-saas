@@ -1,26 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRightIcon,
+  BikeIcon,
+  CalendarClockIcon,
   CameraIcon,
+  CheckCircle2Icon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
   CopyIcon,
+  CreditCardIcon,
   ExternalLinkIcon,
   FlameIcon,
+  GiftIcon,
+  LanguagesIcon,
   MapPinIcon,
+  MinusIcon,
   MoonIcon,
   PhoneIcon,
+  PlusIcon,
   QrCodeIcon,
   SearchIcon,
   Share2Icon,
+  ShoppingBagIcon,
   SparklesIcon,
   StarIcon,
   SunIcon,
+  TagIcon,
+  Trash2Icon,
   UtensilsCrossedIcon,
   WifiIcon,
   XIcon,
@@ -30,17 +41,36 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoyaltyCardModal } from "@/components/shared/loyalty-card-modal";
+import { MercadoPagoQrModal } from "@/components/shared/mercadopago-qr-modal";
+import { SeasonalBanner } from "@/components/shared/seasonal-banner";
 import { api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { getCategoryEmoji, getFoodVisual } from "@/lib/food-images";
+import { formatCurrency, getCurrencyConfig } from "@/lib/format";
+import { MENU_COPY, localizedText, type MenuLanguage } from "@/lib/menu-i18n";
 import { evaluateOpenStatus } from "@/lib/opening-hours";
 import { identityStyle, monogramOf, resolveIdentity } from "@/lib/tenant-theme";
+import type {
+  CouponValidationResponse,
+  CreateReservationRequest,
+  CreateTakeoutOrderRequest,
+  CurrencyCode,
+  OrderItemModifier,
+  OrderResponse,
+  ProductModifierGroup,
+  ReservationEntryType,
+  ReservationResponse,
+  SeasonalThemeId,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface PublicCatalogProduct {
   id: string;
   name: string;
+  nameEn?: string | null;
   description?: string | null;
+  descriptionEn?: string | null;
   price: number;
   categoryId: string;
   imageUrl?: string | null;
@@ -50,12 +80,20 @@ export interface PublicCatalogProduct {
   vegetarian?: boolean;
   glutenFree?: boolean;
   isNew?: boolean;
+  modifierGroups?: ProductModifierGroup[];
+  soldOut?: boolean;
 }
 
 export interface PublicMicrositeCatalog {
   restaurantName: string;
   slug: string;
-  categories: { id: string; name: string }[];
+  categories: {
+    id: string;
+    name: string;
+    nameEn?: string | null;
+    availableFrom?: string | null;
+    availableUntil?: string | null;
+  }[];
   products: PublicCatalogProduct[];
   brandHue?: number;
   brandChroma?: number;
@@ -81,6 +119,18 @@ export interface PublicMicrositeCatalog {
   phoneNumber?: string | null;
   activeTables?: number[];
   timezone?: string | null;
+  googleReviewsUrl?: string | null;
+  currencyCode?: CurrencyCode | null;
+  tipPresets?: string | null;
+  seasonalTheme?: SeasonalThemeId | null;
+  pickupEnabled?: boolean;
+  deliveryEnabled?: boolean;
+  deliveryFee?: number;
+  bilingualMenuEnabled?: boolean;
+  reservationsEnabled?: boolean;
+  loyaltyEnabled?: boolean;
+  loyaltyStampsTarget?: number;
+  loyaltyRewardTitle?: string;
 }
 
 export interface MicrositeViewProps {
@@ -94,8 +144,11 @@ interface MappedDish {
   id: string;
   categoryId: string;
   categoryName: string;
+  categoryNameEn: string | null;
   name: string;
+  nameEn: string | null;
   description: string;
+  descriptionEn: string | null;
   price: number;
   imageUrl: string | null;
   originalPrice: number | null;
@@ -104,7 +157,21 @@ interface MappedDish {
   vegetarian: boolean;
   glutenFree: boolean;
   isNew: boolean;
+  modifierGroups: ProductModifierGroup[];
+  soldOut: boolean;
 }
+
+interface TakeoutCartItem {
+  cartKey: string;
+  dish: MappedDish;
+  quantity: number;
+  selectedModifiers: OrderItemModifier[];
+  modifierOptionIds: string[];
+  unitPrice: number;
+  notes: string;
+}
+
+const TAKEOUT_FOLIO_STORAGE_PREFIX = "resto_takeout_folio_";
 
 function getDiscountPercent(price: number, originalPrice?: number | null): number | null {
   if (originalPrice == null || !Number.isFinite(originalPrice) || originalPrice <= price) {
@@ -139,7 +206,9 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
   const [isPromoDismissed, setIsPromoDismissed] = useState(false);
   const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
 
-  // Filtros de la carta pública exploratoria
+  // Filtros de la carta pública exploratoria + Menú Bilingüe
+  const [lang, setLang] = useState<MenuLanguage>("es");
+  const copy = MENU_COPY[lang];
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [dietaryFilter, setDietaryFilter] = useState<
     "ALL" | "FEATURED" | "OFFERS" | "VEGETARIAN" | "SPICY" | "GLUTEN_FREE"
@@ -148,6 +217,46 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
   const [selectedDish, setSelectedDish] = useState<MappedDish | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [manualTable, setManualTable] = useState<string>("");
+
+  // Estado de Quick View para modificadores y pedido para llevar / domicilio
+  const [quickSelectedOptions, setQuickSelectedOptions] = useState<Record<string, string[]>>({});
+  const [quickQty, setQuickQty] = useState<number>(1);
+  const [quickNotes, setQuickNotes] = useState<string>("");
+
+  // Carrito y checkout de Pick-up / Domicilio
+  const [takeoutCart, setTakeoutCart] = useState<TakeoutCartItem[]>([]);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState<boolean>(false);
+  const [orderType, setOrderType] = useState<"PICKUP" | "DELIVERY">(
+    initialCatalog?.pickupEnabled === false && initialCatalog?.deliveryEnabled ? "DELIVERY" : "PICKUP",
+  );
+  const [customerName, setCustomerName] = useState<string>("");
+  const [customerPhone, setCustomerPhone] = useState<string>("");
+  const [deliveryAddress, setDeliveryAddress] = useState<string>("");
+  const [pickupNotes, setPickupNotes] = useState<string>("");
+  const [isSubmittingTakeout, setIsSubmittingTakeout] = useState<boolean>(false);
+
+  // Seguimiento en vivo de pedido activo + pago Mercado Pago
+  const [activeTakeout, setActiveTakeout] = useState<OrderResponse | null>(null);
+  const [isTakeoutMpOpen, setIsTakeoutMpOpen] = useState<boolean>(false);
+
+  // Reservaciones en línea y Lista de Espera (Waitlist)
+  const [isReservationOpen, setIsReservationOpen] = useState<boolean>(false);
+  const [reservationType, setReservationType] = useState<ReservationEntryType>("RESERVATION");
+  const [resName, setResName] = useState<string>("");
+  const [resPhone, setResPhone] = useState<string>("");
+  const [resPartySize, setResPartySize] = useState<string>("2");
+  const [resDate, setResDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [resTime, setResTime] = useState<string>("20:00");
+  const [resNotes, setResNotes] = useState<string>("");
+  const [isSubmittingRes, setIsSubmittingRes] = useState<boolean>(false);
+  const [confirmedReservation, setConfirmedReservation] = useState<ReservationResponse | null>(null);
+
+  // Bloque 3: Tarjeta de sellos digital y cupón en pedidos Para Llevar / Domicilio
+  const [isLoyaltyOpen, setIsLoyaltyOpen] = useState<boolean>(false);
+  const [takeoutCouponInput, setTakeoutCouponInput] = useState<string>("");
+  const [appliedTakeoutCoupon, setAppliedTakeoutCoupon] = useState<CouponValidationResponse | null>(null);
+  const [takeoutCouponError, setTakeoutCouponError] = useState<string | null>(null);
+  const [isValidatingTakeoutCoupon, setIsValidatingTakeoutCoupon] = useState<boolean>(false);
 
   // Refrescar el estado "Abierto ahora" cada minuto en vivo
   useEffect(() => {
@@ -169,6 +278,9 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
         if (data?.themeMode === "dark" || data?.themeMode === "light") {
           setThemeMode(data.themeMode);
         }
+        if (data?.pickupEnabled === false && data?.deliveryEnabled) {
+          setOrderType("DELIVERY");
+        }
       } catch {
         if (active) setNotFound(true);
       } finally {
@@ -181,8 +293,67 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
     };
   }, [slug, initialCatalog]);
 
+  const pickupEnabled = Boolean(catalog?.pickupEnabled);
+  const deliveryEnabled = Boolean(catalog?.deliveryEnabled);
+  const deliveryFee = Number(catalog?.deliveryFee ?? 0);
+  const canOrderTakeout = pickupEnabled || deliveryEnabled;
+
+  // Recuperar folio de seguimiento guardado en localStorage al cargar
+  useEffect(() => {
+    if (typeof window === "undefined" || !canOrderTakeout) return;
+    const savedFolio = window.localStorage.getItem(`${TAKEOUT_FOLIO_STORAGE_PREFIX}${slug}`);
+    if (!savedFolio) return;
+    let active = true;
+    api
+      .get<OrderResponse>(endpoints.publicMenu.takeoutOrderStatus(slug, savedFolio))
+      .then((order) => {
+        if (!active) return;
+        if (order.status === "CANCELED") {
+          window.localStorage.removeItem(`${TAKEOUT_FOLIO_STORAGE_PREFIX}${slug}`);
+          return;
+        }
+        setActiveTakeout(order);
+      })
+      .catch(() => {
+        if (active) {
+          window.localStorage.removeItem(`${TAKEOUT_FOLIO_STORAGE_PREFIX}${slug}`);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug, canOrderTakeout]);
+
+  const refreshActiveTakeout = useCallback(async () => {
+    if (!activeTakeout?.folio) return;
+    try {
+      const updated = await api.get<OrderResponse>(
+        endpoints.publicMenu.takeoutOrderStatus(slug, activeTakeout.folio),
+      );
+      setActiveTakeout(updated);
+    } catch {
+      // Silencioso en polling
+    }
+  }, [slug, activeTakeout?.folio]);
+
+  // Polling cada 5s mientras el pedido para llevar / domicilio siga activo
+  useEffect(() => {
+    if (!activeTakeout || activeTakeout.status === "PAID" || activeTakeout.status === "CANCELED") {
+      return;
+    }
+    const id = setInterval(() => {
+      void refreshActiveTakeout();
+    }, 5_000);
+    return () => clearInterval(id);
+  }, [activeTakeout, refreshActiveTakeout]);
+
   const identity = useMemo(() => resolveIdentity(catalog ?? slug), [catalog, slug]);
   const themeStyle = useMemo(() => identityStyle(identity), [identity]);
+  const currencyConfig = useMemo(
+    () => getCurrencyConfig(catalog?.currencyCode ?? identity.currencyCode),
+    [catalog?.currencyCode, identity.currencyCode],
+  );
+  const formatPrice = (amount: number) => formatCurrency(amount, currencyConfig.code);
   const isLight = themeMode === "light";
 
   // Sincronizar variables de marca en <html> para cascada CSS perfecta en móvil y escritorio
@@ -212,23 +383,328 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
 
   const dishes = useMemo<MappedDish[]>(() => {
     if (!catalog) return [];
-    const catMap = new Map((catalog.categories || []).map((c) => [c.id, c.name]));
-    return (catalog.products || []).map((p) => ({
-      id: p.id,
-      categoryId: p.categoryId,
-      categoryName: catMap.get(p.categoryId) || "General",
-      name: p.name,
-      description: p.description || "",
-      price: Number(p.price),
-      imageUrl: p.imageUrl ?? null,
-      originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
-      featured: Boolean(p.featured),
-      spicy: Boolean(p.spicy),
-      vegetarian: Boolean(p.vegetarian),
-      glutenFree: Boolean(p.glutenFree),
-      isNew: Boolean(p.isNew),
-    }));
+    const catMap = new Map(
+      (catalog.categories || []).map((c) => [c.id, { name: c.name, nameEn: c.nameEn ?? null }]),
+    );
+    return (catalog.products || []).map((p) => {
+      const cat = catMap.get(p.categoryId);
+      return {
+        id: p.id,
+        categoryId: p.categoryId,
+        categoryName: cat?.name || "General",
+        categoryNameEn: cat?.nameEn ?? null,
+        name: p.name,
+        nameEn: p.nameEn ?? null,
+        description: p.description || "",
+        descriptionEn: p.descriptionEn ?? null,
+        price: Number(p.price),
+        imageUrl: p.imageUrl ?? null,
+        originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
+        featured: Boolean(p.featured),
+        spicy: Boolean(p.spicy),
+        vegetarian: Boolean(p.vegetarian),
+        glutenFree: Boolean(p.glutenFree),
+        isNew: Boolean(p.isNew),
+        modifierGroups: Array.isArray(p.modifierGroups) ? p.modifierGroups : [],
+        soldOut: Boolean(p.soldOut),
+      };
+    });
   }, [catalog]);
+
+  const hasBilingualContent = useMemo(() => {
+    if (catalog?.bilingualMenuEnabled) return true;
+    if ((catalog?.categories ?? []).some((c) => Boolean(c.nameEn?.trim()))) return true;
+    return dishes.some((d) => Boolean(d.nameEn?.trim() || d.descriptionEn?.trim()));
+  }, [catalog?.bilingualMenuEnabled, catalog?.categories, dishes]);
+
+  const openDishQuickView = (dish: MappedDish) => {
+    setSelectedDish(dish);
+    setQuickQty(1);
+    setQuickNotes("");
+    const defaults: Record<string, string[]> = {};
+    for (const group of dish.modifierGroups) {
+      if (group.required && group.options.length > 0) {
+        defaults[group.id] = [group.options[0].id];
+      } else {
+        defaults[group.id] = [];
+      }
+    }
+    setQuickSelectedOptions(defaults);
+  };
+
+  const toggleQuickModifierOption = (group: ProductModifierGroup, optionId: string) => {
+    setQuickSelectedOptions((prev) => {
+      const current = prev[group.id] ?? [];
+      if (!group.multiSelect) {
+        if (current.includes(optionId) && !group.required) {
+          return { ...prev, [group.id]: [] };
+        }
+        return { ...prev, [group.id]: [optionId] };
+      }
+      if (current.includes(optionId)) {
+        return { ...prev, [group.id]: current.filter((id) => id !== optionId) };
+      }
+      if (group.maxSelect && group.maxSelect > 0 && current.length >= group.maxSelect) {
+        toast.info(
+          lang === "en"
+            ? `You can choose up to ${group.maxSelect} options in ${localizedText(lang, group.name, group.nameEn)}.`
+            : `Máximo ${group.maxSelect} opciones en ${group.name}.`,
+        );
+        return prev;
+      }
+      return { ...prev, [group.id]: [...current, optionId] };
+    });
+  };
+
+  const quickViewExtraPrice = useMemo(() => {
+    if (!selectedDish) return 0;
+    let extra = 0;
+    for (const group of selectedDish.modifierGroups) {
+      const picked = new Set(quickSelectedOptions[group.id] ?? []);
+      for (const opt of group.options) {
+        if (picked.has(opt.id)) extra += Number(opt.priceDelta || 0);
+      }
+    }
+    return extra;
+  }, [selectedDish, quickSelectedOptions]);
+
+  const addDishToTakeoutCart = (
+    dish: MappedDish,
+    quantity: number,
+    selectedModifiers: OrderItemModifier[],
+    modifierOptionIds: string[],
+    notes: string,
+  ) => {
+    const extraPrice = selectedModifiers.reduce((acc, m) => acc + Number(m.priceDelta || 0), 0);
+    const unitPrice = dish.price + extraPrice;
+    const sortedIds = [...modifierOptionIds].sort().join(",");
+    const trimmedNotes = notes.trim();
+    const cartKey = `${dish.id}|${sortedIds}|${trimmedNotes}`;
+
+    setTakeoutCart((prev) => {
+      const existing = prev.find((it) => it.cartKey === cartKey);
+      if (existing) {
+        return prev.map((it) =>
+          it.cartKey === cartKey ? { ...it, quantity: it.quantity + quantity } : it,
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartKey,
+          dish,
+          quantity,
+          selectedModifiers,
+          modifierOptionIds,
+          unitPrice,
+          notes: trimmedNotes,
+        },
+      ];
+    });
+    toast.success(
+      lang === "en"
+        ? `Added ${localizedText(lang, dish.name, dish.nameEn)} to your order`
+        : `${dish.name} agregado a tu pedido`,
+    );
+  };
+
+  const handleQuickViewAddToTakeout = () => {
+    if (!selectedDish) return;
+    const missingRequired = selectedDish.modifierGroups.find(
+      (g) => g.required && (quickSelectedOptions[g.id]?.length ?? 0) === 0,
+    );
+    if (missingRequired) {
+      toast.error(
+        lang === "en"
+          ? `Please select an option for ${localizedText(lang, missingRequired.name, missingRequired.nameEn)}`
+          : `Selecciona una opción en "${missingRequired.name}"`,
+      );
+      return;
+    }
+
+    const pickedModifiers: OrderItemModifier[] = [];
+    const pickedIds: string[] = [];
+    for (const group of selectedDish.modifierGroups) {
+      const pickedSet = new Set(quickSelectedOptions[group.id] ?? []);
+      for (const opt of group.options) {
+        if (pickedSet.has(opt.id)) {
+          pickedIds.push(opt.id);
+          pickedModifiers.push({
+            groupName: group.name,
+            optionName: opt.name,
+            priceDelta: Number(opt.priceDelta || 0),
+          });
+        }
+      }
+    }
+
+    addDishToTakeoutCart(selectedDish, quickQty, pickedModifiers, pickedIds, quickNotes);
+    setSelectedDish(null);
+  };
+
+  const takeoutCartCount = useMemo(
+    () => takeoutCart.reduce((sum, it) => sum + it.quantity, 0),
+    [takeoutCart],
+  );
+  const takeoutSubtotal = useMemo(
+    () => takeoutCart.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0),
+    [takeoutCart],
+  );
+  const activeDeliveryFee = orderType === "DELIVERY" && deliveryEnabled ? deliveryFee : 0;
+  const takeoutDiscount = appliedTakeoutCoupon?.valid
+    ? Math.min(takeoutSubtotal, Number(appliedTakeoutCoupon.discountAmount) || 0)
+    : 0;
+  const takeoutTotal = Math.max(0, takeoutSubtotal - takeoutDiscount) + activeDeliveryFee;
+
+  const handleValidateTakeoutCoupon = async () => {
+    const code = takeoutCouponInput.trim();
+    if (!code || takeoutSubtotal <= 0) return;
+    setIsValidatingTakeoutCoupon(true);
+    setTakeoutCouponError(null);
+    try {
+      const res = await api.post<CouponValidationResponse>(
+        endpoints.publicMenu.validateCoupon(slug),
+        { code, subtotal: takeoutSubtotal },
+      );
+      if (res.valid) {
+        setAppliedTakeoutCoupon(res);
+        setTakeoutCouponError(null);
+        toast.success(res.message);
+      } else {
+        setAppliedTakeoutCoupon(null);
+        setTakeoutCouponError(res.message);
+      }
+    } catch (err) {
+      setAppliedTakeoutCoupon(null);
+      setTakeoutCouponError(
+        err instanceof Error ? err.message : "No se pudo validar el cupón.",
+      );
+    } finally {
+      setIsValidatingTakeoutCoupon(false);
+    }
+  };
+
+  const handleUpdateTakeoutQty = (cartKey: string, delta: number) => {
+    setTakeoutCart((prev) =>
+      prev.flatMap((it) => {
+        if (it.cartKey !== cartKey) return [it];
+        const nextQty = it.quantity + delta;
+        if (nextQty <= 0) return [];
+        return [{ ...it, quantity: nextQty }];
+      }),
+    );
+  };
+
+  const handleSubmitTakeoutOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (takeoutCart.length === 0) return;
+    if (!customerName.trim() || !customerPhone.trim()) {
+      toast.error(
+        lang === "en"
+          ? "Please enter your name and phone number."
+          : "Ingresa tu nombre y teléfono para tu pedido.",
+      );
+      return;
+    }
+    if (orderType === "DELIVERY" && !deliveryAddress.trim()) {
+      toast.error(
+        lang === "en"
+          ? "Please enter your delivery address."
+          : "Ingresa tu dirección de entrega.",
+      );
+      return;
+    }
+
+    setIsSubmittingTakeout(true);
+    try {
+      const payload: CreateTakeoutOrderRequest = {
+        orderType,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        deliveryAddress: orderType === "DELIVERY" ? deliveryAddress.trim() : null,
+        notes: pickupNotes.trim() || null,
+        items: takeoutCart.map((it) => ({
+          productId: it.dish.id,
+          quantity: it.quantity,
+          notes: it.notes || undefined,
+          modifierOptionIds: it.modifierOptionIds.length > 0 ? it.modifierOptionIds : undefined,
+        })),
+        ...(appliedTakeoutCoupon?.valid ? { couponCode: appliedTakeoutCoupon.code } : {}),
+      };
+      const created = await api.post<OrderResponse>(
+        endpoints.publicMenu.createTakeoutOrder(slug),
+        payload,
+      );
+      setActiveTakeout(created);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(`${TAKEOUT_FOLIO_STORAGE_PREFIX}${slug}`, created.folio);
+      }
+      setTakeoutCart([]);
+      setAppliedTakeoutCoupon(null);
+      setTakeoutCouponInput("");
+      setTakeoutCouponError(null);
+      setIsCheckoutOpen(false);
+      toast.success(
+        lang === "en"
+          ? `Order #${created.folio} sent to kitchen!`
+          : `¡Pedido #${created.folio} enviado a cocina!`,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "No se pudo enviar tu pedido.";
+      toast.error(msg);
+    } finally {
+      setIsSubmittingTakeout(false);
+    }
+  };
+
+  const dismissTakeoutTracker = () => {
+    setActiveTakeout(null);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(`${TAKEOUT_FOLIO_STORAGE_PREFIX}${slug}`);
+    }
+  };
+
+  const handleSubmitReservation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resName.trim() || !resPhone.trim()) {
+      toast.error(
+        lang === "en"
+          ? "Please enter your name and WhatsApp/phone number."
+          : "Ingresa tu nombre y teléfono/WhatsApp.",
+      );
+      return;
+    }
+    setIsSubmittingRes(true);
+    try {
+      const payload: CreateReservationRequest = {
+        entryType: reservationType,
+        customerName: resName.trim(),
+        customerPhone: resPhone.trim(),
+        partySize: Math.max(1, Number(resPartySize) || 2),
+        reservedDate: reservationType === "RESERVATION" ? resDate : null,
+        reservedTime: reservationType === "RESERVATION" ? resTime : null,
+        notes: resNotes.trim() || null,
+      };
+      const created = await api.post<ReservationResponse>(
+        endpoints.publicMenu.createReservation(slug),
+        payload,
+      );
+      setConfirmedReservation(created);
+      toast.success(
+        reservationType === "WAITLIST"
+          ? lang === "en"
+            ? `Joined waitlist (${created.code})!`
+            : `¡Te anotamos en la lista de espera (${created.code})!`
+          : lang === "en"
+            ? `Reservation requested (${created.code})!`
+            : `¡Reservación registrada (${created.code})!`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo registrar la reservación.");
+    } finally {
+      setIsSubmittingRes(false);
+    }
+  };
 
   const categories = useMemo(() => {
     if (!catalog) return [];
@@ -297,7 +773,13 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
       if (dietaryFilter === "VEGETARIAN" && !d.vegetarian) return false;
       if (dietaryFilter === "SPICY" && !d.spicy) return false;
       if (dietaryFilter === "GLUTEN_FREE" && !d.glutenFree) return false;
-      if (q && !d.name.toLowerCase().includes(q) && !d.description.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !d.name.toLowerCase().includes(q) &&
+        !(d.nameEn ?? "").toLowerCase().includes(q) &&
+        !d.description.toLowerCase().includes(q) &&
+        !(d.descriptionEn ?? "").toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
@@ -432,6 +914,9 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
         moodClasses.root,
       )}
     >
+      {/* AMBIENTE ESTACIONAL EN 1 CLIC (SIN ALTERAR LA MARCA GUARDADA) */}
+      <SeasonalBanner seasonalTheme={identity.seasonalTheme} />
+
       {/* CINTA PROMOCIONAL STICKY */}
       {identity.promoBannerText && !isPromoDismissed && (
         <div
@@ -479,13 +964,44 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
             </div>
           )}
 
-          {/* Barra superior flotante: Badge + Acciones de tema y compartir */}
+          {/* Barra superior flotante: Badge + Idioma + Acciones de tema y compartir */}
           <div className="absolute top-4 inset-x-0 px-4 sm:px-6 max-w-5xl mx-auto flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white tracking-wide">
               <SparklesIcon className="w-3 h-3 text-brand" />
-              Sitio Oficial
+              {lang === "en" ? "Official Site" : "Sitio Oficial"}
             </span>
             <div className="flex items-center gap-2">
+              {hasBilingualContent && (
+                <div
+                  role="group"
+                  aria-label="Idioma del menú"
+                  className="h-9 p-0.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold flex items-center"
+                >
+                  <LanguagesIcon className="w-3.5 h-3.5 ml-2 mr-1 opacity-75 hidden sm:block" />
+                  <button
+                    type="button"
+                    onClick={() => setLang("es")}
+                    aria-pressed={lang === "es"}
+                    className={cn(
+                      "px-2.5 h-7 rounded-full transition-colors",
+                      lang === "es" ? "bg-brand text-brand-foreground" : "text-white/80 hover:text-white",
+                    )}
+                  >
+                    ES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang("en")}
+                    aria-pressed={lang === "en"}
+                    className={cn(
+                      "px-2.5 h-7 rounded-full transition-colors",
+                      lang === "en" ? "bg-brand text-brand-foreground" : "text-white/80 hover:text-white",
+                    )}
+                  >
+                    EN
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={handleShare}
@@ -493,7 +1009,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                 className="h-9 px-3 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/15 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
               >
                 <Share2Icon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Compartir</span>
+                <span className="hidden sm:inline">{lang === "en" ? "Share" : "Compartir"}</span>
               </button>
               <button
                 type="button"
@@ -560,7 +1076,13 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                           openStatus.isOpen ? "bg-emerald-500 animate-pulse" : "bg-rose-500",
                         )}
                       />
-                      <span>{openStatus.badgeLabel}</span>
+                      <span>
+                        {lang === "en"
+                          ? openStatus.isOpen
+                            ? copy.openNow
+                            : copy.closedNow
+                          : openStatus.badgeLabel}
+                      </span>
                       {openStatus.detail && (
                         <span className="font-semibold opacity-80">· {openStatus.detail}</span>
                       )}
@@ -591,12 +1113,29 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     )}
                   >
                     <UtensilsCrossedIcon className="w-3.5 h-3.5 text-brand" />
-                    {dishes.length} {dishes.length === 1 ? "platillo" : "platillos"} en carta
+                    {dishes.length}{" "}
+                    {lang === "en"
+                      ? dishes.length === 1
+                        ? "dish on menu"
+                        : "dishes on menu"
+                      : `${dishes.length === 1 ? "platillo" : "platillos"} en carta`}
                   </span>
+                  {canOrderTakeout && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/30 text-brand font-semibold">
+                      <ShoppingBagIcon className="w-3.5 h-3.5" />
+                      {pickupEnabled && deliveryEnabled
+                        ? lang === "en"
+                          ? "Pick-up & Delivery"
+                          : "Pick-up y Domicilio"
+                        : deliveryEnabled
+                          ? copy.deliveryLabel
+                          : copy.pickupLabel}
+                    </span>
+                  )}
                   {activeTables.length > 0 && (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-semibold">
                       <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Auto-pedido QR activo
+                      {lang === "en" ? "QR Table Ordering" : "Auto-pedido QR activo"}
                     </span>
                   )}
                 </div>
@@ -611,7 +1150,11 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                 style={{ borderRadius: "min(var(--card-radius), 0.75rem)" }}
               >
                 <a href="#carta">
-                  Explorar carta
+                  {canOrderTakeout
+                    ? copy.orderNowPickup
+                    : lang === "en"
+                      ? "Explore menu"
+                      : "Explorar carta"}
                   <ArrowRightIcon className="w-4 h-4 ml-1.5" />
                 </a>
               </Button>
@@ -624,9 +1167,38 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
               >
                 <a href="#mesas">
                   <QrCodeIcon className="w-4 h-4 mr-1.5" />
-                  Ordenar desde mi mesa
+                  {lang === "en" ? "Order at table" : "Ordenar desde mi mesa"}
                 </a>
               </Button>
+
+              {catalog?.reservationsEnabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setConfirmedReservation(null);
+                    setIsReservationOpen(true);
+                  }}
+                  className="h-10 px-4 font-bold border-violet-500/40 text-violet-700 dark:text-violet-300 hover:bg-violet-500/10"
+                  style={{ borderRadius: "min(var(--card-radius), 0.75rem)" }}
+                >
+                  <CalendarClockIcon className="w-4 h-4 mr-1.5" />
+                  {lang === "en" ? "Reserve / Waitlist" : "Reservar mesa"}
+                </Button>
+              )}
+
+              {catalog?.loyaltyEnabled !== false && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsLoyaltyOpen(true)}
+                  className="h-10 px-4 font-bold border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
+                  style={{ borderRadius: "min(var(--card-radius), 0.75rem)" }}
+                >
+                  <GiftIcon className="w-4 h-4 mr-1.5" />
+                  {lang === "en" ? "Stamp Card" : "Tarjeta de sellos"}
+                </Button>
+              )}
 
               {whatsappHref && (
                 <Button
@@ -650,7 +1222,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                 >
                   <a href={mapsHref} target="_blank" rel="noopener noreferrer">
                     <MapPinIcon className="w-4 h-4 mr-1.5 text-brand" />
-                    Cómo llegar
+                    {lang === "en" ? "Directions" : "Cómo llegar"}
                   </a>
                 </Button>
               )}
@@ -664,7 +1236,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                 >
                   <a href={`tel:${identity.phoneNumber.replace(/[^0-9+]/g, "")}`}>
                     <PhoneIcon className="w-4 h-4 mr-1.5 text-brand" />
-                    Llamar
+                    {lang === "en" ? "Call" : "Llamar"}
                   </a>
                 </Button>
               )}
@@ -687,6 +1259,162 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
       </header>
 
       <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-10 flex-1">
+        {/* SEGUIMIENTO EN VIVO DE PEDIDO PARA LLEVAR / DOMICILIO */}
+        {activeTakeout && (() => {
+          const isPaid = activeTakeout.status === "PAID";
+          const isReady = activeTakeout.status === "READY" || isPaid;
+          const isCooking =
+            isReady ||
+            activeTakeout.status === "SENT" ||
+            activeTakeout.items.some(
+              (i) => i.kitchenStatus === "IN_PREPARATION" || i.kitchenStatus === "READY",
+            );
+          const isDeliveryOrder = activeTakeout.orderType === "DELIVERY";
+          return (
+            <section
+              aria-label={copy.trackOrder}
+              style={{ borderRadius: "var(--card-radius)" }}
+              className={cn(
+                "border-2 border-brand/50 p-5 sm:p-6 space-y-4 shadow-lg",
+                moodClasses.card,
+              )}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand text-brand-foreground text-[11px] font-black uppercase tracking-wider">
+                      {isDeliveryOrder ? (
+                        <>
+                          <BikeIcon className="w-3.5 h-3.5" /> {copy.deliveryLabel}
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingBagIcon className="w-3.5 h-3.5" /> {copy.pickupLabel}
+                        </>
+                      )}
+                    </span>
+                    <span className="font-mono text-xs font-bold opacity-80">
+                      #{activeTakeout.folio}
+                    </span>
+                    {isPaid && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
+                        <CheckCircle2Icon className="w-3.5 h-3.5" />
+                        {lang === "en" ? "Paid online" : "Pagado en línea"}
+                      </span>
+                    )}
+                  </div>
+                  <h2
+                    className="text-lg sm:text-xl font-black"
+                    style={{ fontFamily: "var(--font-display-family)" }}
+                  >
+                    {isReady
+                      ? isDeliveryOrder
+                        ? lang === "en"
+                          ? "Your order is ready for delivery!"
+                          : "¡Tu pedido está listo para envío!"
+                        : lang === "en"
+                          ? "Your order is ready for pick-up!"
+                          : "¡Tu pedido está listo para recoger!"
+                      : lang === "en"
+                        ? "We are preparing your order"
+                        : "Estamos preparando tu pedido"}
+                  </h2>
+                  {activeTakeout.customerName && (
+                    <p className={cn("text-xs", moodClasses.muted)}>
+                      {activeTakeout.customerName}
+                      {activeTakeout.deliveryAddress ? ` · ${activeTakeout.deliveryAddress}` : ""}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={dismissTakeoutTracker}
+                  className="text-xs opacity-70 hover:opacity-100"
+                >
+                  <XIcon className="w-3.5 h-3.5 mr-1" />
+                  {lang === "en" ? "Hide" : "Ocultar"}
+                </Button>
+              </div>
+
+              {/* Barra de 3 pasos en vivo */}
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
+                {[
+                  {
+                    done: true,
+                    label: lang === "en" ? "1. Received" : "1. Recibido",
+                  },
+                  {
+                    done: isCooking,
+                    label: lang === "en" ? "2. In kitchen" : "2. En cocina",
+                  },
+                  {
+                    done: isReady,
+                    label: lang === "en" ? "3. Ready!" : "3. ¡Listo!",
+                  },
+                ].map((step) => (
+                  <div
+                    key={step.label}
+                    className={cn(
+                      "rounded-xl py-2 px-2 border transition-colors",
+                      step.done
+                        ? "bg-brand/15 border-brand/50 text-brand"
+                        : cn("opacity-50", moodClasses.subcard),
+                    )}
+                  >
+                    {step.label}
+                  </div>
+                ))}
+              </div>
+
+              {/* Detalle de platillos del pedido */}
+              <div className={cn("rounded-xl border p-3 space-y-1.5 text-xs", moodClasses.subcard)}>
+                {activeTakeout.items.map((it) => (
+                  <div key={it.id} className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-bold">
+                        {it.quantity}× {it.productName}
+                      </span>
+                      {it.modifiers && it.modifiers.length > 0 && (
+                        <p className={cn("text-[11px]", moodClasses.muted)}>
+                          {it.modifiers.map((m) => m.optionName).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <span className="font-mono font-semibold shrink-0">
+                      {formatPrice(it.unitPrice * it.quantity)}
+                    </span>
+                  </div>
+                ))}
+                <div className="pt-2 mt-1 border-t border-border/50 flex items-center justify-between text-sm font-black">
+                  <span>Total</span>
+                  <span className="text-brand">{formatPrice(activeTakeout.total)}</span>
+                </div>
+              </div>
+
+              {!isPaid && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className={cn("text-xs", moodClasses.muted)}>
+                    {lang === "en"
+                      ? "Pay ahead online or pay when picking up your order."
+                      : "Puedes pagar en línea ahora o al recibir tu pedido."}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setIsTakeoutMpOpen(true)}
+                    className="bg-[#009EE3] hover:bg-[#0089c7] text-white font-bold"
+                  >
+                    <CreditCardIcon className="w-4 h-4 mr-1.5" />
+                    {copy.payWithMp}
+                  </Button>
+                </div>
+              )}
+            </section>
+          );
+        })()}
         {/* NUESTRA HISTORIA & VISÍTANOS */}
         {hasStoryOrInfo && (
           <section className="grid grid-cols-1 md:grid-cols-12 gap-5">
@@ -863,11 +1591,14 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
               {showcaseDishes.map((dish) => {
                 const visual = getFoodVisual(dish.name, dish.categoryName);
                 const discountPct = getDiscountPercent(dish.price, dish.originalPrice);
+                const dishTitle = localizedText(lang, dish.name, dish.nameEn);
+                const dishDesc = localizedText(lang, dish.description, dish.descriptionEn);
+                const catTitle = localizedText(lang, dish.categoryName, dish.categoryNameEn);
                 return (
                   <button
                     key={dish.id}
                     type="button"
-                    onClick={() => setSelectedDish(dish)}
+                    onClick={() => openDishQuickView(dish)}
                     style={{ borderRadius: "var(--card-radius)" }}
                     className={cn(
                       "group text-left overflow-hidden border transition-all flex flex-col cursor-pointer",
@@ -879,7 +1610,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                       <img
                         src={resolveDishImage(dish.imageUrl, visual.image)}
                         onError={handleImgFallback(visual.image)}
-                        alt={dish.name}
+                        alt={dishTitle}
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         loading="lazy"
                       />
@@ -893,7 +1624,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                           )}
                           {dish.isNew && (
                             <Badge className="bg-violet-600 text-white border-none text-[10px] font-black px-2 py-0.5 shadow">
-                              ✨ Nuevo
+                              ✨ {lang === "en" ? "New" : "Nuevo"}
                             </Badge>
                           )}
                         </div>
@@ -908,28 +1639,28 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     <div className="p-4 flex-1 flex flex-col justify-between gap-2 w-full">
                       <div>
                         <p className={cn("text-[10px] font-bold uppercase tracking-wider", moodClasses.muted)}>
-                          {dish.categoryName}
+                          {catTitle}
                         </p>
                         <h3
                           className="text-base font-extrabold leading-snug mt-0.5 group-hover:text-brand transition-colors"
                           style={{ fontFamily: "var(--font-display-family)" }}
                         >
-                          {dish.name}
+                          {dishTitle}
                         </h3>
-                        {dish.description && (
+                        {dishDesc && (
                           <p className={cn("text-xs mt-1 line-clamp-2", moodClasses.muted)}>
-                            {dish.description}
+                            {dishDesc}
                           </p>
                         )}
                       </div>
                       <div className="flex items-center justify-between pt-2 border-t border-border/40">
                         <div className="flex items-baseline gap-1.5">
                           <span className="text-base font-black text-brand">
-                            ${dish.price.toFixed(2)}
+                            {formatPrice(dish.price)}
                           </span>
                           {discountPct !== null && dish.originalPrice != null && (
                             <span className="text-xs line-through opacity-50 tabular-nums">
-                              ${dish.originalPrice.toFixed(2)}
+                              {formatPrice(dish.originalPrice)}
                             </span>
                           )}
                         </div>
@@ -1003,7 +1734,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                         {dish.name}
                       </p>
                       <p className="text-[11px] font-bold text-white/85">
-                        ${dish.price.toFixed(2)} MXN
+                        {formatPrice(dish.price)} {currencyConfig.code}
                       </p>
                     </div>
                   </button>
@@ -1018,13 +1749,13 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
               <span className="text-[11px] font-black uppercase tracking-widest text-brand">
-                Carta Digital
+                {lang === "en" ? "Digital Menu" : "Carta Digital"}
               </span>
               <h2
                 className="text-2xl sm:text-3xl font-black tracking-tight mt-0.5"
                 style={{ fontFamily: "var(--font-display-family)" }}
               >
-                Explora nuestro menú
+                {lang === "en" ? "Explore our menu" : "Explora nuestro menú"}
               </h2>
             </div>
 
@@ -1033,7 +1764,9 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar platillo o ingrediente..."
+                placeholder={
+                  lang === "en" ? copy.searchPlaceholder : "Buscar platillo o ingrediente..."
+                }
                 className="pl-10 pr-8 h-10 rounded-full text-xs"
               />
               {searchQuery && (
@@ -1062,7 +1795,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     : cn("hover:border-brand/50", moodClasses.card),
                 )}
               >
-                🍽️ Todos ({dishes.length})
+                🍽️ {copy.allCategories} ({dishes.length})
               </button>
               {categories.map((cat) => (
                 <button
@@ -1076,7 +1809,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                       : cn("hover:border-brand/50", moodClasses.card),
                   )}
                 >
-                  {getCategoryEmoji(cat.name)} {cat.name} ({cat.count})
+                  {getCategoryEmoji(cat.name)} {localizedText(lang, cat.name, cat.nameEn)} ({cat.count})
                 </button>
               ))}
             </div>
@@ -1085,12 +1818,14 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
           {/* Filtros gastronómicos rápidos */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {[
-              { id: "ALL", label: "Todos", icon: "✨" },
-              { id: "FEATURED", label: "Del Chef", icon: "⭐" },
-              ...(hasOfferDishes ? [{ id: "OFFERS", label: "Ofertas", icon: "🏷️" }] : []),
-              { id: "VEGETARIAN", label: "Vegetarianos", icon: "🌱" },
-              { id: "SPICY", label: "Picantes", icon: "🌶️" },
-              ...(hasGlutenFreeDishes ? [{ id: "GLUTEN_FREE", label: "Sin gluten", icon: "🌾" }] : []),
+              { id: "ALL", label: copy.all, icon: "✨" },
+              { id: "FEATURED", label: lang === "en" ? "Chef's Picks" : "Del Chef", icon: "⭐" },
+              ...(hasOfferDishes ? [{ id: "OFFERS", label: copy.offers, icon: "🏷️" }] : []),
+              { id: "VEGETARIAN", label: copy.vegetarian, icon: "🌱" },
+              { id: "SPICY", label: copy.spicy, icon: "🌶️" },
+              ...(hasGlutenFreeDishes
+                ? [{ id: "GLUTEN_FREE", label: copy.glutenFree, icon: "🌾" }]
+                : []),
             ].map((f) => (
               <button
                 key={f.id}
@@ -1124,9 +1859,15 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
               className={cn("border py-14 text-center space-y-1.5", moodClasses.card)}
             >
               <UtensilsCrossedIcon className="w-8 h-8 mx-auto opacity-40" />
-              <p className="text-sm font-bold">No encontramos platillos con ese filtro</p>
+              <p className="text-sm font-bold">
+                {lang === "en"
+                  ? "No dishes match this filter"
+                  : "No encontramos platillos con ese filtro"}
+              </p>
               <p className={cn("text-xs", moodClasses.muted)}>
-                Prueba limpiar la búsqueda o seleccionar otra categoría.
+                {lang === "en"
+                  ? "Try clearing your search or picking another category."
+                  : "Prueba limpiar la búsqueda o seleccionar otra categoría."}
               </p>
             </div>
           ) : identity.menuLayout === "bistro" ? (
@@ -1134,11 +1875,22 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
               {filteredDishes.map((dish) => {
                 const visual = getFoodVisual(dish.name, dish.categoryName);
                 const discountPct = getDiscountPercent(dish.price, dish.originalPrice);
+                const dishTitle = localizedText(lang, dish.name, dish.nameEn);
+                const dishDesc = localizedText(lang, dish.description, dish.descriptionEn);
+                const catTitle = localizedText(lang, dish.categoryName, dish.categoryNameEn);
+                const hasMods = dish.modifierGroups.length > 0;
                 return (
-                  <button
+                  <div
                     key={dish.id}
-                    type="button"
-                    onClick={() => setSelectedDish(dish)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openDishQuickView(dish)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openDishQuickView(dish);
+                      }
+                    }}
                     style={{ borderRadius: "var(--card-radius)" }}
                     className={cn(
                       "w-full text-left p-3 border transition-all flex items-center justify-between gap-3 cursor-pointer",
@@ -1150,7 +1902,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                       <img
                         src={resolveDishImage(dish.imageUrl, visual.image)}
                         onError={handleImgFallback(visual.image)}
-                        alt={dish.name}
+                        alt={dishTitle}
                         className="w-full h-full object-cover"
                         loading="lazy"
                       />
@@ -1163,27 +1915,49 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h3 className="text-sm font-bold truncate" style={{ fontFamily: "var(--font-display-family)" }}>
-                          {dish.name}
+                          {dishTitle}
                         </h3>
                         {dish.featured && <span className="text-[10px] font-bold text-brand">⭐ Chef</span>}
-                        {dish.isNew && <span className="text-[10px] font-bold text-violet-500">✨ Nuevo</span>}
+                        {dish.isNew && (
+                          <span className="text-[10px] font-bold text-violet-500">
+                            ✨ {lang === "en" ? "New" : "Nuevo"}
+                          </span>
+                        )}
                         {dish.spicy && <span className="text-[10px]">🌶️</span>}
                         {dish.vegetarian && <span className="text-[10px]">🌱</span>}
                         {dish.glutenFree && <span className="text-[10px]">🌾</span>}
                       </div>
                       <p className={cn("text-xs truncate mt-0.5", moodClasses.muted)}>
-                        {dish.description || dish.categoryName}
+                        {dishDesc || catTitle}
                       </p>
                     </div>
-                    <div className="text-right shrink-0">
-                      {discountPct !== null && dish.originalPrice != null && (
-                        <div className="text-[10px] line-through opacity-50 tabular-nums">
-                          ${dish.originalPrice.toFixed(2)}
-                        </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-right">
+                        {discountPct !== null && dish.originalPrice != null && (
+                          <div className="text-[10px] line-through opacity-50 tabular-nums">
+                            {formatPrice(dish.originalPrice)}
+                          </div>
+                        )}
+                        <span className="text-sm font-black text-brand">{formatPrice(dish.price)}</span>
+                      </div>
+                      {canOrderTakeout && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (hasMods) {
+                              openDishQuickView(dish);
+                            } else {
+                              addDishToTakeoutCart(dish, 1, [], [], "");
+                            }
+                          }}
+                          className="h-8 px-2.5 rounded-full bg-brand text-brand-foreground text-[11px] font-bold hover:bg-brand/90 active:scale-95 transition-all"
+                        >
+                          {hasMods ? copy.customizeBtn : `+ ${copy.addBtn}`}
+                        </button>
                       )}
-                      <span className="text-sm font-black text-brand">${dish.price.toFixed(2)}</span>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -1199,11 +1973,21 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
               {filteredDishes.map((dish) => {
                 const visual = getFoodVisual(dish.name, dish.categoryName);
                 const discountPct = getDiscountPercent(dish.price, dish.originalPrice);
+                const dishTitle = localizedText(lang, dish.name, dish.nameEn);
+                const dishDesc = localizedText(lang, dish.description, dish.descriptionEn);
+                const hasMods = dish.modifierGroups.length > 0;
                 return (
-                  <button
+                  <div
                     key={dish.id}
-                    type="button"
-                    onClick={() => setSelectedDish(dish)}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openDishQuickView(dish)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openDishQuickView(dish);
+                      }
+                    }}
                     style={{ borderRadius: "var(--card-radius)" }}
                     className={cn(
                       "group text-left border transition-all cursor-pointer overflow-hidden",
@@ -1219,7 +2003,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                         <img
                           src={resolveDishImage(dish.imageUrl, visual.image)}
                           onError={handleImgFallback(visual.image)}
-                          alt={dish.name}
+                          alt={dishTitle}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           loading="lazy"
                         />
@@ -1242,7 +2026,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                           className="text-base font-extrabold leading-snug group-hover:text-brand transition-colors"
                           style={{ fontFamily: "var(--font-display-family)" }}
                         >
-                          {dish.name}
+                          {dishTitle}
                         </h3>
                         <div className="flex items-center gap-1 mt-1 flex-wrap">
                           {dish.featured && (
@@ -1252,12 +2036,12 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                           )}
                           {dish.isNew && (
                             <Badge className="bg-violet-500/15 text-violet-600 dark:text-violet-300 border-none text-[10px] font-bold px-1.5 py-0">
-                              ✨ Nuevo
+                              ✨ {lang === "en" ? "New" : "Nuevo"}
                             </Badge>
                           )}
                           {dish.spicy && (
                             <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-none text-[10px] font-bold px-1.5 py-0">
-                              🌶️ Picante
+                              🌶️ {copy.spicy}
                             </Badge>
                           )}
                           {dish.vegetarian && (
@@ -1267,24 +2051,55 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                           )}
                           {dish.glutenFree && (
                             <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-none text-[10px] font-bold px-1.5 py-0">
-                              🌾 Sin gluten
+                              🌾 {copy.glutenFree}
                             </Badge>
                           )}
                         </div>
                         <p className={cn("text-xs mt-1.5 line-clamp-2 leading-relaxed", moodClasses.muted)}>
-                          {dish.description || "Preparado al momento con ingredientes seleccionados."}
+                          {dishDesc ||
+                            (lang === "en"
+                              ? "Freshly prepared with selected ingredients."
+                              : "Preparado al momento con ingredientes seleccionados.")}
                         </p>
                       </div>
 
-                      <div className="flex items-baseline gap-2 pt-2 border-t border-border/40">
-                        <span className="text-base font-black text-brand">
-                          ${dish.price.toFixed(2)} <span className="text-[11px] font-normal opacity-70">MXN</span>
-                        </span>
-                        {discountPct !== null && dish.originalPrice != null && (
-                          <span className="text-xs line-through opacity-50 tabular-nums">
-                            ${dish.originalPrice.toFixed(2)}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-base font-black text-brand">
+                            {formatPrice(dish.price)}{" "}
+                            <span className="text-[11px] font-normal opacity-70">{currencyConfig.code}</span>
                           </span>
-                        )}
+                          {discountPct !== null && dish.originalPrice != null && (
+                            <span className="text-xs line-through opacity-50 tabular-nums">
+                              {formatPrice(dish.originalPrice)}
+                            </span>
+                          )}
+                        </div>
+                        {dish.soldOut ? (
+                          <span className="h-7 px-2.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[11px] font-bold inline-flex items-center shrink-0">
+                            🚫 {lang === "en" ? "Sold out" : "Agotado"}
+                          </span>
+                        ) : canOrderTakeout ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (hasMods) {
+                                openDishQuickView(dish);
+                              } else {
+                                addDishToTakeoutCart(dish, 1, [], [], "");
+                              }
+                            }}
+                            aria-label={
+                              hasMods
+                                ? `${copy.customizeBtn} ${dishTitle}`
+                                : `${copy.addBtn} ${dishTitle}`
+                            }
+                            className="h-7 px-2.5 rounded-full bg-brand text-brand-foreground text-[11px] font-bold hover:bg-brand/90 active:scale-95 transition-all shrink-0"
+                          >
+                            {hasMods ? copy.customizeBtn : `+ ${copy.addBtn}`}
+                          </button>
+                        ) : null}
                       </div>
                     </div>
 
@@ -1297,7 +2112,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                         <img
                           src={resolveDishImage(dish.imageUrl, visual.image)}
                           onError={handleImgFallback(visual.image)}
-                          alt={dish.name}
+                          alt={dishTitle}
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                           loading="lazy"
                         />
@@ -1308,7 +2123,7 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                         )}
                       </div>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -1476,10 +2291,10 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                   <div className="text-right">
                     {discountPct !== null && dish.originalPrice != null && (
                       <div className="text-xs line-through text-white/50 tabular-nums">
-                        ${dish.originalPrice.toFixed(2)}
+                        {formatPrice(dish.originalPrice)}
                       </div>
                     )}
-                    <span className="text-lg font-black text-brand">${dish.price.toFixed(2)} MXN</span>
+                    <span className="text-lg font-black text-brand">{formatPrice(dish.price)} {currencyConfig.code}</span>
                   </div>
                   <Button
                     type="button"
@@ -1487,10 +2302,10 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     className="bg-brand hover:bg-brand/90 text-brand-foreground font-bold"
                     onClick={() => {
                       setLightboxIndex(null);
-                      setSelectedDish(dish);
+                      openDishQuickView(dish);
                     }}
                   >
-                    Ver platillo
+                    {lang === "en" ? "View dish" : "Ver platillo"}
                   </Button>
                 </div>
               </div>
@@ -1499,10 +2314,14 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
         );
       })()}
 
-      {/* MODAL QUICK VIEW DEL PLATILLO */}
+      {/* MODAL QUICK VIEW DEL PLATILLO + MODIFICADORES + PEDIDO PARA LLEVAR */}
       {selectedDish && (() => {
         const visual = getFoodVisual(selectedDish.name, selectedDish.categoryName);
         const discountPct = getDiscountPercent(selectedDish.price, selectedDish.originalPrice);
+        const dishTitle = localizedText(lang, selectedDish.name, selectedDish.nameEn);
+        const dishDesc = localizedText(lang, selectedDish.description, selectedDish.descriptionEn);
+        const catTitle = localizedText(lang, selectedDish.categoryName, selectedDish.categoryNameEn);
+        const quickUnitPrice = selectedDish.price + quickViewExtraPrice;
         return (
           <div
             className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -1511,14 +2330,17 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
             <div
               onClick={(e) => e.stopPropagation()}
               style={{ borderRadius: "var(--card-radius)" }}
-              className={cn("max-w-md w-full border overflow-hidden shadow-2xl", moodClasses.card)}
+              className={cn(
+                "max-w-md w-full max-h-[90vh] flex flex-col border overflow-hidden shadow-2xl",
+                moodClasses.card,
+              )}
             >
-              <div className="relative h-52 w-full bg-neutral-900">
+              <div className="relative h-48 w-full bg-neutral-900 shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={resolveDishImage(selectedDish.imageUrl, visual.image)}
                   onError={handleImgFallback(visual.image)}
-                  alt={selectedDish.name}
+                  alt={dishTitle}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/35" />
@@ -1537,26 +2359,28 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                 )}
                 <div className="absolute bottom-3 left-4 right-4 text-white">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-brand">
-                    {selectedDish.categoryName}
+                    {catTitle}
                   </p>
                   <h3 className="text-xl font-black leading-tight" style={{ fontFamily: "var(--font-display-family)" }}>
-                    {selectedDish.name}
+                    {dishTitle}
                   </h3>
                 </div>
               </div>
 
-              <div className="p-5 space-y-4">
+              <div className="p-5 space-y-4 overflow-y-auto flex-1">
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span className="text-2xl font-black text-brand">
-                    ${selectedDish.price.toFixed(2)} MXN
+                    {formatPrice(quickUnitPrice)} {currencyConfig.code}
                   </span>
                   {discountPct !== null && selectedDish.originalPrice != null && (
                     <>
                       <span className="text-sm line-through opacity-50 tabular-nums">
-                        ${selectedDish.originalPrice.toFixed(2)}
+                        {formatPrice(selectedDish.originalPrice)}
                       </span>
                       <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">
-                        Ahorras ${(selectedDish.originalPrice - selectedDish.price).toFixed(2)}
+                        {lang === "en"
+                          ? `Save ${formatPrice(selectedDish.originalPrice - selectedDish.price)}`
+                          : `Ahorras ${formatPrice(selectedDish.originalPrice - selectedDish.price)}`}
                       </span>
                     </>
                   )}
@@ -1567,22 +2391,140 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     <Badge className="bg-brand/15 text-brand border-none text-xs">⭐ Recomendado del Chef</Badge>
                   )}
                   {selectedDish.isNew && (
-                    <Badge className="bg-violet-500/15 text-violet-600 dark:text-violet-300 border-none text-xs">✨ Nuevo</Badge>
+                    <Badge className="bg-violet-500/15 text-violet-600 dark:text-violet-300 border-none text-xs">
+                      ✨ {lang === "en" ? "New" : "Nuevo"}
+                    </Badge>
                   )}
                   {selectedDish.spicy && (
-                    <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-none text-xs">🌶️ Picante</Badge>
+                    <Badge className="bg-red-500/15 text-red-600 dark:text-red-400 border-none text-xs">
+                      🌶️ {copy.spicy}
+                    </Badge>
                   )}
                   {selectedDish.vegetarian && (
-                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-none text-xs">🌱 Vegetariano</Badge>
+                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-none text-xs">
+                      🌱 {copy.vegetarian}
+                    </Badge>
                   )}
                   {selectedDish.glutenFree && (
-                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-none text-xs">🌾 Sin gluten</Badge>
+                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-none text-xs">
+                      🌾 {copy.glutenFree}
+                    </Badge>
                   )}
                 </div>
 
                 <p className={cn("text-sm leading-relaxed", moodClasses.muted)}>
-                  {selectedDish.description || "Preparado al momento con ingredientes frescos de temporada."}
+                  {dishDesc ||
+                    (lang === "en"
+                      ? "Freshly prepared with seasonal ingredients."
+                      : "Preparado al momento con ingredientes frescos de temporada.")}
                 </p>
+
+                {/* MODIFICADORES Y EXTRAS */}
+                {selectedDish.modifierGroups.length > 0 && (
+                  <div className="space-y-3 pt-2 border-t border-border/50">
+                    {selectedDish.modifierGroups.map((group) => {
+                      const picked = quickSelectedOptions[group.id] ?? [];
+                      return (
+                        <div key={group.id} className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-extrabold">
+                              {localizedText(lang, group.name, group.nameEn)}
+                            </p>
+                            <span
+                              className={cn(
+                                "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                                group.required
+                                  ? "bg-brand/15 text-brand"
+                                  : "bg-muted text-muted-foreground",
+                              )}
+                            >
+                              {group.required ? copy.requiredBadge : copy.optionalBadge} ·{" "}
+                              {group.multiSelect && (group.maxSelect ?? 0) > 1
+                                ? copy.chooseUpTo(group.maxSelect ?? 1)
+                                : group.multiSelect
+                                  ? copy.optionalBadge
+                                  : copy.chooseOne}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-1.5">
+                            {group.options.map((opt) => {
+                              const isSelected = picked.includes(opt.id);
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => toggleQuickModifierOption(group, opt.id)}
+                                  className={cn(
+                                    "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all",
+                                    isSelected
+                                      ? "border-brand bg-brand/10 font-bold"
+                                      : cn("hover:border-brand/40", moodClasses.subcard),
+                                  )}
+                                >
+                                  <span>{localizedText(lang, opt.name, opt.nameEn)}</span>
+                                  {Number(opt.priceDelta) > 0 && (
+                                    <span className="font-mono font-bold text-brand shrink-0">
+                                      +{formatPrice(Number(opt.priceDelta))}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {selectedDish.soldOut ? (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+                    🚫 {lang === "en" ? "Currently sold out (out of stock)." : "Platillo temporalmente agotado por falta de insumos."}
+                  </div>
+                ) : canOrderTakeout ? (
+                  <div className="space-y-3 pt-2 border-t border-border/50">
+                    <Input
+                      value={quickNotes}
+                      onChange={(e) => setQuickNotes(e.target.value)}
+                      placeholder={
+                        lang === "en"
+                          ? "Special instructions (optional)..."
+                          : "Notas para cocina (opcional)..."
+                      }
+                      className="h-9 text-xs"
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="inline-flex items-center gap-2 rounded-full border px-2 py-1">
+                        <button
+                          type="button"
+                          onClick={() => setQuickQty((q) => Math.max(1, q - 1))}
+                          aria-label="Restar cantidad"
+                          className="size-7 rounded-full flex items-center justify-center hover:bg-muted"
+                        >
+                          <MinusIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-6 text-center font-mono text-sm font-bold">
+                          {quickQty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuickQty((q) => Math.min(20, q + 1))}
+                          aria-label="Sumar cantidad"
+                          className="size-7 rounded-full flex items-center justify-center hover:bg-muted"
+                        >
+                          <PlusIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={handleQuickViewAddToTakeout}
+                        className="flex-1 bg-brand hover:bg-brand/90 text-brand-foreground font-bold"
+                      >
+                        {copy.addToOrder} · {formatPrice(quickUnitPrice * quickQty)}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="pt-2 border-t border-border/50 flex items-center justify-end gap-2">
                   <Button
@@ -1591,15 +2533,20 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
                     size="sm"
                     onClick={() => setSelectedDish(null)}
                   >
-                    Cerrar
+                    {lang === "en" ? "Close" : "Cerrar"}
                   </Button>
                   <Button
                     asChild
+                    variant={canOrderTakeout ? "outline" : "default"}
                     size="sm"
-                    className="bg-brand hover:bg-brand/90 text-brand-foreground font-bold"
+                    className={cn(
+                      !canOrderTakeout && "bg-brand hover:bg-brand/90 text-brand-foreground font-bold",
+                    )}
                     onClick={() => setSelectedDish(null)}
                   >
-                    <a href="#mesas">Elegir mesa para ordenar</a>
+                    <a href="#mesas">
+                      {lang === "en" ? "Choose table to order" : "Elegir mesa para ordenar"}
+                    </a>
                   </Button>
                 </div>
               </div>
@@ -1607,6 +2554,567 @@ export function MicrositeView({ slug, initialCatalog = null, now }: MicrositeVie
           </div>
         );
       })()}
+
+      {/* BARRA FLOTANTE DEL CARRITO PARA LLEVAR / DOMICILIO */}
+      {canOrderTakeout && takeoutCartCount > 0 && (
+        <div className="fixed bottom-4 inset-x-0 z-40 px-4 pointer-events-none">
+          <div className="max-w-lg mx-auto pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => setIsCheckoutOpen(true)}
+              className="w-full h-13 px-5 rounded-2xl bg-brand hover:bg-brand/95 text-brand-foreground shadow-xl shadow-brand/30 flex items-center justify-between gap-3 font-extrabold transition-transform active:scale-[0.98]"
+            >
+              <span className="inline-flex items-center gap-2 text-sm">
+                <span className="size-6 rounded-full bg-black/20 flex items-center justify-center text-xs font-black">
+                  {takeoutCartCount}
+                </span>
+                {copy.yourOrder}
+              </span>
+              <span className="font-mono text-sm">
+                {formatPrice(takeoutSubtotal)} →
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* DRAWER / MODAL DE CHECKOUT PARA LLEVAR (PICK-UP) Y DOMICILIO */}
+      {isCheckoutOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={copy.yourOrder}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setIsCheckoutOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ borderRadius: "var(--card-radius)" }}
+            className={cn(
+              "max-w-lg w-full max-h-[92vh] flex flex-col border overflow-hidden shadow-2xl",
+              moodClasses.card,
+            )}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
+              <div>
+                <h2 className="text-lg font-black" style={{ fontFamily: "var(--font-display-family)" }}>
+                  {copy.yourOrder} · {displayName}
+                </h2>
+                <p className={cn("text-xs", moodClasses.muted)}>
+                  {lang === "en"
+                    ? "Send your order straight to our kitchen."
+                    : "Envía tu pedido directo a cocina sin filas."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCheckoutOpen(false)}
+                aria-label="Cerrar carrito"
+                className="size-8 rounded-full hover:bg-muted flex items-center justify-center"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitTakeoutOrder} className="p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Selector Pick-up vs Domicilio */}
+              {pickupEnabled && deliveryEnabled && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOrderType("PICKUP")}
+                    aria-pressed={orderType === "PICKUP"}
+                    className={cn(
+                      "flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all",
+                      orderType === "PICKUP"
+                        ? "border-brand bg-brand/10 text-brand"
+                        : moodClasses.subcard,
+                    )}
+                  >
+                    <ShoppingBagIcon className="w-4 h-4" />
+                    {copy.pickupLabel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrderType("DELIVERY")}
+                    aria-pressed={orderType === "DELIVERY"}
+                    className={cn(
+                      "flex items-center justify-center gap-2 rounded-xl border p-3 text-xs font-bold transition-all",
+                      orderType === "DELIVERY"
+                        ? "border-brand bg-brand/10 text-brand"
+                        : moodClasses.subcard,
+                    )}
+                  >
+                    <BikeIcon className="w-4 h-4" />
+                    {copy.deliveryLabel}
+                    {deliveryFee > 0 && (
+                      <span className="opacity-80">+{formatPrice(deliveryFee)}</span>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Artículos del carrito */}
+              <div className="space-y-2">
+                {takeoutCart.map((item) => (
+                  <div
+                    key={item.cartKey}
+                    className={cn("rounded-xl border p-3 flex items-start justify-between gap-3", moodClasses.subcard)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold leading-snug">
+                        {localizedText(lang, item.dish.name, item.dish.nameEn)}
+                      </p>
+                      {item.selectedModifiers.length > 0 && (
+                        <p className={cn("text-[11px] mt-0.5", moodClasses.muted)}>
+                          {item.selectedModifiers.map((m) => m.optionName).join(" · ")}
+                        </p>
+                      )}
+                      {item.notes && (
+                        <p className={cn("text-[11px] italic mt-0.5", moodClasses.muted)}>
+                          “{item.notes}”
+                        </p>
+                      )}
+                      <p className="text-xs font-mono font-bold text-brand mt-1">
+                        {formatPrice(item.unitPrice * item.quantity)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateTakeoutQty(item.cartKey, -1)}
+                        aria-label="Quitar uno"
+                        className="size-7 rounded-lg border flex items-center justify-center hover:bg-muted"
+                      >
+                        {item.quantity === 1 ? (
+                          <Trash2Icon className="w-3.5 h-3.5 text-rose-500" />
+                        ) : (
+                          <MinusIcon className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <span className="w-6 text-center font-mono text-xs font-bold">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateTakeoutQty(item.cartKey, 1)}
+                        aria-label="Agregar uno"
+                        className="size-7 rounded-lg border flex items-center justify-center hover:bg-muted"
+                      >
+                        <PlusIcon className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Datos del cliente */}
+              <div className="space-y-2.5 pt-2 border-t border-border/50">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label htmlFor="takeout-name" className="text-xs font-bold">
+                      {lang === "en" ? "Your name *" : "Tu nombre *"}
+                    </label>
+                    <Input
+                      id="takeout-name"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder={lang === "en" ? "e.g. Alex Rivera" : "Ej. Ana López"}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="takeout-phone" className="text-xs font-bold">
+                      {lang === "en" ? "Phone / WhatsApp *" : "Teléfono / WhatsApp *"}
+                    </label>
+                    <Input
+                      id="takeout-phone"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="55 1234 5678"
+                    />
+                  </div>
+                </div>
+
+                {orderType === "DELIVERY" && (
+                  <div className="space-y-1">
+                    <label htmlFor="takeout-address" className="text-xs font-bold">
+                      {lang === "en" ? "Delivery address *" : "Dirección de entrega *"}
+                    </label>
+                    <Input
+                      id="takeout-address"
+                      required
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder={
+                        lang === "en"
+                          ? "Street, number, neighborhood, apt..."
+                          : "Calle, número, colonia, departamento..."
+                      }
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label htmlFor="takeout-notes" className="text-xs font-bold">
+                    {lang === "en" ? "Order notes (optional)" : "Notas del pedido (opcional)"}
+                  </label>
+                  <Input
+                    id="takeout-notes"
+                    value={pickupNotes}
+                    onChange={(e) => setPickupNotes(e.target.value)}
+                    placeholder={
+                      lang === "en"
+                        ? "Cutlery, buzzer code, arrival time..."
+                        : "Cubiertos, referencias de fachada, hora estimada..."
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Cupón promocional */}
+              <div className="rounded-xl border p-3 space-y-2">
+                <label htmlFor="takeout-coupon" className="text-xs font-bold flex items-center gap-1.5">
+                  <TagIcon className="w-3.5 h-3.5 text-brand" />
+                  {lang === "en" ? "Promo code (optional)" : "Cupón de descuento (opcional)"}
+                </label>
+                {appliedTakeoutCoupon?.valid ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs">
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      {appliedTakeoutCoupon.code} · -{formatPrice(takeoutDiscount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedTakeoutCoupon(null);
+                        setTakeoutCouponInput("");
+                        setTakeoutCouponError(null);
+                      }}
+                      aria-label={lang === "en" ? "Remove coupon" : "Quitar cupón"}
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      <XIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Input
+                      id="takeout-coupon"
+                      value={takeoutCouponInput}
+                      onChange={(e) => setTakeoutCouponInput(e.target.value.toUpperCase())}
+                      placeholder="BIENVENIDO15"
+                      className="h-9 font-mono text-xs uppercase"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!takeoutCouponInput.trim() || isValidatingTakeoutCoupon}
+                      onClick={handleValidateTakeoutCoupon}
+                      className="h-9 font-bold shrink-0"
+                    >
+                      {isValidatingTakeoutCoupon ? "…" : lang === "en" ? "Apply" : "Aplicar"}
+                    </Button>
+                  </div>
+                )}
+                {takeoutCouponError && (
+                  <p className="text-[11px] font-semibold text-destructive">{takeoutCouponError}</p>
+                )}
+              </div>
+
+              {/* Resumen de totales */}
+              <div className="rounded-xl border p-3.5 space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span className={moodClasses.muted}>{copy.subtotal}</span>
+                  <span className="font-mono font-semibold">{formatPrice(takeoutSubtotal)}</span>
+                </div>
+                {takeoutDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span>
+                      {lang === "en" ? "Coupon" : "Cupón"} ({appliedTakeoutCoupon?.code})
+                    </span>
+                    <span className="font-mono">-{formatPrice(takeoutDiscount)}</span>
+                  </div>
+                )}
+                {activeDeliveryFee > 0 && (
+                  <div className="flex justify-between">
+                    <span className={moodClasses.muted}>
+                      {lang === "en" ? "Delivery fee" : "Envío a domicilio"}
+                    </span>
+                    <span className="font-mono font-semibold">{formatPrice(activeDeliveryFee)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-border/50 text-base font-black">
+                  <span>Total</span>
+                  <span className="text-brand">{formatPrice(takeoutTotal)}</span>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isSubmittingTakeout || takeoutCart.length === 0}
+                className="w-full h-11 bg-brand hover:bg-brand/90 text-brand-foreground font-extrabold"
+              >
+                {isSubmittingTakeout
+                  ? lang === "en"
+                    ? "Sending order..."
+                    : "Enviando pedido..."
+                  : `${copy.confirmTakeoutOrder} · ${formatPrice(takeoutTotal)}`}
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE RESERVACIONES EN LÍNEA Y LISTA DE ESPERA (WAITLIST) */}
+      {isReservationOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lang === "en" ? "Reserve a table or join waitlist" : "Reservar mesa o lista de espera"}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setIsReservationOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ borderRadius: "var(--card-radius)" }}
+            className={cn(
+              "max-w-md w-full max-h-[90vh] flex flex-col border overflow-hidden shadow-2xl",
+              moodClasses.card,
+            )}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border/50">
+              <div>
+                <h2 className="text-lg font-black" style={{ fontFamily: "var(--font-display-family)" }}>
+                  {lang === "en" ? `Book at ${displayName}` : `Reserva en ${displayName}`}
+                </h2>
+                <p className={cn("text-xs", moodClasses.muted)}>
+                  {lang === "en"
+                    ? "Reserve a date & time or join our live waitlist."
+                    : "Aparta tu mesa o anótate en lista de espera y te avisamos por WhatsApp."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsReservationOpen(false)}
+                aria-label="Cerrar reservación"
+                className="size-8 rounded-full hover:bg-muted flex items-center justify-center"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            {confirmedReservation ? (
+              <div className="p-6 text-center space-y-4">
+                <CheckCircle2Icon className="w-12 h-12 mx-auto text-emerald-500" />
+                <div className="space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-widest text-brand">
+                    {confirmedReservation.code}
+                  </p>
+                  <h3 className="text-xl font-black" style={{ fontFamily: "var(--font-display-family)" }}>
+                    {confirmedReservation.entryType === "WAITLIST"
+                      ? lang === "en"
+                        ? "You are on the waitlist!"
+                        : "¡Ya estás en lista de espera!"
+                      : lang === "en"
+                        ? "Reservation received!"
+                        : "¡Reservación registrada!"}
+                  </h3>
+                  <p className={cn("text-xs", moodClasses.muted)}>
+                    {confirmedReservation.customerName} · {confirmedReservation.partySize}{" "}
+                    {lang === "en" ? "guests" : "personas"}
+                    {confirmedReservation.reservedDate && confirmedReservation.reservedTime
+                      ? ` · ${confirmedReservation.reservedDate} ${confirmedReservation.reservedTime}`
+                      : ""}
+                  </p>
+                </div>
+                <p className={cn("text-xs rounded-xl border p-3", moodClasses.subcard)}>
+                  {lang === "en"
+                    ? "We will send you a WhatsApp message as soon as your table is ready."
+                    : "Te enviaremos un mensaje por WhatsApp en cuanto tu mesa esté confirmada y lista."}
+                </p>
+                <Button
+                  type="button"
+                  onClick={() => setIsReservationOpen(false)}
+                  className="w-full bg-brand hover:bg-brand/90 text-brand-foreground font-bold"
+                >
+                  {lang === "en" ? "Done" : "Listo"}
+                </Button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitReservation} className="p-5 space-y-3.5 overflow-y-auto">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={reservationType === "RESERVATION"}
+                    onClick={() => setReservationType("RESERVATION")}
+                    className={cn(
+                      "rounded-xl border p-2.5 text-xs font-bold transition-all",
+                      reservationType === "RESERVATION"
+                        ? "border-brand bg-brand/15 text-brand"
+                        : moodClasses.subcard,
+                    )}
+                  >
+                    📅 {lang === "en" ? "Book a date" : "Reservar fecha"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={reservationType === "WAITLIST"}
+                    onClick={() => setReservationType("WAITLIST")}
+                    className={cn(
+                      "rounded-xl border p-2.5 text-xs font-bold transition-all",
+                      reservationType === "WAITLIST"
+                        ? "border-brand bg-brand/15 text-brand"
+                        : moodClasses.subcard,
+                    )}
+                  >
+                    ⏳ {lang === "en" ? "Join waitlist now" : "Lista de espera hoy"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label htmlFor="pub-res-name" className="text-xs font-bold">
+                      {lang === "en" ? "Full name *" : "Tu nombre *"}
+                    </label>
+                    <Input
+                      id="pub-res-name"
+                      required
+                      value={resName}
+                      onChange={(e) => setResName(e.target.value)}
+                      placeholder={lang === "en" ? "e.g. Sofia Torres" : "Ej. Sofía Torres"}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="pub-res-phone" className="text-xs font-bold">
+                      {lang === "en" ? "WhatsApp / Phone *" : "WhatsApp / Teléfono *"}
+                    </label>
+                    <Input
+                      id="pub-res-phone"
+                      required
+                      value={resPhone}
+                      onChange={(e) => setResPhone(e.target.value)}
+                      placeholder="55 1234 5678"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <label htmlFor="pub-res-party" className="text-xs font-bold">
+                      {lang === "en" ? "Guests *" : "Personas *"}
+                    </label>
+                    <Input
+                      id="pub-res-party"
+                      type="number"
+                      min={1}
+                      max={30}
+                      required
+                      value={resPartySize}
+                      onChange={(e) => setResPartySize(e.target.value)}
+                    />
+                  </div>
+                  {reservationType === "RESERVATION" && (
+                    <>
+                      <div className="space-y-1">
+                        <label htmlFor="pub-res-date" className="text-xs font-bold">
+                          {lang === "en" ? "Date *" : "Fecha *"}
+                        </label>
+                        <Input
+                          id="pub-res-date"
+                          type="date"
+                          required
+                          value={resDate}
+                          onChange={(e) => setResDate(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="pub-res-time" className="text-xs font-bold">
+                          {lang === "en" ? "Time *" : "Hora *"}
+                        </label>
+                        <Input
+                          id="pub-res-time"
+                          type="time"
+                          required
+                          value={resTime}
+                          onChange={(e) => setResTime(e.target.value)}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="pub-res-notes" className="text-xs font-bold">
+                    {lang === "en" ? "Special requests (optional)" : "Comentarios (opcional)"}
+                  </label>
+                  <Input
+                    id="pub-res-notes"
+                    value={resNotes}
+                    onChange={(e) => setResNotes(e.target.value)}
+                    placeholder={
+                      lang === "en"
+                        ? "Birthday, terrace, baby chair..."
+                        : "Cumpleaños, terraza, silla para bebé..."
+                    }
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isSubmittingRes}
+                  className="w-full h-11 bg-brand hover:bg-brand/90 text-brand-foreground font-extrabold"
+                >
+                  {isSubmittingRes
+                    ? lang === "en"
+                      ? "Sending..."
+                      : "Enviando..."
+                    : reservationType === "WAITLIST"
+                      ? lang === "en"
+                        ? "Join Waitlist"
+                        : "Anotarme en Lista de Espera"
+                      : lang === "en"
+                        ? "Confirm Reservation"
+                        : "Confirmar Reservación"}
+                </Button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE TARJETA DE SELLOS DIGITAL (LEALTAD SIN APP) */}
+      <LoyaltyCardModal
+        slug={slug}
+        restaurantName={displayName}
+        isOpen={isLoyaltyOpen}
+        onClose={() => setIsLoyaltyOpen(false)}
+        lang={lang}
+        defaultStampsTarget={catalog?.loyaltyStampsTarget ?? 6}
+        defaultRewardTitle={catalog?.loyaltyRewardTitle ?? "Postre o bebida de cortesía"}
+      />
+
+      {/* MODAL DE PAGO EN LÍNEA CON MERCADO PAGO PARA PEDIDOS PARA LLEVAR / DOMICILIO */}
+      {activeTakeout && (
+        <MercadoPagoQrModal
+          isOpen={isTakeoutMpOpen}
+          onClose={() => setIsTakeoutMpOpen(false)}
+          orderId={activeTakeout.id}
+          tipPercent={0}
+          publicSlug={slug}
+          publicTakeoutFolio={activeTakeout.folio}
+          onPaid={async () => {
+            setIsTakeoutMpOpen(false);
+            await refreshActiveTakeout();
+            toast.success(
+              lang === "en"
+                ? "Payment confirmed! Thank you for your order."
+                : "¡Pago confirmado! Gracias por tu pedido.",
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

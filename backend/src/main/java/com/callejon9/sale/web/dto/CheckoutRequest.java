@@ -12,5 +12,14 @@ import jakarta.validation.constraints.Size;
 public record CheckoutRequest(
         PaymentMethod paymentMethod,
         @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal tipPercent,
-        @Size(min = 1, max = 50) List<@NotNull @Valid PaymentRequest> payments) {
+        @Size(min = 1, max = 50) List<@NotNull @Valid PaymentRequest> payments,
+        @Size(max = 40) String couponCode,
+        @Size(max = 40) String loyaltyPhone) {
+
+    public CheckoutRequest(
+            PaymentMethod paymentMethod,
+            BigDecimal tipPercent,
+            List<PaymentRequest> payments) {
+        this(paymentMethod, tipPercent, payments, null, null);
+    }
 }

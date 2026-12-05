@@ -124,4 +124,31 @@ class CategoryServiceTest {
 
         verify(categoryRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("createCategory guarda franja horaria valida incluyendo rangos nocturnos")
+    void createCategorySavesValidSchedule() {
+        when(categoryRepository.existsByName("Happy Hour")).thenReturn(false);
+        when(categoryRepository.save(any(Category.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Category created = categoryService.createCategory("Happy Hour", 4, "17:00", "20:00");
+
+        assertThat(created.getAvailableFrom()).isEqualTo("17:00");
+        assertThat(created.getAvailableUntil()).isEqualTo("20:00");
+    }
+
+    @Test
+    @DisplayName("createCategory rechaza franja incompleta o con horas iguales")
+    void createCategoryRejectsInvalidSchedule() {
+        when(categoryRepository.existsByName("Desayunos")).thenReturn(false);
+
+        assertThatThrownBy(() -> categoryService.createCategory("Desayunos", 1, "08:00", null))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("hora de inicio como la de fin");
+
+        assertThatThrownBy(() -> categoryService.createCategory("Desayunos", 1, "09:00", "09:00"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("no pueden ser iguales");
+    }
 }

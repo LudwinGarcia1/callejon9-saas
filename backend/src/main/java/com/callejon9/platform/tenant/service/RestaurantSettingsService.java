@@ -3,8 +3,11 @@ package com.callejon9.platform.tenant.service;
 import com.callejon9.platform.tenant.domain.Tenant;
 import com.callejon9.platform.tenant.repository.TenantRepository;
 import com.callejon9.platform.tenant.web.dto.UpdateRestaurantSettingsRequest;
+import com.callejon9.shared.error.BusinessRuleException;
 import com.callejon9.shared.error.ResourceNotFoundException;
 import com.callejon9.tenancy.TenantContext;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -123,7 +126,87 @@ public class RestaurantSettingsService {
         if (request.phoneNumber() != null) {
             tenant.setPhoneNumber(request.phoneNumber().isBlank() ? null : request.phoneNumber().trim());
         }
+        if (request.kitchenWarningMinutes() != null || request.kitchenCriticalMinutes() != null) {
+            int warning = request.kitchenWarningMinutes() != null
+                    ? request.kitchenWarningMinutes()
+                    : tenant.getKitchenWarningMinutes();
+            int critical = request.kitchenCriticalMinutes() != null
+                    ? request.kitchenCriticalMinutes()
+                    : tenant.getKitchenCriticalMinutes();
+            if (critical <= warning) {
+                throw new BusinessRuleException(
+                        "El umbral crítico de cocina debe ser mayor que el umbral de alerta amarilla.");
+            }
+            tenant.setKitchenWarningMinutes(warning);
+            tenant.setKitchenCriticalMinutes(critical);
+        }
+        if (request.kitchenSoundEnabled() != null) {
+            tenant.setKitchenSoundEnabled(request.kitchenSoundEnabled());
+        }
+        if (request.waiterSoundEnabled() != null) {
+            tenant.setWaiterSoundEnabled(request.waiterSoundEnabled());
+        }
+        if (request.googleReviewsUrl() != null) {
+            tenant.setGoogleReviewsUrl(request.googleReviewsUrl().isBlank() ? null : request.googleReviewsUrl().trim());
+        }
+        if (request.currencyCode() != null && !request.currencyCode().isBlank()) {
+            tenant.setCurrencyCode(request.currencyCode().trim().toUpperCase());
+        }
+        if (request.tipPresets() != null) {
+            tenant.setTipPresets(normalizeTipPresets(request.tipPresets()));
+        }
+        if (request.seasonalTheme() != null) {
+            String trimmed = request.seasonalTheme().trim();
+            tenant.setSeasonalTheme(trimmed.isEmpty() || "NONE".equalsIgnoreCase(trimmed) ? null : trimmed.toUpperCase());
+        }
+        if (request.pickupEnabled() != null) {
+            tenant.setPickupEnabled(request.pickupEnabled());
+        }
+        if (request.deliveryEnabled() != null) {
+            tenant.setDeliveryEnabled(request.deliveryEnabled());
+        }
+        if (request.deliveryFee() != null) {
+            if (request.deliveryFee().compareTo(java.math.BigDecimal.ZERO) < 0) {
+                throw new BusinessRuleException("El costo de envío no puede ser negativo.");
+            }
+            tenant.setDeliveryFee(request.deliveryFee().setScale(2, java.math.RoundingMode.HALF_UP));
+        }
+        if (request.bilingualMenuEnabled() != null) {
+            tenant.setBilingualMenuEnabled(request.bilingualMenuEnabled());
+        }
+        if (request.autoDeductInventory() != null) {
+            tenant.setAutoDeductInventory(request.autoDeductInventory());
+        }
+        if (request.reservationsEnabled() != null) {
+            tenant.setReservationsEnabled(request.reservationsEnabled());
+        }
 
         return tenantRepository.saveAndFlush(tenant);
+    }
+
+    private String normalizeTipPresets(String raw) {
+        if (raw.isBlank()) {
+            return Tenant.DEFAULT_TIP_PRESETS;
+        }
+        TreeSet<Integer> parsed = new TreeSet<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                int value = Integer.parseInt(trimmed);
+                if (value < 1 || value > 50) {
+                    throw new BusinessRuleException("Cada porcentaje de propina sugerida debe estar entre 1% y 50%.");
+                }
+                parsed.add(value);
+            } catch (NumberFormatException ex) {
+                throw new BusinessRuleException("Los porcentajes de propina deben ser números enteros separados por coma (ej. 10,15,20).");
+            }
+        }
+        if (parsed.isEmpty() || parsed.size() > 4) {
+            throw new BusinessRuleException("Configura entre 1 y 4 porcentajes de propina sugerida.");
+        }
+        return parsed.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 }

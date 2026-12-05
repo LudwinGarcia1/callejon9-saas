@@ -32,8 +32,10 @@ import type {
   CategoryResponse,
   KitchenItemResponse,
   KitchenItemStatus,
+  OrderItemModifier,
   OrderResponse,
   OrderStatus,
+  ProductModifierGroup,
   ProductResponse,
   TableResponse,
   UpdateKitchenItemStatusRequest,
@@ -73,6 +75,8 @@ export function OrderView({ orderId }: OrderViewProps) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const nextLineKey = useRef(0);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [modifierProduct, setModifierProduct] = useState<ProductResponse | null>(null);
+  const [modifierSelection, setModifierSelection] = useState<Record<string, string[]>>({});
 
   // Cocina avanza los productos desde otra pantalla: el evento de esta orden
   // la vuelve a pedir, y con ella su estado («Lista» cuando todo esta listo).
@@ -117,6 +121,9 @@ export function OrderView({ orderId }: OrderViewProps) {
             productId: line.product.id,
             quantity: line.quantity,
             ...(notes ? { notes } : {}),
+            ...(line.modifierOptionIds && line.modifierOptionIds.length > 0
+              ? { modifierOptionIds: line.modifierOptionIds }
+              : {}),
           };
         }),
       } satisfies AddOrderItemsRequest),
@@ -227,11 +234,26 @@ export function OrderView({ orderId }: OrderViewProps) {
 
   /** Volver a tocar un producto suma una unidad a su linea sin nota. Si todas
    * sus lineas ya llevan nota, abre una nueva: la unidad extra no hereda una
-   * indicacion que el comensal no pidio. */
+   * indicacion que el comensal no pidio. Si el platillo tiene modificadores,
+   * abre el selector de opciones antes de agregar al carrito. */
   function addProductToCart(product: ProductResponse) {
+    const groups = product.modifierGroups ?? [];
+    if (groups.length > 0) {
+      const defaults: Record<string, string[]> = {};
+      for (const g of groups) {
+        defaults[g.id] = g.required && g.options.length > 0 ? [g.options[0].id] : [];
+      }
+      setModifierSelection(defaults);
+      setModifierProduct(product);
+      return;
+    }
+
     setCart((previous) => {
       const plain = previous.find(
-        (line) => line.product.id === product.id && line.notes.trim() === "",
+        (line) =>
+          line.product.id === product.id &&
+          line.notes.trim() === "" &&
+          (!line.modifierOptionIds || line.modifierOptionIds.length === 0),
       );
       if (plain) {
         return previous.map((line) =>
@@ -246,6 +268,66 @@ export function OrderView({ orderId }: OrderViewProps) {
         { key: `${product.id}-${nextLineKey.current}`, product, quantity: 1, notes: "" },
       ];
     });
+  }
+
+  function toggleWaiterModifier(group: ProductModifierGroup, optionId: string) {
+    setModifierSelection((prev) => {
+      const current = prev[group.id] ?? [];
+      if (!group.multiSelect) {
+        if (current.includes(optionId) && !group.required) {
+          return { ...prev, [group.id]: [] };
+        }
+        return { ...prev, [group.id]: [optionId] };
+      }
+      if (current.includes(optionId)) {
+        return { ...prev, [group.id]: current.filter((id) => id !== optionId) };
+      }
+      if (group.maxSelect && group.maxSelect > 0 && current.length >= group.maxSelect) {
+        toast.info(`Máximo ${group.maxSelect} opciones en ${group.name}.`);
+        return prev;
+      }
+      return { ...prev, [group.id]: [...current, optionId] };
+    });
+  }
+
+  function confirmWaiterModifiers() {
+    if (!modifierProduct) return;
+    const groups = modifierProduct.modifierGroups ?? [];
+    const missing = groups.find(
+      (g) => g.required && (modifierSelection[g.id]?.length ?? 0) === 0,
+    );
+    if (missing) {
+      toast.error(`Elige al menos una opción en "${missing.name}".`);
+      return;
+    }
+    const pickedIds: string[] = [];
+    const pickedMods: OrderItemModifier[] = [];
+    for (const g of groups) {
+      const selectedSet = new Set(modifierSelection[g.id] ?? []);
+      for (const opt of g.options) {
+        if (selectedSet.has(opt.id)) {
+          pickedIds.push(opt.id);
+          pickedMods.push({
+            groupName: g.name,
+            optionName: opt.name,
+            priceDelta: Number(opt.priceDelta || 0),
+          });
+        }
+      }
+    }
+    nextLineKey.current += 1;
+    setCart((previous) => [
+      ...previous,
+      {
+        key: `${modifierProduct.id}-${nextLineKey.current}`,
+        product: modifierProduct,
+        quantity: 1,
+        notes: "",
+        modifierOptionIds: pickedIds,
+        selectedModifiers: pickedMods,
+      },
+    ]);
+    setModifierProduct(null);
   }
 
   function incrementLine(lineKey: string) {
@@ -305,9 +387,20 @@ export function OrderView({ orderId }: OrderViewProps) {
                   {order.folio} · abierta {formatShortTime(order.openedAt)}
                 </p>
                 <h1 className="mt-0.5 font-display text-[28px] leading-none font-normal sm:text-[36px]">
-                  {table ? `Mesa ${table.number}` : "Para llevar"} · {order.guestCount}{" "}
-                  {order.guestCount === 1 ? "comensal" : "comensales"}
+                  {table
+                    ? `Mesa ${table.number}`
+                    : order.orderType === "DELIVERY"
+                      ? "Domicilio"
+                      : "Para llevar"}{" "}
+                  · {order.guestCount} {order.guestCount === 1 ? "comensal" : "comensales"}
                 </h1>
+                {(order.customerName || order.deliveryAddress) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {order.customerName}
+                    {order.customerPhone ? ` · ${order.customerPhone}` : ""}
+                    {order.deliveryAddress ? ` · ${order.deliveryAddress}` : ""}
+                  </p>
+                )}
               </div>
               <StatusBadge kind="order" status={order.status} />
             </header>
@@ -338,6 +431,19 @@ export function OrderView({ orderId }: OrderViewProps) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-[15px]">{item.productName}</p>
+                        {item.modifiers && item.modifiers.length > 0 && (
+                          <div className="mt-0.5 flex flex-wrap gap-1">
+                            {item.modifiers.map((mod, idx) => (
+                              <span
+                                key={`${item.id}-mod-${idx}`}
+                                className="inline-flex items-center rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300"
+                              >
+                                {mod.optionName}
+                                {Number(mod.priceDelta) > 0 ? ` (+$${Number(mod.priceDelta).toFixed(0)})` : ""}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {item.notes && (
                           <p className="text-xs text-muted-foreground">{item.notes}</p>
                         )}
@@ -460,6 +566,72 @@ export function OrderView({ orderId }: OrderViewProps) {
             alreadySentToKitchen={order.status === "SENT" || order.status === "READY"}
             orderStatus={order.status}
           />
+
+          <Dialog
+            open={modifierProduct !== null}
+            onOpenChange={(open) => {
+              if (!open) setModifierProduct(null);
+            }}
+          >
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>{modifierProduct?.name}</DialogTitle>
+                <DialogDescription>
+                  Selecciona los modificadores y extras antes de agregar a la comanda.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 max-h-[55vh] overflow-y-auto py-1">
+                {(modifierProduct?.modifierGroups ?? []).map((group) => {
+                  const picked = modifierSelection[group.id] ?? [];
+                  return (
+                    <div key={group.id} className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold">{group.name}</span>
+                        <span className="text-muted-foreground">
+                          {group.required ? "Obligatorio" : "Opcional"} ·{" "}
+                          {group.multiSelect
+                            ? group.maxSelect && group.maxSelect > 1
+                              ? `Hasta ${group.maxSelect}`
+                              : "Múltiple"
+                            : "1 opción"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {group.options.map((opt) => {
+                          const isSelected = picked.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => toggleWaiterModifier(group, opt.id)}
+                              className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                                isSelected
+                                  ? "border-primary bg-primary/10 font-semibold"
+                                  : "border-border hover:border-primary/40"
+                              }`}
+                            >
+                              <span>{opt.name}</span>
+                              {Number(opt.priceDelta) > 0 && (
+                                <Money amount={Number(opt.priceDelta)} className="font-mono text-xs" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setModifierProduct(null)}>
+                  Cancelar
+                </Button>
+                <Button type="button" variant="brand" onClick={confirmWaiterModifiers}>
+                  Agregar al carrito
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           <Dialog open={confirmCancelOpen} onOpenChange={setConfirmCancelOpen}>
             <DialogContent>

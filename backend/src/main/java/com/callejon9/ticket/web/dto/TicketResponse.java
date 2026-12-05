@@ -20,12 +20,16 @@ public record TicketResponse(
         String paymentMethod,
         Instant closedAt,
         List<com.callejon9.ticket.domain.TicketPaymentSnapshot> payments,
-        BigDecimal change) {
+        BigDecimal change,
+        String couponCode,
+        BigDecimal discountAmount) {
 
     public static TicketResponse from(Ticket ticket) {
         return new TicketResponse(ticket.getId(), ticket.getSaleId(), ticket.getOrderId(),
                 ticket.getFolio(), ticket.getItemsSnapshot(), ticket.getSubtotal(), ticket.getTip(),
                 ticket.getTipPercent(), ticket.getTotal(), ticket.getPaymentMethod().name(),
-                ticket.getClosedAt(), ticket.getPaymentsSnapshot(), ticket.getChange());
+                ticket.getClosedAt(), ticket.getPaymentsSnapshot(), ticket.getChange(),
+                ticket.getCouponCode(),
+                ticket.getDiscountAmount() != null ? ticket.getDiscountAmount() : BigDecimal.ZERO);
     }
 }

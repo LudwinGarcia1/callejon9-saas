@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/select";
 import { QueryState } from "@/components/shared/query-state";
 import { BrandIdentitySection } from "./brand-identity-section";
+import { SeasonalThemesSection } from "./seasonal-themes-section";
+import { OperationalSettingsSection } from "./operational-settings-section";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { queryKeys } from "@/lib/query-keys";
@@ -87,6 +89,8 @@ export function RestaurantSettingsSection() {
   return (
     <div className="flex flex-col gap-6">
       <BrandIdentitySection />
+      <SeasonalThemesSection />
+      <OperationalSettingsSection />
       <QueryState isLoading={settingsQuery.isLoading} error={settingsQuery.error}>
         <Card>
           <CardHeader>

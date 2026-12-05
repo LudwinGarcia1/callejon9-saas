@@ -152,7 +152,21 @@ public class AuthController {
                 tenant.getTaxId(),
                 tenant.getPromoBannerText(),
                 tenant.getInstagramHandle(),
-                tenant.getWhatsappNumber()));
+                tenant.getWhatsappNumber(),
+                tenant.getKitchenWarningMinutes(),
+                tenant.getKitchenCriticalMinutes(),
+                tenant.isKitchenSoundEnabled(),
+                tenant.isWaiterSoundEnabled(),
+                tenant.getGoogleReviewsUrl(),
+                tenant.getCurrencyCode(),
+                tenant.getTipPresets(),
+                tenant.getSeasonalTheme(),
+                tenant.isPickupEnabled(),
+                tenant.isDeliveryEnabled(),
+                tenant.getDeliveryFee(),
+                tenant.isBilingualMenuEnabled(),
+                tenant.isAutoDeductInventory(),
+                tenant.isReservationsEnabled()));
     }
 
     /**

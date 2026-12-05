@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -524,6 +525,75 @@ export function AnalyticsView() {
                 )
               }
             </ChartCard>
+
+            {/* CUARTA FILA: RENTABILIDAD Y UTILIDAD REAL POR PLATILLO (RECETAS / ESCANDALLO) */}
+            {analytics.profitability && analytics.profitability.length > 0 && (
+              <Card className="border-border/80 shadow-xs">
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <WalletIcon className="size-4 text-emerald-500" />
+                        Rentabilidad y Utilidad Real por Platillo (Recetas)
+                      </CardTitle>
+                      <CardDescription>
+                        Cálculo basado en el costo unitario de los insumos ligados en cada receta.
+                      </CardDescription>
+                    </div>
+                    <Badge variant="outline" className="font-mono text-xs">
+                      {analytics.profitability.length} con receta
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border/70 text-[11px] uppercase tracking-wider text-muted-foreground">
+                          <th className="py-2 pr-3">Platillo</th>
+                          <th className="py-2 px-2 text-right">Vendidos</th>
+                          <th className="py-2 px-2 text-right">Ingreso</th>
+                          <th className="py-2 px-2 text-right">Costo Insumos</th>
+                          <th className="py-2 px-2 text-right">Utilidad Bruta</th>
+                          <th className="py-2 pl-2 text-right">Margen</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/50">
+                        {analytics.profitability.map((row) => (
+                          <tr key={row.productName} className="hover:bg-muted/20">
+                            <td className="py-2.5 pr-3 font-semibold text-foreground">{row.productName}</td>
+                            <td className="py-2.5 px-2 text-right font-mono">{row.unitsSold}</td>
+                            <td className="py-2.5 px-2 text-right font-mono">
+                              {formatCurrency(row.revenue)}
+                            </td>
+                            <td className="py-2.5 px-2 text-right font-mono text-muted-foreground">
+                              {formatCurrency(row.estimatedCost)}
+                            </td>
+                            <td className="py-2.5 px-2 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              {formatCurrency(row.grossProfit)}
+                            </td>
+                            <td className="py-2.5 pl-2 text-right">
+                              <span
+                                className={cn(
+                                  "inline-flex rounded-full px-2 py-0.5 font-mono text-[11px] font-bold",
+                                  row.marginPercent >= 60
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : row.marginPercent >= 35
+                                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                    : "bg-rose-500/15 text-rose-600 dark:text-rose-400",
+                                )}
+                              >
+                                {row.marginPercent.toFixed(1)}%
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
         )}
       </QueryState>

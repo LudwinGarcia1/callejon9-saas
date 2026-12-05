@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 
 /**
  * Peticion de actualizacion de configuracion e identidad visual del restaurante (CAL-19, CAL-180).
@@ -37,9 +38,43 @@ public record UpdateRestaurantSettingsRequest(
         @Size(max = 255) String openingHours,
         @Size(max = 255) String address,
         @Size(max = 500) String googleMapsUrl,
-        @Size(max = 64) String phoneNumber) {
+        @Size(max = 64) String phoneNumber,
+        @Min(1) @Max(120) Integer kitchenWarningMinutes,
+        @Min(2) @Max(240) Integer kitchenCriticalMinutes,
+        Boolean kitchenSoundEnabled,
+        Boolean waiterSoundEnabled,
+        @Size(max = 500) String googleReviewsUrl,
+        @Pattern(regexp = "^(MXN|USD|COP|EUR)$", message = "currencyCode debe ser 'MXN', 'USD', 'COP' o 'EUR'") String currencyCode,
+        @Size(max = 64) String tipPresets,
+        @Pattern(
+                regexp = "^(|NONE|NAVIDAD|SAN_VALENTIN|DIA_DE_MUERTOS|HALLOWEEN|FIESTAS_PATRIAS)$",
+                message = "seasonalTheme no es un tema estacional reconocido") String seasonalTheme,
+        Boolean pickupEnabled,
+        Boolean deliveryEnabled,
+        @DecimalMin("0.00") BigDecimal deliveryFee,
+        Boolean bilingualMenuEnabled,
+        Boolean autoDeductInventory,
+        Boolean reservationsEnabled) {
 
     public UpdateRestaurantSettingsRequest(String timezone) {
-        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        this(timezone, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    public UpdateRestaurantSettingsRequest(
+            String timezone, Integer brandHue, Double brandChroma, Integer brandHueDark, Double brandChromaDark,
+            String themeMode, String displayFont, String menuLayout, String cornerRadius, String surfaceMood,
+            String slogan, String logoUrl, String bannerUrl, String ticketFooterMessage, String wifiSsid,
+            String wifiPassword, String taxId, String promoBannerText, String instagramHandle, String whatsappNumber,
+            String storyText, String openingHours, String address, String googleMapsUrl, String phoneNumber,
+            Integer kitchenWarningMinutes, Integer kitchenCriticalMinutes, Boolean kitchenSoundEnabled,
+            Boolean waiterSoundEnabled, String googleReviewsUrl, String currencyCode, String tipPresets,
+            String seasonalTheme, Boolean pickupEnabled, Boolean deliveryEnabled, BigDecimal deliveryFee,
+            Boolean bilingualMenuEnabled) {
+        this(timezone, brandHue, brandChroma, brandHueDark, brandChromaDark, themeMode, displayFont, menuLayout,
+                cornerRadius, surfaceMood, slogan, logoUrl, bannerUrl, ticketFooterMessage, wifiSsid, wifiPassword,
+                taxId, promoBannerText, instagramHandle, whatsappNumber, storyText, openingHours, address,
+                googleMapsUrl, phoneNumber, kitchenWarningMinutes, kitchenCriticalMinutes, kitchenSoundEnabled,
+                waiterSoundEnabled, googleReviewsUrl, currencyCode, tipPresets, seasonalTheme, pickupEnabled,
+                deliveryEnabled, deliveryFee, bilingualMenuEnabled, null, null);
     }
 }

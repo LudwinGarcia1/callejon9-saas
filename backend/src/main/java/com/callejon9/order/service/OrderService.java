@@ -1,6 +1,9 @@
 package com.callejon9.order.service;
 
+import com.callejon9.catalog.domain.Category;
+import com.callejon9.catalog.domain.PrepStation;
 import com.callejon9.catalog.domain.Product;
+import com.callejon9.catalog.repository.CategoryRepository;
 import com.callejon9.catalog.repository.ProductRepository;
 import com.callejon9.order.domain.KitchenItemStatus;
 import com.callejon9.order.domain.Order;
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +51,7 @@ public class OrderService {
     private final TableService tableService;
     private final FolioGenerator folioGenerator;
     private final ApplicationEventPublisher eventPublisher;
+    private final CategoryRepository categoryRepository;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -55,12 +60,25 @@ public class OrderService {
             TableService tableService,
             FolioGenerator folioGenerator,
             ApplicationEventPublisher eventPublisher) {
+        this(orderRepository, orderItemRepository, productRepository, tableService, folioGenerator, eventPublisher, null);
+    }
+
+    @Autowired
+    public OrderService(
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            ProductRepository productRepository,
+            TableService tableService,
+            FolioGenerator folioGenerator,
+            ApplicationEventPublisher eventPublisher,
+            CategoryRepository categoryRepository) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.productRepository = productRepository;
         this.tableService = tableService;
         this.folioGenerator = folioGenerator;
         this.eventPublisher = eventPublisher;
+        this.categoryRepository = categoryRepository;
     }
 
     @Transactional
@@ -264,13 +282,24 @@ public class OrderService {
             throw new BusinessRuleException("El producto " + product.getName() + " esta inactivo.");
         }
 
+        ModifierPricing.ResolvedModifiers resolved = ModifierPricing.resolve(product, newItem.modifierOptionIds());
+        BigDecimal effectiveUnitPrice = product.getPrice().add(resolved.extraUnitPrice());
+        PrepStation station = PrepStation.KITCHEN;
+        if (categoryRepository != null && product.getCategoryId() != null) {
+            station = categoryRepository.findById(product.getCategoryId())
+                    .map(Category::getPrepStation)
+                    .orElse(PrepStation.KITCHEN);
+        }
+
         return OrderItem.builder()
                 .orderId(orderId)
                 .productId(product.getId())
                 .productName(product.getName())
-                .unitPrice(product.getPrice())
+                .unitPrice(effectiveUnitPrice)
                 .quantity(newItem.quantity())
+                .modifiers(resolved.modifiers())
                 .kitchenStatus(KitchenItemStatus.PENDING)
+                .prepStation(station != null ? station : PrepStation.KITCHEN)
                 .notes(newItem.notes())
                 .orderedAt(now)
                 .build();

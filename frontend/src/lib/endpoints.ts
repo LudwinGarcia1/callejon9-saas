@@ -56,6 +56,7 @@ export const endpoints = {
     item: (orderId: string, itemId: string) => `/api/v1/orders/${orderId}/items/${itemId}`,
     sendToKitchen: (orderId: string) => `/api/v1/orders/${orderId}/send-to-kitchen`,
     checkout: (orderId: string) => `/api/v1/orders/${orderId}/checkout`,
+    checkoutItems: (orderId: string) => `/api/v1/orders/${orderId}/checkout-items`,
     mercadopagoPreference: (orderId: string) => `/api/v1/orders/${orderId}/mercadopago/preference`,
     paymentStatus: (orderId: string) => `/api/v1/orders/${orderId}/payment-status`,
     mercadopagoSync: (orderId: string) => `/api/v1/orders/${orderId}/mercadopago/sync`,
@@ -63,8 +64,31 @@ export const endpoints = {
     cancel: (orderId: string) => `/api/v1/orders/${orderId}/cancel`,
   },
   kitchen: {
-    orders: () => "/api/v1/kitchen/orders",
+    orders: (station?: string) =>
+      station && station !== "ALL"
+        ? `/api/v1/kitchen/orders?station=${encodeURIComponent(station)}`
+        : "/api/v1/kitchen/orders",
     itemStatus: (itemId: string) => `/api/v1/kitchen/items/${itemId}/status`,
+  },
+  reservations: {
+    list: () => "/api/v1/reservations",
+    create: () => "/api/v1/reservations",
+    update: (reservationId: string) => `/api/v1/reservations/${reservationId}`,
+    remove: (reservationId: string) => `/api/v1/reservations/${reservationId}`,
+  },
+  marketing: {
+    coupons: () => "/api/v1/marketing/coupons",
+    createCoupon: () => "/api/v1/marketing/coupons",
+    toggleCoupon: (id: string) => `/api/v1/marketing/coupons/${encodeURIComponent(id)}`,
+    deleteCoupon: (id: string) => `/api/v1/marketing/coupons/${encodeURIComponent(id)}`,
+    validateCoupon: () => "/api/v1/marketing/coupons/validate",
+    loyaltyConfig: () => "/api/v1/marketing/loyalty/config",
+    updateLoyaltyConfig: () => "/api/v1/marketing/loyalty/config",
+    loyaltyMembers: () => "/api/v1/marketing/loyalty/members",
+    lookupLoyalty: (phone: string) =>
+      `/api/v1/marketing/loyalty/members/lookup?phone=${encodeURIComponent(phone)}`,
+    earnStamp: () => "/api/v1/marketing/loyalty/members/stamp",
+    redeemReward: () => "/api/v1/marketing/loyalty/members/redeem",
   },
   /** Handshake STOMP sobre WebSocket; `next.config.ts` lo reenvia al backend. */
   realtime: {
@@ -103,6 +127,7 @@ export const endpoints = {
     registerMovement: () => "/api/v1/inventory/movements",
   },
   publicMenu: {
+    branding: (slug: string) => `/api/v1/public/${slug}/branding`,
     catalog: (slug: string) => `/api/v1/public/${slug}/catalog`,
     sendOrder: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/orders`,
@@ -118,6 +143,20 @@ export const endpoints = {
       `/api/v1/public/${slug}/tables/${tableNumber}/mercadopago/sync`,
     mercadopagoSimulate: (slug: string, tableNumber: string | number) =>
       `/api/v1/public/${slug}/tables/${tableNumber}/mercadopago/simulate-approval`,
+    createTakeoutOrder: (slug: string) => `/api/v1/public/${slug}/takeout-orders`,
+    takeoutOrderStatus: (slug: string, folio: string) =>
+      `/api/v1/public/${slug}/takeout-orders/${encodeURIComponent(folio)}`,
+    takeoutMpPreference: (slug: string, folio: string) =>
+      `/api/v1/public/${slug}/takeout-orders/${encodeURIComponent(folio)}/mercadopago/preference`,
+    takeoutMpSimulate: (slug: string, folio: string) =>
+      `/api/v1/public/${slug}/takeout-orders/${encodeURIComponent(folio)}/mercadopago/simulate-approval`,
+    takeoutPaymentStatus: (slug: string, folio: string) =>
+      `/api/v1/public/${slug}/takeout-orders/${encodeURIComponent(folio)}/payment-status`,
+    createReservation: (slug: string) => `/api/v1/public/${slug}/reservations`,
+    validateCoupon: (slug: string) => `/api/v1/public/${slug}/coupons/validate`,
+    loyaltyCard: (slug: string, phone: string) =>
+      `/api/v1/public/${slug}/loyalty/card?phone=${encodeURIComponent(phone)}`,
+    enrollLoyalty: (slug: string) => `/api/v1/public/${slug}/loyalty/enroll`,
   },
   webhooks: {
     mercadopago: () => "/api/v1/webhooks/mercadopago",

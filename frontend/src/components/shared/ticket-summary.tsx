@@ -66,6 +66,16 @@ export function TicketSummary({ ticket }: TicketSummaryProps) {
             <span className="text-muted-foreground">Subtotal</span>
             <Money amount={ticket.subtotal} className="font-mono" />
           </div>
+          {ticket.discountAmount && ticket.discountAmount > 0 ? (
+            <div className="flex items-center justify-between text-emerald-500 font-medium">
+              <span>
+                Descuento {ticket.couponCode ? `(${ticket.couponCode})` : ""}
+              </span>
+              <span className="font-mono">
+                -<Money amount={ticket.discountAmount} className="font-mono" />
+              </span>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">Propina ({ticket.tipPercent}%)</span>
             <Money amount={ticket.tip} className="font-mono" />

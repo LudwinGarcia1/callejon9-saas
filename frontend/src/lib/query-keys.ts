@@ -44,7 +44,18 @@ export const queryKeys = {
     detail: (orderId: string) => ["orders", orderId] as const,
   },
   kitchen: {
-    orders: () => ["kitchen", "orders"] as const,
+    orders: (station?: string) =>
+      station && station !== "ALL"
+        ? (["kitchen", "orders", { station }] as const)
+        : (["kitchen", "orders"] as const),
+  },
+  reservations: {
+    all: () => ["reservations"] as const,
+  },
+  marketing: {
+    coupons: () => ["marketing", "coupons"] as const,
+    loyaltyConfig: () => ["marketing", "loyalty", "config"] as const,
+    loyaltyMembers: () => ["marketing", "loyalty", "members"] as const,
   },
   tickets: {
     detail: (ticketId: string) => ["tickets", ticketId] as const,

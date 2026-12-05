@@ -1,5 +1,6 @@
 package com.callejon9.kitchen.web;
 
+import com.callejon9.catalog.domain.PrepStation;
 import com.callejon9.kitchen.service.KitchenService;
 import com.callejon9.kitchen.web.dto.KitchenItemResponse;
 import com.callejon9.kitchen.web.dto.KitchenOrderResponse;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -33,8 +35,12 @@ public class KitchenController {
 
     @GetMapping("/orders")
     @PreAuthorize("hasAnyRole('KITCHEN','ADMIN')")
-    public List<KitchenOrderResponse> listSentOrders() {
-        return kitchenService.listSentOrders().stream().map(KitchenOrderResponse::from).toList();
+    public List<KitchenOrderResponse> listSentOrders(
+            @RequestParam(required = false) String station) {
+        PrepStation filter = (station != null && !station.isBlank() && !"ALL".equalsIgnoreCase(station.trim()))
+                ? PrepStation.parseOrDefault(station)
+                : null;
+        return kitchenService.listSentOrders(filter).stream().map(KitchenOrderResponse::from).toList();
     }
 
     /**

@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
 import { PageAccess } from "@/components/layout/page-access";
 import { ThemePreferenceContext } from "@/hooks/use-theme-preference";
+import { CurrencyProvider } from "@/hooks/use-currency";
 import { useSession } from "@/hooks/use-session";
 import { identityStyle, resolveIdentity } from "@/lib/tenant-theme";
 import {
@@ -104,21 +105,23 @@ export default function AuthenticatedLayout({
 
   return (
     <ThemePreferenceContext.Provider value={themeValue}>
-      <div
-        data-surface-mood={identity.surfaceMood || "neutral"}
-        data-corner-radius={identity.cornerRadius || "classic"}
-        style={style}
-        className={cn(
-          "flex min-h-screen flex-col bg-background text-foreground transition-colors duration-200 xl:flex-row",
-          isDark && "dark",
-        )}
-      >
-        <AppSidebar />
-        <AppTopbar />
-        <main className="flex min-w-0 flex-1 flex-col">
-          <PageAccess>{children}</PageAccess>
-        </main>
-      </div>
+      <CurrencyProvider currency={user?.currencyCode}>
+        <div
+          data-surface-mood={identity.surfaceMood || "neutral"}
+          data-corner-radius={identity.cornerRadius || "classic"}
+          style={style}
+          className={cn(
+            "flex min-h-screen flex-col bg-background text-foreground transition-colors duration-200 xl:flex-row",
+            isDark && "dark",
+          )}
+        >
+          <AppSidebar />
+          <AppTopbar />
+          <main className="flex min-w-0 flex-1 flex-col">
+            <PageAccess>{children}</PageAccess>
+          </main>
+        </div>
+      </CurrencyProvider>
     </ThemePreferenceContext.Provider>
   );
 }

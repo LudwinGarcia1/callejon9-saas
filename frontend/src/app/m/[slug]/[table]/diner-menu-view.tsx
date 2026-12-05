@@ -1,21 +1,26 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import QRCode from "qrcode";
 import {
   BellRingIcon,
+  ClockIcon,
   CreditCardIcon,
+  ExternalLinkIcon,
   SearchIcon,
   PlusIcon,
   MinusIcon,
   ShoppingBagIcon,
   XIcon,
   FlameIcon,
+  GiftIcon,
   SparklesIcon,
   UtensilsCrossedIcon,
   ChevronRightIcon,
   StarIcon,
   SunIcon,
   MoonIcon,
+  TagIcon,
   WifiIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,27 +28,49 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { LoyaltyCardModal } from "@/components/shared/loyalty-card-modal";
 import { MercadoPagoQrModal } from "@/components/shared/mercadopago-qr-modal";
+import { SeasonalBanner } from "@/components/shared/seasonal-banner";
 import { ApiError, api } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { formatCurrency, getCurrencyConfig, parseTipPresets } from "@/lib/format";
+import { MENU_COPY, localizedText, type MenuLanguage } from "@/lib/menu-i18n";
+import {
+  getTimeBasedGreeting,
+  isCategoryAvailableNow,
+} from "@/lib/menu-schedule";
 import { resolveIdentity, identityStyle, monogramOf } from "@/lib/tenant-theme";
 import { getFoodVisual, getCategoryEmoji } from "@/lib/food-images";
 import { getSmartPairings, classifyFoodType } from "@/lib/food-pairings";
-import type { KitchenItemStatus, OrderResponse, OrderStatus } from "@/lib/types";
+import type {
+  CouponValidationResponse,
+  CurrencyCode,
+  KitchenItemStatus,
+  OrderResponse,
+  OrderStatus,
+  ProductModifierGroup,
+  SeasonalThemeId,
+  SplitItemSelection,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface DinerMenuViewProps {
   slug: string;
   tableNumber: string;
   initialMenuItems?: MenuItem[];
+  /** Permite fijar la hora en pruebas unitarias para validar menús por horario y saludo. */
+  now?: Date;
 }
 
 export interface MenuItem {
   id: string;
   categoryId: string;
   categoryName: string;
+  categoryNameEn?: string | null;
   name: string;
+  nameEn?: string | null;
   description: string;
+  descriptionEn?: string | null;
   price: number;
   imageUrl?: string | null;
   originalPrice?: number | null;
@@ -53,6 +80,8 @@ export interface MenuItem {
   vegetarian?: boolean;
   glutenFree?: boolean;
   isNew?: boolean;
+  modifierGroups?: ProductModifierGroup[];
+  soldOut?: boolean;
 }
 
 function getDiscountPercent(price: number, originalPrice?: number | null): number | null {
@@ -77,21 +106,37 @@ function handleDishImgError(fallbackImage: string) {
   };
 }
 
+export interface SelectedCartModifier {
+  optionId: string;
+  groupName: string;
+  optionName: string;
+  priceDelta: number;
+}
+
 export interface CartItem {
   item: MenuItem;
   quantity: number;
   notes?: string;
   kitchenStatus?: KitchenItemStatus;
+  selectedModifiers?: SelectedCartModifier[];
 }
 
 interface PublicCatalogApiResponse {
   restaurantName: string;
   slug: string;
-  categories: { id: string; name: string }[];
+  categories: {
+    id: string;
+    name: string;
+    nameEn?: string | null;
+    availableFrom?: string | null;
+    availableUntil?: string | null;
+  }[];
   products: {
     id: string;
     name: string;
+    nameEn?: string | null;
     description: string;
+    descriptionEn?: string | null;
     price: number;
     categoryId: string;
     imageUrl?: string | null;
@@ -101,6 +146,8 @@ interface PublicCatalogApiResponse {
     vegetarian?: boolean;
     glutenFree?: boolean;
     isNew?: boolean;
+    modifierGroups?: ProductModifierGroup[];
+    soldOut?: boolean;
   }[];
   brandHue?: number;
   brandChroma?: number;
@@ -119,6 +166,15 @@ interface PublicCatalogApiResponse {
   whatsappNumber?: string | null;
   wifiSsid?: string | null;
   wifiPassword?: string | null;
+  timezone?: string | null;
+  googleReviewsUrl?: string | null;
+  currencyCode?: CurrencyCode | null;
+  tipPresets?: string | null;
+  seasonalTheme?: SeasonalThemeId | null;
+  bilingualMenuEnabled?: boolean;
+  loyaltyEnabled?: boolean;
+  loyaltyStampsTarget?: number;
+  loyaltyRewardTitle?: string;
 }
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = [
@@ -238,7 +294,7 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
   },
 ];
 
-export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenuViewProps) {
+export function DinerMenuView({ slug, tableNumber, initialMenuItems, now }: DinerMenuViewProps) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => initialMenuItems ?? []);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(
     () => !initialMenuItems || initialMenuItems.length === 0,
@@ -262,15 +318,81 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   const [selectedDetailItem, setSelectedDetailItem] = useState<MenuItem | null>(null);
   const [detailQty, setDetailQty] = useState<number>(1);
   const [detailNotes, setDetailNotes] = useState<string>("");
+  const [detailSelectedOptionIds, setDetailSelectedOptionIds] = useState<string[]>([]);
+  const [billSplitMode, setBillSplitMode] = useState<"FULL" | "BY_ITEM">("FULL");
+  const [billSplitQtyByItem, setBillSplitQtyByItem] = useState<Record<string, number>>({});
+  const [menuLang, setMenuLang] = useState<MenuLanguage>("es");
   const [dietaryFilter, setDietaryFilter] = useState<
     "ALL" | "POPULAR" | "OFFERS" | "VEGETARIAN" | "SPICY" | "GLUTEN_FREE"
   >("ALL");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
   const [catalogMeta, setCatalogMeta] = useState<PublicCatalogApiResponse | null>(null);
   const [isPromoDismissed, setIsPromoDismissed] = useState(false);
+  const [showAllHours, setShowAllHours] = useState(false);
+  const [clockTick, setClockTick] = useState<Date>(() => now ?? new Date());
+  const [reviewsQrDataUrl, setReviewsQrDataUrl] = useState<string | null>(null);
+  const [isLoyaltyOpen, setIsLoyaltyOpen] = useState<boolean>(false);
+  const [billCouponInput, setBillCouponInput] = useState<string>("");
+  const [appliedBillCoupon, setAppliedBillCoupon] = useState<CouponValidationResponse | null>(null);
+  const [billCouponError, setBillCouponError] = useState<string | null>(null);
+  const [validatingBillCoupon, setValidatingBillCoupon] = useState<boolean>(false);
 
   const identity = useMemo(() => resolveIdentity(catalogMeta ?? slug), [catalogMeta, slug]);
   const themeStyle = useMemo(() => identityStyle(identity), [identity]);
+  const currencyConfig = useMemo(
+    () => getCurrencyConfig(catalogMeta?.currencyCode ?? identity.currencyCode),
+    [catalogMeta?.currencyCode, identity.currencyCode],
+  );
+  const tipOptions = useMemo(
+    () => [0, ...parseTipPresets(catalogMeta?.tipPresets ?? identity.tipPresets)],
+    [catalogMeta?.tipPresets, identity.tipPresets],
+  );
+  const formatPrice = (amount: number) => formatCurrency(amount, currencyConfig.code);
+  const timeGreeting = useMemo(
+    () => getTimeBasedGreeting(catalogMeta?.timezone, now ?? clockTick),
+    [catalogMeta?.timezone, now, clockTick],
+  );
+
+  // Actualizar reloj cada minuto para menús dinámicos por horario
+  useEffect(() => {
+    if (now) return;
+    const id = setInterval(() => setClockTick(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, [now]);
+
+  // Sincronizar propina inicial sugerida cuando llegan presets personalizados del restaurante
+  useEffect(() => {
+    if (catalogMeta?.tipPresets) {
+      const configured = parseTipPresets(catalogMeta.tipPresets);
+      if (configured.length > 0) {
+        setBillTipPercent(configured[0]);
+      }
+    }
+  }, [catalogMeta?.tipPresets]);
+
+  // Generar QR de Reseñas en Google cuando el comensal abre "Pedir la cuenta"
+  const reviewsUrl = catalogMeta?.googleReviewsUrl?.trim() || identity.googleReviewsUrl?.trim() || null;
+  useEffect(() => {
+    if (!isBillOpen || !reviewsUrl) {
+      setReviewsQrDataUrl(null);
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(reviewsUrl, {
+      width: 132,
+      margin: 1,
+      color: { dark: "#111111", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (active) setReviewsQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setReviewsQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isBillOpen, reviewsUrl]);
 
   const themeStorageKey = `resto_qr_theme_${slug}`;
   const tenantModeKey = `resto_qr_tenant_mode_${slug}`;
@@ -351,23 +473,31 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               setThemeMode(data.themeMode);
             }
           }
-          const catMap = new Map((data.categories || []).map((c) => [c.id, c.name]));
-          const mapped: MenuItem[] = (data.products || []).map((p) => ({
-            id: p.id,
-            categoryId: p.categoryId,
-            categoryName: catMap.get(p.categoryId) || "General",
-            name: p.name,
-            description: p.description || "",
-            price: Number(p.price),
-            imageUrl: p.imageUrl ?? null,
-            originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
-            popular: Boolean(p.featured),
-            featured: Boolean(p.featured),
-            spicy: Boolean(p.spicy),
-            vegetarian: Boolean(p.vegetarian),
-            glutenFree: Boolean(p.glutenFree),
-            isNew: Boolean(p.isNew),
-          }));
+          const catMap = new Map((data.categories || []).map((c) => [c.id, c]));
+          const mapped: MenuItem[] = (data.products || []).map((p) => {
+            const cat = catMap.get(p.categoryId);
+            return {
+              id: p.id,
+              categoryId: p.categoryId,
+              categoryName: cat?.name || "General",
+              categoryNameEn: cat?.nameEn ?? null,
+              name: p.name,
+              nameEn: p.nameEn ?? null,
+              description: p.description || "",
+              descriptionEn: p.descriptionEn ?? null,
+              price: Number(p.price),
+              imageUrl: p.imageUrl ?? null,
+              originalPrice: p.originalPrice != null ? Number(p.originalPrice) : null,
+              popular: Boolean(p.featured),
+              featured: Boolean(p.featured),
+              spicy: Boolean(p.spicy),
+              vegetarian: Boolean(p.vegetarian),
+              glutenFree: Boolean(p.glutenFree),
+              isNew: Boolean(p.isNew),
+              modifierGroups: p.modifierGroups ?? [],
+              soldOut: Boolean(p.soldOut),
+            };
+          });
           setMenuItems(mapped);
         }
       } catch {
@@ -438,17 +568,80 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
   }, [slug, tableNumber]);
 
   const categories = useMemo(() => {
+    const scheduleById = new Map(
+      (catalogMeta?.categories || []).map((c) => [
+        c.id,
+        {
+          availableFrom: c.availableFrom ?? null,
+          availableUntil: c.availableUntil ?? null,
+          nameEn: c.nameEn ?? null,
+        },
+      ]),
+    );
     const map = new Map<string, string>();
     menuItems.forEach((item) => {
       if (!map.has(item.categoryId)) {
         map.set(item.categoryId, item.categoryName);
       }
     });
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [menuItems]);
+    const evaluated = Array.from(map.entries()).map(([id, name]) => {
+      const sched = scheduleById.get(id);
+      const availability = isCategoryAvailableNow(
+        { availableFrom: sched?.availableFrom, availableUntil: sched?.availableUntil },
+        catalogMeta?.timezone,
+        now ?? clockTick,
+      );
+      return {
+        id,
+        name,
+        nameEn: sched?.nameEn ?? null,
+        availableFrom: sched?.availableFrom ?? null,
+        availableUntil: sched?.availableUntil ?? null,
+        availableNow: availability.available,
+        isScheduled: availability.isScheduled,
+        windowLabel: availability.windowLabel,
+      };
+    });
+    // Priorizar las categorías programadas activas en este horario al inicio de la barra
+    return evaluated.sort((a, b) => {
+      const rank = (c: (typeof evaluated)[number]) => {
+        if (c.isScheduled && c.availableNow) return 0;
+        if (!c.isScheduled) return 1;
+        return 2;
+      };
+      return rank(a) - rank(b);
+    });
+  }, [menuItems, catalogMeta?.categories, catalogMeta?.timezone, now, clockTick]);
+
+  const hasScheduledCategories = useMemo(
+    () => categories.some((c) => c.isScheduled),
+    [categories],
+  );
+  const activeScheduledNames = useMemo(
+    () => categories.filter((c) => c.isScheduled && c.availableNow).map((c) => c.name),
+    [categories],
+  );
+  const hasOutOfHoursCategories = useMemo(
+    () => categories.some((c) => c.isScheduled && !c.availableNow),
+    [categories],
+  );
+  const categoryAvailabilityMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories],
+  );
 
   const filteredItems = useMemo(() => {
     return menuItems.filter((item) => {
+      const catInfo = categoryAvailabilityMap.get(item.categoryId);
+      const hiddenBySchedule =
+        hasOutOfHoursCategories &&
+        !showAllHours &&
+        selectedCategory === "ALL" &&
+        searchQuery.trim().length === 0 &&
+        catInfo?.isScheduled &&
+        !catInfo.availableNow;
+      if (hiddenBySchedule) return false;
+
       const matchesCategory =
         selectedCategory === "ALL" || item.categoryId === selectedCategory;
       const matchesDietary =
@@ -463,7 +656,15 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         item.description.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesDietary && matchesQuery;
     });
-  }, [menuItems, selectedCategory, dietaryFilter, searchQuery]);
+  }, [
+    menuItems,
+    categoryAvailabilityMap,
+    hasOutOfHoursCategories,
+    showAllHours,
+    selectedCategory,
+    dietaryFilter,
+    searchQuery,
+  ]);
 
   const hasOfferItems = useMemo(
     () => menuItems.some((item) => getDiscountPercent(item.price, item.originalPrice) !== null),
@@ -474,13 +675,94 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     [menuItems]
   );
 
+  const t = MENU_COPY[menuLang];
+  const showLanguageSwitcher = useMemo(() => {
+    if (catalogMeta?.bilingualMenuEnabled) return true;
+    return (
+      menuItems.some((it) => Boolean(it.nameEn?.trim() || it.descriptionEn?.trim())) ||
+      (catalogMeta?.categories || []).some((c) => Boolean(c.nameEn?.trim()))
+    );
+  }, [catalogMeta?.bilingualMenuEnabled, catalogMeta?.categories, menuItems]);
+
+  const dishName = (item: Pick<MenuItem, "name" | "nameEn">) =>
+    localizedText(menuLang, item.name, item.nameEn);
+  const dishDesc = (item: Pick<MenuItem, "description" | "descriptionEn">) =>
+    localizedText(menuLang, item.description, item.descriptionEn);
+
+  const lineUnitPrice = (line: CartItem): number => {
+    const extra = (line.selectedModifiers ?? []).reduce((s, m) => s + m.priceDelta, 0);
+    return line.item.price + extra;
+  };
+
   const cartTotalAmount = useMemo(() => {
-    return cart.reduce((acc, line) => acc + line.item.price * line.quantity, 0);
+    return cart.reduce((acc, line) => acc + lineUnitPrice(line) * line.quantity, 0);
   }, [cart]);
 
   const cartTotalItems = useMemo(() => {
     return cart.reduce((acc, line) => acc + line.quantity, 0);
   }, [cart]);
+
+  const billSelectedItems = useMemo<SplitItemSelection[]>(() => {
+    if (billSplitMode !== "BY_ITEM" || !tableOrderData) return [];
+    const list: SplitItemSelection[] = [];
+    for (const item of tableOrderData.items) {
+      const remaining = Math.max(0, item.quantity - (item.paidQuantity ?? 0));
+      const picked = Math.min(remaining, billSplitQtyByItem[item.id] ?? 0);
+      if (picked > 0) {
+        list.push({ orderItemId: item.id, quantity: picked });
+      }
+    }
+    return list;
+  }, [billSplitMode, tableOrderData, billSplitQtyByItem]);
+
+  const effectiveBillSubtotal = useMemo(() => {
+    if (!tableOrderData) return 0;
+    if (billSplitMode === "BY_ITEM") {
+      return billSelectedItems.reduce((sum, sel) => {
+        const it = tableOrderData.items.find((x) => x.id === sel.orderItemId);
+        return sum + (it ? it.unitPrice * sel.quantity : 0);
+      }, 0);
+    }
+    const hasPartialPaid = tableOrderData.items.some((it) => (it.paidQuantity ?? 0) > 0);
+    if (!hasPartialPaid) return tableOrderData.total;
+    return tableOrderData.items.reduce(
+      (sum, it) => sum + it.unitPrice * Math.max(0, it.quantity - (it.paidQuantity ?? 0)),
+      0,
+    );
+  }, [billSplitMode, tableOrderData, billSelectedItems]);
+
+  const billDiscount = appliedBillCoupon?.valid
+    ? Math.min(effectiveBillSubtotal, Number(appliedBillCoupon.discountAmount) || 0)
+    : 0;
+  const billNetSubtotal = Math.max(0, effectiveBillSubtotal - billDiscount);
+
+  const handleValidateBillCoupon = async () => {
+    const code = billCouponInput.trim();
+    if (!code || effectiveBillSubtotal <= 0) return;
+    setValidatingBillCoupon(true);
+    setBillCouponError(null);
+    try {
+      const res = await api.post<CouponValidationResponse>(
+        endpoints.publicMenu.validateCoupon(slug),
+        { code, subtotal: effectiveBillSubtotal },
+      );
+      if (res.valid) {
+        setAppliedBillCoupon(res);
+        setBillCouponError(null);
+        toast.success(res.message);
+      } else {
+        setAppliedBillCoupon(null);
+        setBillCouponError(res.message);
+      }
+    } catch (err) {
+      setAppliedBillCoupon(null);
+      setBillCouponError(
+        err instanceof ApiError ? err.message : "No se pudo validar el cupón.",
+      );
+    } finally {
+      setValidatingBillCoupon(false);
+    }
+  };
 
   // Platillo destacado ("Especial de la Casa")
   const featuredItem = useMemo(() => {
@@ -493,10 +775,72 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
     setSelectedDetailItem(item);
     setDetailQty(existing ? existing.quantity : 1);
     setDetailNotes(existing?.notes || "");
+    const existingIds = existing?.selectedModifiers?.map((m) => m.optionId) ?? [];
+    // Preseleccionar la primera opción de cada grupo obligatorio si aún no hay selección
+    if (existingIds.length > 0) {
+      setDetailSelectedOptionIds(existingIds);
+    } else {
+      const defaults: string[] = [];
+      for (const grp of item.modifierGroups ?? []) {
+        if (grp.required && grp.options.length > 0) {
+          defaults.push(grp.options[0].id);
+        }
+      }
+      setDetailSelectedOptionIds(defaults);
+    }
+  };
+
+  const toggleDetailModifierOption = (group: ProductModifierGroup, optionId: string) => {
+    setDetailSelectedOptionIds((prev) => {
+      const groupOptionIds = new Set(group.options.map((o) => o.id));
+      const isSelected = prev.includes(optionId);
+      if (!group.multiSelect) {
+        const withoutGroup = prev.filter((id) => !groupOptionIds.has(id));
+        if (isSelected && !group.required) {
+          return withoutGroup;
+        }
+        return [...withoutGroup, optionId];
+      }
+      if (isSelected) {
+        return prev.filter((id) => id !== optionId);
+      }
+      const currentInGroup = prev.filter((id) => groupOptionIds.has(id));
+      if (group.maxSelect && currentInGroup.length >= group.maxSelect) {
+        toast.info(`Máximo ${group.maxSelect} opciones en ${localizedText(menuLang, group.name, group.nameEn)}.`);
+        return prev;
+      }
+      return [...prev, optionId];
+    });
   };
 
   const handleAddDetailToCart = () => {
     if (!selectedDetailItem) return;
+    if (selectedDetailItem.soldOut) {
+      toast.error(menuLang === "en" ? "This dish is currently sold out." : "Este platillo está agotado.");
+      return;
+    }
+    const groups = selectedDetailItem.modifierGroups ?? [];
+    for (const grp of groups) {
+      const pickedInGroup = grp.options.filter((o) => detailSelectedOptionIds.includes(o.id));
+      if (grp.required && pickedInGroup.length === 0) {
+        toast.error(`Elige una opción en "${localizedText(menuLang, grp.name, grp.nameEn)}".`);
+        return;
+      }
+    }
+    const chosenModifiers: SelectedCartModifier[] = [];
+    for (const grp of groups) {
+      for (const opt of grp.options) {
+        if (detailSelectedOptionIds.includes(opt.id)) {
+          chosenModifiers.push({
+            optionId: opt.id,
+            groupName: localizedText(menuLang, grp.name, grp.nameEn),
+            optionName: localizedText(menuLang, opt.name, opt.nameEn),
+            priceDelta: Number(opt.priceDelta ?? 0),
+          });
+        }
+      }
+    }
+
     if (typeof navigator !== "undefined" && navigator.vibrate) {
       navigator.vibrate(15);
     }
@@ -505,20 +849,38 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       if (existing) {
         return prev.map((line) =>
           line.item.id === selectedDetailItem.id
-            ? { ...line, quantity: detailQty, notes: detailNotes || undefined }
+            ? {
+                ...line,
+                quantity: detailQty,
+                notes: detailNotes || undefined,
+                selectedModifiers: chosenModifiers.length > 0 ? chosenModifiers : undefined,
+              }
             : line
         );
       }
       return [
         ...prev,
-        { item: selectedDetailItem, quantity: detailQty, notes: detailNotes || undefined },
+        {
+          item: selectedDetailItem,
+          quantity: detailQty,
+          notes: detailNotes || undefined,
+          selectedModifiers: chosenModifiers.length > 0 ? chosenModifiers : undefined,
+        },
       ];
     });
-    toast.success(`Agregaste ${detailQty}× ${selectedDetailItem.name}`, { duration: 2500 });
+    toast.success(`Agregaste ${detailQty}× ${dishName(selectedDetailItem)}`, { duration: 2500 });
     setSelectedDetailItem(null);
   };
 
   const handleAddToCart = (item: MenuItem) => {
+    if (item.soldOut) {
+      toast.error(menuLang === "en" ? "This dish is currently sold out." : "Este platillo está agotado.");
+      return;
+    }
+    if (item.modifierGroups && item.modifierGroups.length > 0) {
+      handleOpenDetail(item);
+      return;
+    }
     if (typeof navigator !== "undefined" && navigator.vibrate) {
       navigator.vibrate(12);
     }
@@ -533,7 +895,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
       }
       return [...prev, { item, quantity: 1 }];
     });
-    toast.success(`Agregaste 1x ${item.name}`, { duration: 2500 });
+    toast.success(`Agregaste 1x ${dishName(item)}`, { duration: 2500 });
   };
 
   const handleDecrement = (itemId: string) => {
@@ -570,6 +932,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           productId: line.item.id,
           quantity: line.quantity,
           notes: line.notes || null,
+          modifierOptionIds: line.selectedModifiers?.map((m) => m.optionId),
         })),
       };
       const response = await api.post<{ folio: string; status: OrderStatus }>(
@@ -716,13 +1079,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         </div>
       )}
 
-      {/* HEADER HERO SUPERIOR (Sticky junto con Banner Promocional) */}
+      {/* HEADER HERO SUPERIOR (Sticky junto con Banner Estacional y Promocional) */}
       <header
         className={cn(
           "sticky top-0 z-30 backdrop-blur-xl border-b transition-colors duration-200 overflow-hidden",
           moodClasses.header
         )}
       >
+        {/* AMBIENTE ESTACIONAL TEMPORAL EN 1 CLIC (SIN ALTERAR LA MARCA) */}
+        <SeasonalBanner seasonalTheme={identity.seasonalTheme} />
+
         {/* BANNER PROMOCIONAL / ANUNCIOS EN VIVO (siempre visible con el color exacto de marca) */}
         {identity.promoBannerText && !isPromoDismissed && (
           <div
@@ -787,7 +1153,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     </span>
                     <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-extrabold px-2 py-0.5 text-[11px] flex items-center gap-1 shadow-sm shrink-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Mesa {tableNumber}
+                      {t.tableLabel} {tableNumber}
                     </Badge>
                   </div>
                   <h1
@@ -809,6 +1175,62 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {/* CONMUTADOR BILINGÜE ES / EN */}
+              {showLanguageSwitcher && (
+                <div
+                  role="group"
+                  aria-label="Idioma del menú"
+                  className={cn(
+                    "inline-flex h-9 items-center rounded-xl border p-0.5 text-[11px] font-black shrink-0",
+                    isLight
+                      ? "bg-white border-stone-300 text-stone-700"
+                      : "bg-neutral-800/90 border-neutral-700/80 text-neutral-300",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMenuLang("es")}
+                    className={cn(
+                      "rounded-lg px-2 py-1 transition-colors",
+                      menuLang === "es" && "bg-brand text-brand-foreground",
+                    )}
+                  >
+                    ES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuLang("en")}
+                    className={cn(
+                      "rounded-lg px-2 py-1 transition-colors",
+                      menuLang === "en" && "bg-brand text-brand-foreground",
+                    )}
+                  >
+                    EN
+                  </button>
+                </div>
+              )}
+
+              {/* BOTÓN TARJETA DE SELLOS DIGITAL */}
+              {catalogMeta?.loyaltyEnabled !== false && (
+                <button
+                  type="button"
+                  onClick={() => setIsLoyaltyOpen(true)}
+                  aria-label={menuLang === "en" ? "Digital Stamp Card" : "Tarjeta de sellos"}
+                  title={menuLang === "en" ? "Digital Stamp Card" : "Tarjeta de sellos"}
+                  className={cn(
+                    "h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-extrabold transition-all shadow-sm active:scale-95 shrink-0",
+                    isLight
+                      ? "bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100"
+                      : "bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25",
+                  )}
+                >
+                  <GiftIcon className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">
+                    {menuLang === "en" ? "Stamps" : "Sellos"}
+                  </span>
+                </button>
+              )}
+
               {/* BOTÓN CONMUTADOR DE TEMA */}
               <button
                 onClick={toggleTheme}
@@ -836,7 +1258,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 )}
               >
                 <BellRingIcon className="w-3.5 h-3.5 mr-1.5 text-brand" />
-                Mesero
+                {t.waiterBtn}
               </Button>
               <Button
                 variant="outline"
@@ -850,7 +1272,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 )}
               >
                 <CreditCardIcon className="w-3.5 h-3.5 mr-1.5 text-emerald-500" />
-                Cuenta
+                {t.billBtn}
               </Button>
             </div>
           </div>
@@ -861,7 +1283,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar platillos, bebidas, postres..."
+            placeholder={t.searchPlaceholder}
             className={cn(
               "pl-10 pr-9 text-xs h-10 rounded-2xl transition-all shadow-inner",
               isLight
@@ -875,6 +1297,62 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
             >
               <XIcon className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* SALUDO CONTEXTUAL POR HORARIO + CARTA DEL MOMENTO */}
+        <div
+          data-testid="menu-time-greeting"
+          className={cn(
+            "mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-xs",
+            isLight
+              ? "bg-brand/[0.06] border-brand/20 text-stone-800"
+              : "bg-brand/[0.10] border-brand/25 text-neutral-100",
+          )}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-sm leading-none shrink-0" aria-hidden>
+              {timeGreeting.emoji}
+            </span>
+            <p className="truncate">
+              <strong className="font-extrabold">
+                {menuLang === "en"
+                  ? timeGreeting.hour >= 5 && timeGreeting.hour < 12
+                    ? t.greetings.morning
+                    : timeGreeting.hour >= 12 && timeGreeting.hour < 18
+                    ? t.greetings.afternoon
+                    : t.greetings.evening
+                  : timeGreeting.greeting}
+              </strong>{" "}
+              <span className={isLight ? "text-stone-600" : "text-neutral-300"}>
+                {activeScheduledNames.length > 0
+                  ? `${t.greetings.availableNowPrefix} ${activeScheduledNames.join(" · ")}`
+                  : menuLang === "en"
+                  ? timeGreeting.hour >= 5 && timeGreeting.hour < 12
+                    ? t.greetings.morningSub
+                    : timeGreeting.hour >= 12 && timeGreeting.hour < 18
+                    ? t.greetings.afternoonSub
+                    : t.greetings.eveningSub
+                  : timeGreeting.subtitle}
+              </span>
+            </p>
+          </div>
+          {hasScheduledCategories && hasOutOfHoursCategories && (
+            <button
+              type="button"
+              onClick={() => setShowAllHours((prev) => !prev)}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-all shrink-0",
+                !showAllHours
+                  ? "border-brand bg-brand text-brand-foreground"
+                  : isLight
+                  ? "border-stone-300 bg-white text-stone-700 hover:border-brand/50"
+                  : "border-neutral-700 bg-neutral-900 text-neutral-300 hover:border-brand/50",
+              )}
+            >
+              <ClockIcon className="w-3 h-3" />
+              {showAllHours ? t.viewCurrentHours : t.viewAllHours}
             </button>
           )}
         </div>
@@ -893,27 +1371,47 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             )}
           >
             <span>🍽️</span>
-            <span>Todos ({menuItems.length})</span>
+            <span>{t.allCategories} ({menuItems.length})</span>
           </button>
           {categories.map((cat) => {
             const count = menuItems.filter((i) => i.categoryId === cat.id).length;
             const isSelected = selectedCategory === cat.id;
             const emoji = getCategoryEmoji(cat.name);
+            const isOutOfHours = cat.isScheduled && !cat.availableNow;
             return (
               <button
                 key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
+                onClick={() => {
+                  setSelectedCategory(cat.id);
+                  if (isOutOfHours) {
+                    setShowAllHours(true);
+                  }
+                }}
                 className={cn(
                   "px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5",
                   isSelected
                     ? "bg-brand text-brand-foreground shadow-md shadow-brand/25 scale-[1.02]"
+                    : isOutOfHours
+                    ? isLight
+                      ? "bg-stone-100/80 border border-dashed border-stone-300 text-stone-500 hover:text-stone-800"
+                      : "bg-neutral-900/60 border border-dashed border-neutral-700 text-neutral-400 hover:text-neutral-200"
                     : isLight
                     ? "bg-white border border-stone-200 text-stone-700 hover:text-stone-900 hover:bg-stone-100"
                     : "bg-neutral-800/80 border border-neutral-700/60 text-neutral-300 hover:text-white hover:bg-neutral-800"
                 )}
               >
                 <span>{emoji}</span>
-                <span>{cat.name} ({count})</span>
+                <span>{localizedText(menuLang, cat.name, cat.nameEn)} ({count})</span>
+                {cat.isScheduled && cat.availableNow && (
+                  <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.2 text-[9px] font-black uppercase text-emerald-600 dark:text-emerald-300">
+                    {t.nowBadge}
+                  </span>
+                )}
+                {isOutOfHours && cat.windowLabel && (
+                  <span className="text-[10px] font-mono opacity-75">
+                    ({cat.windowLabel})
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1096,7 +1594,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                       )}
                       style={{ fontFamily: "var(--font-display-family)" }}
                     >
-                      {featuredItem.name}
+                      {dishName(featuredItem)}
                     </h3>
                     {featuredItem.isNew && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-violet-500/20 text-violet-600 dark:text-violet-300">
@@ -1132,11 +1630,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 >
                   <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="text-lg font-black text-brand">
-                      ${featuredItem.price.toFixed(2)} <span className={cn("text-xs font-normal", isLight ? "text-stone-500" : "text-neutral-400")}>MXN</span>
+                      {formatPrice(featuredItem.price)} <span className={cn("text-xs font-normal", isLight ? "text-stone-500" : "text-neutral-400")}>{currencyConfig.code}</span>
                     </span>
                     {featuredDiscount !== null && featuredItem.originalPrice != null && (
                       <span className={cn("text-xs line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
-                        ${featuredItem.originalPrice.toFixed(2)}
+                        {formatPrice(featuredItem.originalPrice)}
                       </span>
                     )}
                   </div>
@@ -1362,16 +1860,16 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           )}
                           style={{ fontFamily: "var(--font-display-family)" }}
                         >
-                          {item.name}
+                          {dishName(item)}
                         </h3>
                         <div className="flex items-baseline gap-1.5 shrink-0">
                           {discountPct !== null && item.originalPrice != null && (
                             <span className={cn("text-xs line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
-                              ${item.originalPrice.toFixed(2)}
+                              {formatPrice(item.originalPrice)}
                             </span>
                           )}
                           <span className="text-base sm:text-xl font-black text-brand">
-                            ${item.price.toFixed(2)} <span className="text-xs font-normal text-muted-foreground">MXN</span>
+                            {formatPrice(item.price)} <span className="text-xs font-normal text-muted-foreground">{currencyConfig.code}</span>
                           </span>
                         </div>
                       </div>
@@ -1382,7 +1880,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           isLight ? "text-stone-600" : "text-neutral-400"
                         )}
                       >
-                        {item.description || "Ingredientes seleccionados, preparado al momento para tu mesa."}
+                        {dishDesc(item) || "Ingredientes seleccionados, preparado al momento para tu mesa."}
                       </p>
                     </div>
 
@@ -1496,7 +1994,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         )}
                         style={{ fontFamily: "var(--font-display-family)" }}
                       >
-                        {item.name}
+                        {dishName(item)}
                       </h3>
                       {(item.featured || item.popular) && (
                         <span className="text-[9px] font-black text-brand bg-brand/10 border border-brand/20 px-1.5 rounded">
@@ -1531,7 +2029,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                         isLight ? "text-stone-500" : "text-neutral-400"
                       )}
                     >
-                      {item.description || "Receta artesanal fresca."}
+                      {dishDesc(item) || "Receta artesanal fresca."}
                     </p>
                   </div>
 
@@ -1540,11 +2038,11 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     <div className="text-right">
                       {discountPct !== null && item.originalPrice != null && (
                         <div className={cn("text-[10px] line-through tabular-nums leading-none", isLight ? "text-stone-400" : "text-neutral-500")}>
-                          ${item.originalPrice.toFixed(2)}
+                          {formatPrice(item.originalPrice)}
                         </div>
                       )}
                       <span className="text-xs sm:text-sm font-black text-brand">
-                        ${item.price.toFixed(2)}
+                        {formatPrice(item.price)}
                       </span>
                     </div>
 
@@ -1638,7 +2136,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           )}
                           style={{ fontFamily: "var(--font-display-family)" }}
                         >
-                          {item.name}
+                          {dishName(item)}
                         </h3>
                       </div>
 
@@ -1696,7 +2194,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           isLight ? "text-stone-600" : "text-neutral-400"
                         )}
                       >
-                        {item.description || "Ingredientes seleccionados, preparado al momento para tu mesa."}
+                        {dishDesc(item) || "Ingredientes seleccionados, preparado al momento para tu mesa."}
                       </p>
                     </div>
 
@@ -1708,16 +2206,20 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                     >
                       <div className="flex items-baseline gap-1.5 flex-wrap">
                         <span className="text-base font-black text-brand">
-                          ${item.price.toFixed(2)}
+                          {formatPrice(item.price)}
                         </span>
                         {discountPct !== null && item.originalPrice != null && (
                           <span className={cn("text-[11px] line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
-                            ${item.originalPrice.toFixed(2)}
+                            {formatPrice(item.originalPrice)}
                           </span>
                         )}
                       </div>
 
-                      {qty === 0 ? (
+                      {item.soldOut ? (
+                        <span className="h-8 px-2.5 rounded-xl bg-rose-500/15 text-rose-500 font-black text-[11px] flex items-center">
+                          🚫 {menuLang === "en" ? "Sold out" : "Agotado"}
+                        </span>
+                      ) : qty === 0 ? (
                         <Button
                           size="sm"
                           onClick={(e) => {
@@ -1726,7 +2228,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                           }}
                           className="h-8 px-3 rounded-xl bg-brand hover:bg-brand/90 text-brand-foreground font-black text-xs shadow-md shadow-brand/20 active:scale-90 transition-all flex items-center gap-1"
                         >
-                          <PlusIcon className="w-3.5 h-3.5" /> Agregar
+                          <PlusIcon className="w-3.5 h-3.5" /> {t.addBtn}
                         </Button>
                       ) : (
                         <div
@@ -1921,7 +2423,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
             </div>
 
             <div className="flex items-center gap-2 text-sm font-black">
-              <span>${cartTotalAmount.toFixed(2)} MXN</span>
+              <span>{formatPrice(cartTotalAmount)} {currencyConfig.code}</span>
               <ChevronRightIcon className="w-5 h-5 stroke-[2.5]" />
             </div>
           </button>
@@ -1983,10 +2485,21 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                       <div className="flex-1 min-w-0">
                         <h4 className={cn("text-xs font-bold truncate", isLight ? "text-stone-800" : "text-neutral-200")}>
-                          {line.item.name}
+                          {dishName(line.item)}
                         </h4>
+                        {line.selectedModifiers && line.selectedModifiers.length > 0 && (
+                          <p className="text-[10px] text-brand font-semibold truncate">
+                            {line.selectedModifiers
+                              .map((m) =>
+                                m.priceDelta > 0
+                                  ? `${m.optionName} (+${formatPrice(m.priceDelta)})`
+                                  : m.optionName,
+                              )
+                              .join(" · ")}
+                          </p>
+                        )}
                         <span className={cn("text-xs font-black", isLight ? "text-brand-strong" : "text-brand")}>
-                          ${(line.item.price * line.quantity).toFixed(2)}
+                          {formatPrice(lineUnitPrice(line) * line.quantity)}
                         </span>
                       </div>
 
@@ -2072,7 +2585,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             />
                             <div className="min-w-0 flex-1">
                               <p className={cn("text-[11px] font-bold truncate", isLight ? "text-stone-800" : "text-neutral-200")}>{sug.name}</p>
-                              <span className="text-[10px] font-black text-brand">+${sug.price} MXN</span>
+                              <span className="text-[10px] font-black text-brand">+{formatPrice(sug.price)} {currencyConfig.code}</span>
                             </div>
                           </button>
                         );
@@ -2087,7 +2600,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
               <div className="flex items-center justify-between text-sm">
                 <span className={cn("font-medium", isLight ? "text-stone-500" : "text-neutral-400")}>Total de la orden:</span>
                 <span className={cn("text-lg font-black", isLight ? "text-brand-strong" : "text-brand")}>
-                  ${cartTotalAmount.toFixed(2)} MXN
+                  {formatPrice(cartTotalAmount)} {currencyConfig.code}
                 </span>
               </div>
 
@@ -2149,39 +2662,147 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 </div>
               ) : (
                 <>
-                  <div className="space-y-2">
-                    {tableOrderData.items.map((item) => (
-                      <div
-                        key={item.id}
-                        className={cn(
-                          "flex items-center justify-between p-2.5 rounded-xl border text-xs",
-                          isLight ? "bg-stone-50 border-stone-200" : "bg-neutral-950/60 border-neutral-800/80"
-                        )}
-                      >
-                        <div>
-                          <p className={cn("font-bold", isLight ? "text-stone-800" : "text-neutral-200")}>
-                            {item.quantity}× {item.productName}
-                          </p>
-                          {item.notes && (
-                            <p className={cn("text-[10px] italic", isLight ? "text-stone-500" : "text-neutral-400")}>
-                              Nota: {item.notes}
-                            </p>
-                          )}
-                        </div>
-                        <span className={cn("font-extrabold", isLight ? "text-stone-900" : "text-neutral-100")}>
-                          ${(item.unitPrice * item.quantity).toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
+                  {/* CONMUTADOR: CUENTA COMPLETA vs DIVIDIR POR PLATILLO */}
+                  <div className="grid grid-cols-2 gap-1.5 rounded-2xl border p-1 bg-muted/20 border-border/70">
+                    <button
+                      type="button"
+                      onClick={() => setBillSplitMode("FULL")}
+                      className={cn(
+                        "rounded-xl py-2 text-xs font-extrabold transition-all",
+                        billSplitMode === "FULL"
+                          ? "bg-brand text-brand-foreground shadow-xs"
+                          : isLight
+                          ? "text-stone-600 hover:text-stone-900"
+                          : "text-neutral-400 hover:text-neutral-100",
+                      )}
+                    >
+                      {t.fullBillTab}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBillSplitMode("BY_ITEM")}
+                      className={cn(
+                        "rounded-xl py-2 text-xs font-extrabold transition-all",
+                        billSplitMode === "BY_ITEM"
+                          ? "bg-brand text-brand-foreground shadow-xs"
+                          : isLight
+                          ? "text-stone-600 hover:text-stone-900"
+                          : "text-neutral-400 hover:text-neutral-100",
+                      )}
+                    >
+                      ✂️ {t.splitByItemTab}
+                    </button>
                   </div>
 
-                  {/* SELECCIÓN DE PROPINA */}
+                  {billSplitMode === "BY_ITEM" && (
+                    <p className={cn("text-[11px] font-medium", isLight ? "text-stone-600" : "text-neutral-400")}>
+                      {t.selectItemsHint}
+                    </p>
+                  )}
+
+                  <div className="space-y-2">
+                    {tableOrderData.items.map((item) => {
+                      const paidQty = item.paidQuantity ?? 0;
+                      const remainingQty = Math.max(0, item.quantity - paidQty);
+                      const pickedQty = Math.min(remainingQty, billSplitQtyByItem[item.id] ?? 0);
+                      const isPaid = remainingQty === 0;
+                      return (
+                        <div
+                          key={item.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs transition-colors",
+                            isPaid && "opacity-60",
+                            billSplitMode === "BY_ITEM" && pickedQty > 0
+                              ? "border-brand bg-brand/10"
+                              : isLight
+                              ? "bg-stone-50 border-stone-200"
+                              : "bg-neutral-950/60 border-neutral-800/80",
+                          )}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className={cn("font-bold", isLight ? "text-stone-800" : "text-neutral-200", isPaid && "line-through")}>
+                                {item.quantity}× {item.productName}
+                              </p>
+                              {isPaid ? (
+                                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-500">
+                                  ✓ {t.paidBadge}
+                                </span>
+                              ) : paidQty > 0 ? (
+                                <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-500">
+                                  {remainingQty} {t.remainingLabel}
+                                </span>
+                              ) : null}
+                            </div>
+                            {item.modifiers && item.modifiers.length > 0 && (
+                              <p className="text-[10px] text-brand font-semibold">
+                                {item.modifiers.map((m) => m.optionName).join(" · ")}
+                              </p>
+                            )}
+                            {item.notes && (
+                              <p className={cn("text-[10px] italic", isLight ? "text-stone-500" : "text-neutral-400")}>
+                                Nota: {item.notes}
+                              </p>
+                            )}
+                          </div>
+
+                          {billSplitMode === "BY_ITEM" && !isPaid ? (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <div className={cn("inline-flex items-center gap-1 rounded-xl border p-0.5", isLight ? "bg-white border-stone-300" : "bg-neutral-900 border-neutral-700")}>
+                                <button
+                                  type="button"
+                                  aria-label={`Quitar 1 ${item.productName}`}
+                                  onClick={() =>
+                                    setBillSplitQtyByItem((prev) => ({
+                                      ...prev,
+                                      [item.id]: Math.max(0, (prev[item.id] ?? 0) - 1),
+                                    }))
+                                  }
+                                  className="size-6 flex items-center justify-center rounded-lg hover:bg-muted font-bold"
+                                >
+                                  <MinusIcon className="w-3 h-3" />
+                                </button>
+                                <span className="min-w-[26px] text-center font-mono font-bold text-[11px]">
+                                  {pickedQty}/{remainingQty}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Elegir 1 ${item.productName}`}
+                                  onClick={() =>
+                                    setBillSplitQtyByItem((prev) => ({
+                                      ...prev,
+                                      [item.id]: Math.min(remainingQty, (prev[item.id] ?? 0) + 1),
+                                    }))
+                                  }
+                                  className="size-6 flex items-center justify-center rounded-lg bg-brand text-brand-foreground font-bold"
+                                >
+                                  <PlusIcon className="w-3 h-3" />
+                                </button>
+                              </div>
+                              <span className={cn("font-extrabold min-w-[60px] text-right", isLight ? "text-stone-900" : "text-neutral-100")}>
+                                {formatPrice(item.unitPrice * (pickedQty > 0 ? pickedQty : remainingQty))}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className={cn("font-extrabold shrink-0", isLight ? "text-stone-900" : "text-neutral-100")}>
+                              {formatPrice(item.unitPrice * item.quantity)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* SELECCIÓN DE PROPINA CONFIGURABLE */}
                   <div className="pt-2">
                     <p className={cn("text-xs mb-1.5 font-medium", isLight ? "text-stone-600" : "text-neutral-400")}>
-                      Agregar propina voluntaria:
+                      {t.voluntaryTip}
                     </p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {[0, 10, 15, 20].map((pct) => (
+                    <div
+                      className="grid gap-1.5"
+                      style={{ gridTemplateColumns: `repeat(${tipOptions.length}, minmax(0, 1fr))` }}
+                    >
+                      {tipOptions.map((pct) => (
                         <button
                           key={pct}
                           onClick={() => setBillTipPercent(pct)}
@@ -2201,35 +2822,135 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   </div>
                 </>
               )}
+
+              {/* INVITACIÓN A RESEÑAS EN GOOGLE MAPS (QR + BOTÓN DIRECTO) */}
+              {reviewsUrl && (
+                <div
+                  data-testid="diner-google-reviews-card"
+                  className={cn(
+                    "mt-3 rounded-2xl border p-3.5 flex items-center gap-3",
+                    isLight
+                      ? "bg-amber-50/80 border-amber-200 text-stone-900"
+                      : "bg-amber-500/10 border-amber-500/30 text-neutral-100",
+                  )}
+                >
+                  {reviewsQrDataUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={reviewsQrDataUrl}
+                      alt="Código QR para calificar en Google"
+                      className="size-16 rounded-xl border border-amber-200 bg-white p-1 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-xs font-extrabold flex items-center gap-1">
+                      <StarIcon className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
+                      ¡Califícanos en Google!
+                    </p>
+                    <p className={cn("text-[11px] leading-snug", isLight ? "text-stone-600" : "text-neutral-300")}>
+                      ¿Disfrutaste tu visita? Tu reseña nos ayuda muchísimo.
+                    </p>
+                    <a
+                      href={reviewsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-brand hover:underline pt-0.5"
+                    >
+                      Dejar reseña ahora
+                      <ExternalLinkIcon className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             {tableOrderData && tableOrderData.items.length > 0 && (
               <div className={cn("pt-3 border-t space-y-3", isLight ? "border-stone-200" : "border-neutral-800")}>
+                {/* Validación de cupón de descuento */}
+                <div className={cn("rounded-xl border p-2.5 space-y-1.5", isLight ? "border-stone-200 bg-stone-50" : "border-neutral-800 bg-neutral-900/60")}>
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                    <TagIcon className="w-3.5 h-3.5 text-brand" />
+                    <span>{menuLang === "en" ? "Have a promo code?" : "¿Tienes un cupón?"}</span>
+                  </div>
+                  {appliedBillCoupon?.valid ? (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs">
+                      <span className="font-mono font-bold text-emerald-500">
+                        {appliedBillCoupon.code} · -{formatPrice(billDiscount)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Quitar cupón"
+                        onClick={() => {
+                          setAppliedBillCoupon(null);
+                          setBillCouponInput("");
+                          setBillCouponError(null);
+                        }}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        <XIcon className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-1.5">
+                      <Input
+                        aria-label={menuLang === "en" ? "Coupon code" : "Código de cupón"}
+                        value={billCouponInput}
+                        onChange={(e) => setBillCouponInput(e.target.value.toUpperCase())}
+                        placeholder="BIENVENIDO15"
+                        className="h-8 font-mono text-xs uppercase"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!billCouponInput.trim() || validatingBillCoupon}
+                        onClick={handleValidateBillCoupon}
+                        className="h-8 px-2.5 text-xs font-bold shrink-0"
+                      >
+                        {validatingBillCoupon ? "…" : menuLang === "en" ? "Apply" : "Aplicar"}
+                      </Button>
+                    </div>
+                  )}
+                  {billCouponError && (
+                    <p className="text-[11px] font-semibold text-destructive">{billCouponError}</p>
+                  )}
+                </div>
+
                 <div className="space-y-1 text-xs">
                   <div className={cn("flex justify-between", isLight ? "text-stone-600" : "text-neutral-400")}>
-                    <span>Subtotal:</span>
-                    <span>${tableOrderData.total.toFixed(2)} MXN</span>
+                    <span>{t.subtotal}</span>
+                    <span>{formatPrice(effectiveBillSubtotal)} {currencyConfig.code}</span>
                   </div>
+                  {billDiscount > 0 && (
+                    <div className="flex justify-between font-bold text-emerald-500">
+                      <span>{menuLang === "en" ? "Coupon" : "Cupón"} ({appliedBillCoupon?.code})</span>
+                      <span>-{formatPrice(billDiscount)} {currencyConfig.code}</span>
+                    </div>
+                  )}
                   <div className={cn("flex justify-between", isLight ? "text-stone-600" : "text-neutral-400")}>
-                    <span>Propina ({billTipPercent}%):</span>
+                    <span>{t.tip} ({billTipPercent}%):</span>
                     <span>
-                      ${((tableOrderData.total * billTipPercent) / 100).toFixed(2)} MXN
+                      {formatPrice((billNetSubtotal * billTipPercent) / 100)} {currencyConfig.code}
                     </span>
                   </div>
                   <div className={cn("flex justify-between text-sm font-bold pt-1 border-t", isLight ? "border-stone-200 text-stone-900" : "border-neutral-800/60 text-neutral-100")}>
-                    <span>Total con propina:</span>
+                    <span>{t.totalWithTip}</span>
                     <span className="text-[#009ee3] font-black">
-                      ${(tableOrderData.total * (1 + billTipPercent / 100)).toFixed(2)} MXN
+                      {formatPrice(billNetSubtotal * (1 + billTipPercent / 100))} {currencyConfig.code}
                     </span>
                   </div>
                 </div>
 
                 <Button
+                  disabled={
+                    effectiveBillSubtotal <= 0 ||
+                    (billSplitMode === "BY_ITEM" && billSelectedItems.length === 0)
+                  }
                   onClick={() => setIsMpModalOpen(true)}
-                  className="w-full h-12 bg-[#009ee3] hover:bg-[#009ee3]/90 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-[#009ee3]/20 active:scale-95 transition-all gap-2"
+                  className="w-full h-12 bg-[#009ee3] hover:bg-[#009ee3]/90 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-[#009ee3]/20 active:scale-95 transition-all gap-2 disabled:opacity-50"
                 >
                   <CreditCardIcon className="w-4 h-4" />
-                  Pagar con Mercado Pago
+                  {billSplitMode === "BY_ITEM" ? t.payMyShareMp : t.payWithMp}
                 </Button>
               </div>
             )}
@@ -2237,27 +2958,64 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
         </div>
       )}
 
-      {/* MODAL DE QR MERCADO PAGO */}
+      {/* MODAL DE TARJETA DE SELLOS DIGITAL (LEALTAD SIN APP) */}
+      <LoyaltyCardModal
+        slug={slug}
+        restaurantName={restaurantTitle}
+        isOpen={isLoyaltyOpen}
+        onClose={() => setIsLoyaltyOpen(false)}
+        lang={menuLang}
+        defaultStampsTarget={catalogMeta?.loyaltyStampsTarget ?? 6}
+        defaultRewardTitle={catalogMeta?.loyaltyRewardTitle ?? "Postre o bebida de cortesía"}
+      />
+
+      {/* MODAL DE QR MERCADO PAGO (CUENTA COMPLETA O DIVISIÓN POR PLATILLO) */}
       <MercadoPagoQrModal
         orderId={tableOrderData?.id || ""}
         tipPercent={billTipPercent}
         isOpen={isMpModalOpen}
         onClose={() => setIsMpModalOpen(false)}
-        onPaid={() => {
-          setActiveOrder(null);
-          setTableOrderData(null);
-          setIsBillOpen(false);
-          toast.success("¡Tu comanda fue cobrada con Mercado Pago con éxito!");
+        selectedItems={billSplitMode === "BY_ITEM" ? billSelectedItems : undefined}
+        onPaid={async () => {
+          if (billSplitMode === "BY_ITEM") {
+            setBillSplitQtyByItem({});
+            try {
+              const refreshed = await api.get<OrderResponse>(
+                endpoints.publicMenu.tableOrder(slug, tableNumber),
+              );
+              setTableOrderData(refreshed);
+              toast.success("¡Tu parte de la cuenta fue pagada con éxito!");
+            } catch {
+              setActiveOrder(null);
+              setTableOrderData(null);
+              setIsBillOpen(false);
+              toast.success("¡Cuenta de la mesa liquidada por completo!");
+            }
+          } else {
+            setActiveOrder(null);
+            setTableOrderData(null);
+            setIsBillOpen(false);
+            toast.success("¡Tu comanda fue cobrada con Mercado Pago con éxito!");
+          }
         }}
         publicSlug={slug}
         publicTableNumber={tableNumber}
       />
 
-      {/* MODAL / SHEET DE DETALLE DE PLATILLO (QUICK VIEW CULINARIO) */}
+      {/* MODAL / SHEET DE DETALLE DE PLATILLO (QUICK VIEW CULINARIO + MODIFICADORES) */}
       {selectedDetailItem && (() => {
         const visual = getFoodVisual(selectedDetailItem.name, selectedDetailItem.categoryName);
         const detailDiscount = getDiscountPercent(selectedDetailItem.price, selectedDetailItem.originalPrice);
         const pairings = getSmartPairings(selectedDetailItem, menuItems, cart.map((c) => c.item.id));
+        const detailModifiersExtra = (selectedDetailItem.modifierGroups ?? []).reduce((sum, grp) => {
+          return (
+            sum +
+            grp.options
+              .filter((o) => detailSelectedOptionIds.includes(o.id))
+              .reduce((acc, o) => acc + Number(o.priceDelta ?? 0), 0)
+          );
+        }, 0);
+        const detailUnitPrice = selectedDetailItem.price + detailModifiersExtra;
         return (
           <div className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4">
             <div
@@ -2305,10 +3063,10 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
 
                 <div className="absolute bottom-3 left-4 right-4">
                   <span className="text-xs font-semibold text-brand uppercase tracking-wider">
-                    {selectedDetailItem.categoryName}
+                    {localizedText(menuLang, selectedDetailItem.categoryName, selectedDetailItem.categoryNameEn)}
                   </span>
                   <h3 className="text-xl sm:text-2xl font-black text-white leading-tight mt-0.5 drop-shadow">
-                    {selectedDetailItem.name}
+                    {dishName(selectedDetailItem)}
                   </h3>
                 </div>
               </div>
@@ -2318,15 +3076,15 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 <div className="flex items-start justify-between gap-2 flex-wrap">
                   <div className="flex items-baseline gap-2 flex-wrap">
                     <span className={cn("text-2xl font-black", isLight ? "text-brand-strong" : "text-brand")}>
-                      ${selectedDetailItem.price.toFixed(2)} MXN
+                      {formatPrice(selectedDetailItem.price)} {currencyConfig.code}
                     </span>
                     {detailDiscount !== null && selectedDetailItem.originalPrice != null && (
                       <>
                         <span className={cn("text-sm line-through tabular-nums", isLight ? "text-stone-400" : "text-neutral-500")}>
-                          ${selectedDetailItem.originalPrice.toFixed(2)}
+                          {formatPrice(selectedDetailItem.originalPrice)}
                         </span>
                         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                          Ahorras ${(selectedDetailItem.originalPrice - selectedDetailItem.price).toFixed(2)}
+                          Ahorras {formatPrice(selectedDetailItem.originalPrice - selectedDetailItem.price)}
                         </span>
                       </>
                     )}
@@ -2361,8 +3119,83 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                 </div>
 
                 <p className={cn("text-sm leading-relaxed", isLight ? "text-stone-600" : "text-neutral-300")}>
-                  {selectedDetailItem.description || "Elaborado con ingredientes frescos de la más alta calidad, preparado al momento para garantizar el mejor sabor y temperatura."}
+                  {dishDesc(selectedDetailItem) || "Elaborado con ingredientes frescos de la más alta calidad, preparado al momento para garantizar el mejor sabor y temperatura."}
                 </p>
+
+                {/* MODIFICADORES Y EXTRAS CON COSTO */}
+                {selectedDetailItem.modifierGroups && selectedDetailItem.modifierGroups.length > 0 && (
+                  <div className="space-y-3" data-testid="dish-modifiers-picker">
+                    {selectedDetailItem.modifierGroups.map((group) => (
+                      <div
+                        key={group.id}
+                        className={cn(
+                          "rounded-2xl border p-3 space-y-2",
+                          isLight ? "bg-stone-50/80 border-stone-200" : "bg-neutral-950/60 border-neutral-800",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className={cn("text-xs font-extrabold", isLight ? "text-stone-900" : "text-neutral-100")}>
+                            {localizedText(menuLang, group.name, group.nameEn)}
+                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-muted-foreground">
+                              {group.multiSelect
+                                ? group.maxSelect
+                                  ? t.chooseUpTo(group.maxSelect)
+                                  : t.optionalBadge
+                                : t.chooseOne}
+                            </span>
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                                group.required
+                                  ? "bg-brand/15 text-brand"
+                                  : isLight
+                                  ? "bg-stone-200 text-stone-600"
+                                  : "bg-neutral-800 text-neutral-400",
+                              )}
+                            >
+                              {group.required ? t.requiredBadge : t.optionalBadge}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {group.options.map((opt) => {
+                            const selected = detailSelectedOptionIds.includes(opt.id);
+                            const delta = Number(opt.priceDelta ?? 0);
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => toggleDetailModifierOption(group, opt.id)}
+                                className={cn(
+                                  "rounded-xl border px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95",
+                                  selected
+                                    ? "border-brand bg-brand text-brand-foreground shadow-xs"
+                                    : isLight
+                                    ? "border-stone-200 bg-white text-stone-700 hover:border-brand/50"
+                                    : "border-neutral-800 bg-neutral-900 text-neutral-300 hover:border-brand/50",
+                                )}
+                              >
+                                <span>{localizedText(menuLang, opt.name, opt.nameEn)}</span>
+                                {delta > 0 && (
+                                  <span
+                                    className={cn(
+                                      "font-mono text-[10px]",
+                                      selected ? "text-brand-foreground/90" : "text-brand",
+                                    )}
+                                  >
+                                    +{formatPrice(delta)}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {/* NOTAS SUGERIDAS RÁPIDAS (1 TAP) */}
                 {visual.suggestedNotes && visual.suggestedNotes.length > 0 && (
@@ -2470,7 +3303,7 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                             </p>
                             <div className="mt-1 flex items-center justify-between">
                               <span className={cn("text-[11px] font-black", isLight ? "text-brand-strong" : "text-brand")}>
-                                ${suggested.price.toFixed(0)}
+                                {formatPrice(suggested.price)}
                               </span>
                               <button
                                 type="button"
@@ -2517,9 +3350,9 @@ export function DinerMenuView({ slug, tableNumber, initialMenuItems }: DinerMenu
                   onClick={handleAddDetailToCart}
                   className="flex-1 h-12 bg-brand hover:bg-brand/90 text-brand-foreground font-black text-sm rounded-2xl shadow-lg shadow-brand/25 active:scale-95 transition-all flex items-center justify-between px-4"
                 >
-                  <span>Agregar a la orden</span>
+                  <span>{t.addToOrder}</span>
                   <span className="bg-neutral-950/20 px-2.5 py-1 rounded-xl text-xs font-black">
-                    ${(selectedDetailItem.price * detailQty).toFixed(2)} MXN
+                    {formatPrice(detailUnitPrice * detailQty)} {currencyConfig.code}
                   </span>
                 </Button>
               </div>

@@ -83,7 +83,7 @@ public class OrderController {
                                    @Valid @RequestBody AddOrderItemsRequest request,
                                    Authentication authentication) {
         List<NewOrderItem> items = request.items().stream()
-                .map(item -> new NewOrderItem(item.productId(), item.quantity(), item.notes()))
+                .map(item -> new NewOrderItem(item.productId(), item.quantity(), item.notes(), item.modifierOptionIds()))
                 .toList();
         return OrderResponse.from(orderService.addItems(id, items, actorOf(authentication)));
     }

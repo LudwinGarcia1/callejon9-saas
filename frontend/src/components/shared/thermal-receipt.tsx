@@ -1,10 +1,13 @@
 "use client";
 
-import { PrinterIcon, XIcon, WifiIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
+import { PrinterIcon, StarIcon, WifiIcon, XIcon } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
+import { formatCurrency, formatShortTime, getCurrencyConfig } from "@/lib/format";
 import { resolveIdentity } from "@/lib/tenant-theme";
-import { formatShortTime } from "@/lib/format";
 import type { TicketResponse } from "@/lib/types";
 import { PAYMENT_METHOD_LABELS } from "@/lib/types";
 
@@ -18,6 +21,31 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
   const { user } = useSession();
   const identity = resolveIdentity(user);
   const restaurantName = user?.restaurantName || "RestoHub";
+  const currencyConfig = getCurrencyConfig(user?.currencyCode);
+  const reviewsUrl = user?.googleReviewsUrl?.trim() || null;
+  const [reviewsQrDataUrl, setReviewsQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !reviewsUrl) {
+      setReviewsQrDataUrl(null);
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(reviewsUrl, {
+      width: 148,
+      margin: 1,
+      color: { dark: "#000000", light: "#ffffff" },
+    })
+      .then((dataUrl) => {
+        if (active) setReviewsQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (active) setReviewsQrDataUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, reviewsUrl]);
 
   if (!isOpen) return null;
 
@@ -55,7 +83,7 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
         }
       `}</style>
 
-      <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl flex flex-col gap-4">
+      <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-sm w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl flex flex-col gap-4">
         <div className="flex items-center justify-between no-print">
           <div className="flex items-center gap-2 text-neutral-100 font-bold text-sm">
             <PrinterIcon className="w-4 h-4 text-amber-400" />
@@ -63,6 +91,7 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
           </div>
           <button
             onClick={onClose}
+            aria-label="Cerrar vista previa"
             className="w-7 h-7 rounded-full bg-neutral-800 text-neutral-400 hover:text-neutral-100 flex items-center justify-center"
           >
             <XIcon className="w-4 h-4" />
@@ -107,13 +136,17 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
               ticket.items.map((it, idx) => (
                 <div key={idx} className="flex justify-between text-[10px]">
                   <span className="truncate pr-2">{it.quantity}x {it.productName}</span>
-                  <span className="font-bold whitespace-nowrap">${(it.unitPrice * it.quantity).toFixed(2)}</span>
+                  <span className="font-bold whitespace-nowrap">
+                    {formatCurrency(it.unitPrice * it.quantity, currencyConfig.code)}
+                  </span>
                 </div>
               ))
             ) : (
               <div className="flex justify-between text-[10px]">
                 <span>Consumo de alimentos y bebidas</span>
-                <span className="font-bold">${ticket.subtotal.toFixed(2)}</span>
+                <span className="font-bold">
+                  {formatCurrency(ticket.subtotal, currencyConfig.code)}
+                </span>
               </div>
             )}
           </div>
@@ -121,17 +154,19 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
           <div className="space-y-1 text-[10px] border-b border-dashed border-neutral-400 pb-2">
             <div className="flex justify-between">
               <span>Subtotal:</span>
-              <span>${ticket.subtotal.toFixed(2)}</span>
+              <span>{formatCurrency(ticket.subtotal, currencyConfig.code)}</span>
             </div>
             {ticket.tip > 0 && (
               <div className="flex justify-between">
                 <span>Propina ({ticket.tipPercent}%):</span>
-                <span>${ticket.tip.toFixed(2)}</span>
+                <span>{formatCurrency(ticket.tip, currencyConfig.code)}</span>
               </div>
             )}
             <div className="flex justify-between font-extrabold text-[13px] pt-1 border-t border-neutral-400">
               <span>TOTAL:</span>
-              <span>${ticket.total.toFixed(2)} MXN</span>
+              <span>
+                {formatCurrency(ticket.total, currencyConfig.code)} {currencyConfig.code}
+              </span>
             </div>
           </div>
 
@@ -140,13 +175,13 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
             {ticket.payments?.map((p, i) => (
               <div key={i} className="flex justify-between">
                 <span>{PAYMENT_METHOD_LABELS[p.method]}:</span>
-                <span>${p.amount.toFixed(2)}</span>
+                <span>{formatCurrency(p.amount, currencyConfig.code)}</span>
               </div>
             ))}
             {(ticket.change ?? 0) > 0 && (
               <div className="flex justify-between font-bold text-neutral-800">
                 <span>Cambio entregado:</span>
-                <span>${(ticket.change ?? 0).toFixed(2)}</span>
+                <span>{formatCurrency(ticket.change ?? 0, currencyConfig.code)}</span>
               </div>
             )}
           </div>
@@ -160,6 +195,29 @@ export function ThermalReceiptDialog({ ticket, isOpen, onClose }: ThermalReceipt
               <p>Red: <strong className="text-neutral-900">{user.wifiSsid}</strong></p>
               {user.wifiPassword && (
                 <p>Clave: <strong className="text-neutral-900">{user.wifiPassword}</strong></p>
+              )}
+            </div>
+          )}
+
+          {reviewsUrl && (
+            <div
+              data-testid="thermal-google-reviews-qr"
+              className="text-center text-[9px] border-b border-dashed border-neutral-400 py-2 space-y-1 text-neutral-800"
+            >
+              <p className="font-extrabold uppercase flex items-center justify-center gap-1 text-[10px]">
+                <StarIcon className="w-2.5 h-2.5 fill-current" />
+                ¡CALIFÍCANOS EN GOOGLE!
+              </p>
+              <p className="text-neutral-600">Escanea y cuéntanos tu experiencia</p>
+              {reviewsQrDataUrl && (
+                <div className="flex justify-center pt-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={reviewsQrDataUrl}
+                    alt="Código QR para calificar en Google"
+                    className="w-28 h-28 border border-neutral-300 bg-white p-1"
+                  />
+                </div>
               )}
             </div>
           )}

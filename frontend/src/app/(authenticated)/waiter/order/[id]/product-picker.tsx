@@ -10,7 +10,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Money } from "@/components/shared/money";
 import { getFoodVisual } from "@/lib/food-images";
 import { cn } from "@/lib/utils";
-import type { CategoryResponse, OrderStatus, ProductResponse } from "@/lib/types";
+import type {
+  CategoryResponse,
+  OrderItemModifier,
+  OrderStatus,
+  ProductResponse,
+} from "@/lib/types";
 
 /** Sentinela para agrupar productos sin categoria asignada. */
 const NO_CATEGORY = "sin-categoria";
@@ -29,6 +34,8 @@ export interface CartLine {
   product: ProductResponse;
   quantity: number;
   notes: string;
+  modifierOptionIds?: string[];
+  selectedModifiers?: OrderItemModifier[];
 }
 
 interface ProductPickerProps {
@@ -110,8 +117,12 @@ export function ProductPicker({
       ? uncategorized
       : products.filter((product) => product.categoryId === selected);
 
+  const lineUnitPrice = (line: CartLine) =>
+    line.product.price +
+    (line.selectedModifiers?.reduce((s, m) => s + Number(m.priceDelta || 0), 0) ?? 0);
+
   const cartSubtotal = cart.reduce(
-    (sum, line) => sum + line.product.price * line.quantity,
+    (sum, line) => sum + lineUnitPrice(line) * line.quantity,
     0,
   );
 
@@ -239,8 +250,13 @@ export function ProductPicker({
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{line.product.name}</p>
+                      {line.selectedModifiers && line.selectedModifiers.length > 0 && (
+                        <p className="truncate text-[11px] text-amber-700 dark:text-amber-400">
+                          {line.selectedModifiers.map((m) => m.optionName).join(" · ")}
+                        </p>
+                      )}
                       <Money
-                        amount={line.product.price * line.quantity}
+                        amount={lineUnitPrice(line) * line.quantity}
                         className="font-mono text-xs text-muted-foreground"
                       />
                     </div>

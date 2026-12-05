@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
 import { formatShortTime } from "@/lib/format";
 import { connectWaiterCallChannel } from "@/lib/realtime";
+import { playWaiterCallChime } from "@/lib/sound-alerts";
 import type { WaiterCallResponse } from "@/lib/types";
 
 /** Lo que dura el aviso emergente; la llamada sigue en la franja hasta atenderla. */
@@ -39,6 +40,7 @@ function toastId(tableId: string): string {
 export function WaiterCallsProvider({ children }: { children: ReactNode }) {
   const { user } = useSession();
   const tenantId = user?.tenantId;
+  const waiterSoundEnabled = user?.waiterSoundEnabled ?? true;
   const [calls, setCalls] = useState<WaiterCallResponse[]>([]);
   const [connected, setConnected] = useState(false);
 
@@ -50,6 +52,9 @@ export function WaiterCallsProvider({ children }: { children: ReactNode }) {
       tenantId,
       onEvent: (call) => {
         setCalls((current) => [call, ...current.filter((pending) => pending.tableId !== call.tableId)]);
+        if (waiterSoundEnabled) {
+          playWaiterCallChime();
+        }
         toast.warning(`Mesa ${call.tableNumber} llama al mesero`, {
           id: toastId(call.tableId),
           description: `Llamó a las ${formatShortTime(call.calledAt)}.`,
@@ -58,7 +63,7 @@ export function WaiterCallsProvider({ children }: { children: ReactNode }) {
       },
       onConnectionChange: setConnected,
     });
-  }, [tenantId]);
+  }, [tenantId, waiterSoundEnabled]);
 
   const dismiss = useCallback((tableId: string) => {
     setCalls((current) => current.filter((call) => call.tableId !== tableId));

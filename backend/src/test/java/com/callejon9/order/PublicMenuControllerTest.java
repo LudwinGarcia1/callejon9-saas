@@ -2,10 +2,14 @@ package com.callejon9.order;
 
 import com.callejon9.catalog.domain.Category;
 import com.callejon9.catalog.domain.Product;
+import com.callejon9.catalog.domain.ProductModifierGroup;
+import com.callejon9.catalog.domain.ProductModifierOption;
 import com.callejon9.catalog.repository.CategoryRepository;
 import com.callejon9.catalog.repository.ProductRepository;
 import com.callejon9.order.domain.Order;
+import com.callejon9.order.domain.OrderItem;
 import com.callejon9.order.domain.OrderStatus;
+import com.callejon9.order.domain.OrderType;
 import com.callejon9.order.event.OrderSentToKitchenEvent;
 import com.callejon9.order.event.WaiterCalledEvent;
 import com.callejon9.order.repository.OrderItemRepository;
@@ -15,6 +19,7 @@ import com.callejon9.order.service.WaiterCallThrottle;
 import com.callejon9.order.web.PublicMenuController;
 import com.callejon9.order.web.dto.AddOrderItemRequest;
 import com.callejon9.order.web.dto.AddOrderItemsRequest;
+import com.callejon9.order.web.dto.CreateTakeoutOrderRequest;
 import com.callejon9.order.web.dto.OrderResponse;
 import com.callejon9.order.web.dto.PublicCatalogResponse;
 import com.callejon9.platform.tenant.domain.Tenant;
@@ -266,6 +271,96 @@ class PublicMenuControllerTest {
         assertThatThrownBy(() -> controller.callWaiter(slug, 5))
                 .isInstanceOf(BusinessRuleException.class);
         verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("createTakeoutOrder a domicilio suma costo de envío, aplica modificadores y notifica a cocina")
+    void createTakeoutOrder_DeliveryWithModifiersAndFee() {
+        Tenant tenant = Tenant.builder()
+                .slug(slug)
+                .name("Los Taquitos")
+                .active(true)
+                .pickupEnabled(true)
+                .deliveryEnabled(true)
+                .deliveryFee(new BigDecimal("35.00"))
+                .bilingualMenuEnabled(true)
+                .build();
+        tenant.setId(tenantId);
+        when(tenantRepository.findBySlug(slug)).thenReturn(Optional.of(tenant));
+        when(folioGenerator.next()).thenReturn("FOL-202612-099");
+
+        UUID orderId = UUID.randomUUID();
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            if (o.getId() == null) o.setId(orderId);
+            return o;
+        });
+
+        UUID prodId = UUID.randomUUID();
+        Product burger = Product.builder()
+                .name("Hamburguesa")
+                .nameEn("House Burger")
+                .price(new BigDecimal("150.00"))
+                .active(true)
+                .modifierGroups(List.of(new ProductModifierGroup(
+                        "g1", "Extras", "Add-ons", false, true, 2,
+                        List.of(new ProductModifierOption("opt-cheese", "Queso extra", "Extra cheese", new BigDecimal("25.00"))))))
+                .build();
+        burger.setId(prodId);
+        when(productRepository.findById(prodId)).thenReturn(Optional.of(burger));
+        List<OrderItem> savedItems = new java.util.ArrayList<>();
+        when(orderItemRepository.saveAll(any())).thenAnswer(inv -> {
+            Iterable<OrderItem> iterable = inv.getArgument(0);
+            for (OrderItem oi : iterable) {
+                if (oi.getId() == null) oi.setId(UUID.randomUUID());
+                savedItems.add(oi);
+            }
+            return savedItems;
+        });
+        when(orderItemRepository.findByOrderIdOrderByOrderedAt(orderId)).thenReturn(savedItems);
+
+        CreateTakeoutOrderRequest request = new CreateTakeoutOrderRequest(
+                "DELIVERY",
+                "Ana López",
+                "5512345678",
+                "Av. Reforma 100",
+                "Tocar timbre",
+                List.of(new AddOrderItemRequest(prodId, 2, "Sin cebolla", List.of("opt-cheese"))));
+
+        OrderResponse response = controller.createTakeoutOrder(slug, request);
+
+        assertThat(response.orderType()).isEqualTo(OrderType.DELIVERY.name());
+        assertThat(response.customerName()).isEqualTo("Ana López");
+        assertThat(response.deliveryAddress()).isEqualTo("Av. Reforma 100");
+        // (150 + 25) * 2 + 35 envío = 385.00
+        assertThat(response.total()).isEqualByComparingTo("385.00");
+        verify(eventPublisher).publishEvent(any(OrderSentToKitchenEvent.class));
+    }
+
+    @Test
+    @DisplayName("createTakeoutOrder rechaza domicilio cuando el restaurante tiene delivery deshabilitado")
+    void createTakeoutOrder_RejectsWhenDeliveryDisabled() {
+        Tenant tenant = Tenant.builder()
+                .slug(slug)
+                .name("Los Taquitos")
+                .active(true)
+                .pickupEnabled(true)
+                .deliveryEnabled(false)
+                .build();
+        tenant.setId(tenantId);
+        when(tenantRepository.findBySlug(slug)).thenReturn(Optional.of(tenant));
+
+        CreateTakeoutOrderRequest request = new CreateTakeoutOrderRequest(
+                "DELIVERY",
+                "Ana López",
+                "5512345678",
+                "Av. Reforma 100",
+                null,
+                List.of(new AddOrderItemRequest(UUID.randomUUID(), 1, null)));
+
+        assertThatThrownBy(() -> controller.createTakeoutOrder(slug, request))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Domicilio");
     }
 
     private RestaurantTable stubTable(int number, boolean active) {

@@ -1,14 +1,21 @@
 package com.callejon9.platform.tenant.domain;
 
+import com.callejon9.marketing.domain.LoyaltyMember;
+import com.callejon9.marketing.domain.TenantCoupon;
+import com.callejon9.reservation.domain.TenantReservation;
 import com.callejon9.shared.domain.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "tenants")
@@ -29,6 +36,10 @@ public class Tenant extends BaseEntity {
     public static final String DEFAULT_MENU_LAYOUT = "grid";
     public static final String DEFAULT_CORNER_RADIUS = "organic";
     public static final String DEFAULT_SURFACE_MOOD = "neutral";
+    public static final int DEFAULT_KITCHEN_WARNING_MINUTES = 15;
+    public static final int DEFAULT_KITCHEN_CRITICAL_MINUTES = 25;
+    public static final String DEFAULT_CURRENCY_CODE = "MXN";
+    public static final String DEFAULT_TIP_PRESETS = "10,15,20";
 
     @Column(nullable = false, length = 160)
     private String name;
@@ -152,4 +163,110 @@ public class Tenant extends BaseEntity {
     /** Teléfono de contacto o reservaciones del restaurante. */
     @Column(name = "phone_number", length = 64)
     private String phoneNumber;
+
+    /** Minutos desde el envío a cocina para marcar una comanda en amarillo (alerta). */
+    @Column(name = "kitchen_warning_minutes", nullable = false)
+    @Builder.Default
+    private int kitchenWarningMinutes = DEFAULT_KITCHEN_WARNING_MINUTES;
+
+    /** Minutos desde el envío a cocina para marcar una comanda en rojo (crítica). */
+    @Column(name = "kitchen_critical_minutes", nullable = false)
+    @Builder.Default
+    private int kitchenCriticalMinutes = DEFAULT_KITCHEN_CRITICAL_MINUTES;
+
+    /** Si el KDS emite alerta sonora cuando entra una comanda nueva. */
+    @Column(name = "kitchen_sound_enabled", nullable = false)
+    @Builder.Default
+    private boolean kitchenSoundEnabled = true;
+
+    /** Si la pantalla de meseros emite alerta sonora cuando llama una mesa. */
+    @Column(name = "waiter_sound_enabled", nullable = false)
+    @Builder.Default
+    private boolean waiterSoundEnabled = true;
+
+    /** Enlace directo de Reseñas en Google Maps para ticket térmico 80mm y Menú QR. */
+    @Column(name = "google_reviews_url", length = 500)
+    private String googleReviewsUrl;
+
+    /** Moneda operativa del negocio: MXN, USD, COP o EUR. */
+    @Column(name = "currency_code", nullable = false, length = 8)
+    @Builder.Default
+    private String currencyCode = DEFAULT_CURRENCY_CODE;
+
+    /** Porcentajes de propina sugerida separados por coma, ej. "10,15,20". */
+    @Column(name = "tip_presets", nullable = false, length = 64)
+    @Builder.Default
+    private String tipPresets = DEFAULT_TIP_PRESETS;
+
+    /** Tema estacional temporal (NAVIDAD, SAN_VALENTIN, DIA_DE_MUERTOS, HALLOWEEN, FIESTAS_PATRIAS) o null. */
+    @Column(name = "seasonal_theme", length = 32)
+    private String seasonalTheme;
+
+    /** Permite pedidos Para Llevar (Pick-up) desde el micro-sitio publico (/m/[slug]). */
+    @Column(name = "pickup_enabled", nullable = false)
+    @Builder.Default
+    private boolean pickupEnabled = true;
+
+    /** Permite pedidos a Domicilio desde el micro-sitio publico (/m/[slug]). */
+    @Column(name = "delivery_enabled", nullable = false)
+    @Builder.Default
+    private boolean deliveryEnabled = false;
+
+    /** Costo de envio aplicado a pedidos a domicilio desde el micro-sitio. */
+    @Column(name = "delivery_fee", nullable = false)
+    @Builder.Default
+    private BigDecimal deliveryFee = BigDecimal.ZERO;
+
+    /** Activa el conmutador bilingue ES / EN en el Menu QR y Micro-sitio. */
+    @Column(name = "bilingual_menu_enabled", nullable = false)
+    @Builder.Default
+    private boolean bilingualMenuEnabled = false;
+
+    /** Descuenta automaticamente insumos de inventario por receta al cobrar una venta. */
+    @Column(name = "auto_deduct_inventory", nullable = false)
+    @Builder.Default
+    private boolean autoDeductInventory = true;
+
+    /** Habilita el flujo de reservaciones en linea y lista de espera en /m/[slug]. */
+    @Column(name = "reservations_enabled", nullable = false)
+    @Builder.Default
+    private boolean reservationsEnabled = true;
+
+    /** Agenda de reservaciones en linea y lista de espera (Waitlist) aislada por tenant. */
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "reservations_json", nullable = false, columnDefinition = "jsonb")
+    private List<TenantReservation> reservations = List.of();
+
+    /** Cupones de descuento y promociones programadas aisladas por tenant. */
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "coupons_json", nullable = false, columnDefinition = "jsonb")
+    private List<TenantCoupon> coupons = List.of();
+
+    /** Programa de lealtad / tarjeta de sellos digital activo para clientes. */
+    @Column(name = "loyalty_enabled", nullable = false)
+    @Builder.Default
+    private boolean loyaltyEnabled = true;
+
+    /** Cantidad de visitas/sellos requeridos para desbloquear un premio. */
+    @Column(name = "loyalty_stamps_target", nullable = false)
+    @Builder.Default
+    private int loyaltyStampsTarget = 6;
+
+    /** Descripcion del premio al completar la tarjeta de sellos. */
+    @Column(name = "loyalty_reward_title", nullable = false, length = 200)
+    @Builder.Default
+    private String loyaltyRewardTitle = "Postre o bebida de cortesía";
+
+    /** Consumo minimo para acumular un sello en una visita. */
+    @Column(name = "loyalty_min_spend", nullable = false)
+    @Builder.Default
+    private BigDecimal loyaltyMinSpend = BigDecimal.ZERO;
+
+    /** Tarjetas de sellos digitales de clientes frecuentes aisladas por tenant. */
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "loyalty_members_json", nullable = false, columnDefinition = "jsonb")
+    private List<LoyaltyMember> loyaltyMembers = List.of();
 }

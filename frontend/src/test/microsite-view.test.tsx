@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { MicrositeView, type PublicMicrositeCatalog } from "../app/m/[slug]/microsite-view";
 
@@ -155,5 +155,175 @@ describe("MicrositeView (/m/[slug])", () => {
 
     expect(screen.getAllByText("Cerrado ahora").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Abre mañana a las 13:00/i).length).toBeGreaterThan(0);
+  });
+
+  it("permite pedir Para Llevar / Domicilio con modificadores y muestra seguimiento en vivo", async () => {
+    const { api } = await import("@/lib/api");
+    const post = vi.spyOn(api, "post").mockResolvedValue({
+      id: "ord-takeout-1",
+      folio: "ORD-202612-777",
+      tableId: null,
+      waiterId: null,
+      guestCount: 1,
+      status: "SENT",
+      orderType: "DELIVERY",
+      customerName: "Carlos Méndez",
+      customerPhone: "5512345678",
+      deliveryAddress: "Calle Orizaba 42, Roma",
+      total: 420,
+      openedAt: "2026-12-01T20:00:00Z",
+      sentToKitchenAt: "2026-12-01T20:00:00Z",
+      closedAt: null,
+      items: [
+        {
+          id: "oi-1",
+          productId: "p-ribeye",
+          productName: "Rib Eye Prime 400g",
+          unitPrice: 385,
+          quantity: 1,
+          paidQuantity: 0,
+          kitchenStatus: "IN_PREPARATION",
+          notes: null,
+          modifiers: [{ groupName: "Extras", optionName: "Guacamole", priceDelta: 25 }],
+        },
+      ],
+    });
+
+    const takeoutCatalog: PublicMicrositeCatalog = {
+      ...SAMPLE_CATALOG,
+      pickupEnabled: true,
+      deliveryEnabled: true,
+      deliveryFee: 35,
+      bilingualMenuEnabled: true,
+      categories: [
+        { id: "c-cortes", name: "Cortes", nameEn: "Steaks" },
+        { id: "c-bebidas", name: "Bebidas", nameEn: "Drinks" },
+      ],
+      products: [
+        {
+          ...SAMPLE_CATALOG.products[0],
+          nameEn: "Prime Rib Eye 400g",
+          descriptionEn: "Charcoal grilled with roasted garlic butter",
+          modifierGroups: [
+            {
+              id: "g-ext",
+              name: "Extras",
+              nameEn: "Add-ons",
+              required: false,
+              multiSelect: true,
+              maxSelect: 2,
+              options: [{ id: "opt-guac", name: "Guacamole", nameEn: "Guacamole", priceDelta: 25 }],
+            },
+          ],
+        },
+        SAMPLE_CATALOG.products[1],
+      ],
+    };
+
+    window.localStorage.clear();
+    render(
+      <MicrositeView
+        slug="brasa-humo"
+        initialCatalog={takeoutCatalog}
+        now={new Date("2026-12-01T20:00:00Z")}
+      />,
+    );
+
+    // Abrir platillo con modificador, seleccionar extra (+$25 -> $385) y agregar al pedido
+    fireEvent.click(screen.getAllByText("Rib Eye Prime 400g")[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Guacamole/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Agregar a la orden · \$385\.00/i }));
+
+    // Abrir drawer de checkout
+    fireEvent.click(screen.getByRole("button", { name: /Tu pedido/i }));
+    fireEvent.click(screen.getByRole("button", { name: /A domicilio/i }));
+    fireEvent.change(screen.getByLabelText(/Tu nombre/i), { target: { value: "Carlos Méndez" } });
+    fireEvent.change(screen.getByLabelText(/Teléfono/i), { target: { value: "5512345678" } });
+    fireEvent.change(screen.getByLabelText(/Dirección de entrega/i), {
+      target: { value: "Calle Orizaba 42, Roma" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar pedido · \$420\.00/i }));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/api/v1/public/brasa-humo/takeout-orders", {
+        orderType: "DELIVERY",
+        customerName: "Carlos Méndez",
+        customerPhone: "5512345678",
+        deliveryAddress: "Calle Orizaba 42, Roma",
+        notes: null,
+        items: [{ productId: "p-ribeye", quantity: 1, notes: undefined, modifierOptionIds: ["opt-guac"] }],
+      }),
+    );
+
+    // Seguimiento en vivo visible con folio y botón de Mercado Pago
+    expect(await screen.findByText("#ORD-202612-777")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Pagar con Mercado Pago/i })).toBeDefined();
+
+    // Menú Bilingüe: cambiar a inglés y verificar traducciones
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    expect(screen.getAllByText("Prime Rib Eye 400g").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Steaks/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Open now").length).toBeGreaterThan(0);
+
+    post.mockRestore();
+  });
+
+  it("permite reservar mesa en línea desde el Micro-sitio y muestra Agotado (86'd) en platillos sin stock", async () => {
+    const { api } = await import("@/lib/api");
+    const post = vi.spyOn(api, "post").mockResolvedValue({
+      id: "res-1",
+      code: "RES-4821",
+      entryType: "RESERVATION",
+      customerName: "Sofía Torres",
+      customerPhone: "5512345678",
+      partySize: 4,
+      reservedDate: "2026-12-10",
+      reservedTime: "20:00",
+      status: "PENDING",
+      tableId: null,
+      tableNumber: null,
+      notes: "Terraza",
+      createdAt: "2026-12-01T20:00:00Z",
+    });
+
+    const catalogWithReservationsAndSoldOut: PublicMicrositeCatalog = {
+      ...SAMPLE_CATALOG,
+      reservationsEnabled: true,
+      pickupEnabled: true,
+      products: [
+        { ...SAMPLE_CATALOG.products[0], soldOut: true },
+        SAMPLE_CATALOG.products[1],
+      ],
+    };
+
+    render(<MicrositeView slug="brasa-humo" initialCatalog={catalogWithReservationsAndSoldOut} />);
+
+    // Platillo sin stock aparece como Agotado (86'd)
+    expect(screen.getAllByText(/Agotado/i).length).toBeGreaterThan(0);
+
+    // Abrir modal de Reservaciones y enviar solicitud
+    fireEvent.click(screen.getByRole("button", { name: /Reservar mesa/i }));
+    fireEvent.change(screen.getByLabelText(/Tu nombre/i), { target: { value: "Sofía Torres" } });
+    fireEvent.change(screen.getByLabelText(/WhatsApp \/ Teléfono/i), { target: { value: "5512345678" } });
+    fireEvent.change(screen.getByLabelText(/Personas/i), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText(/Fecha/i), { target: { value: "2026-12-10" } });
+    fireEvent.change(screen.getByLabelText(/Hora/i), { target: { value: "20:00" } });
+    fireEvent.change(screen.getByLabelText(/Comentarios/i), { target: { value: "Terraza" } });
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar Reservación/i }));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith("/api/v1/public/brasa-humo/reservations", {
+        entryType: "RESERVATION",
+        customerName: "Sofía Torres",
+        customerPhone: "5512345678",
+        partySize: 4,
+        reservedDate: "2026-12-10",
+        reservedTime: "20:00",
+        notes: "Terraza",
+      }),
+    );
+    expect(await screen.findByText("RES-4821")).toBeDefined();
+
+    post.mockRestore();
   });
 });

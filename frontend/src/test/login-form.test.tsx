@@ -91,4 +91,49 @@ describe("formulario de login", () => {
 
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/waiter"));
   });
+
+  it("con ?r=mispapas carga el branding white-label, oculta el campo slug y lo envía automáticamente", async () => {
+    nav.params = new URLSearchParams("r=mispapas");
+    vi.mocked(api.get).mockResolvedValue({
+      restaurantName: "Mis Papas Gourmet",
+      slug: "mispapas",
+      brandHue: 152,
+      brandChroma: 0.14,
+      brandHueDark: 152,
+      brandChromaDark: 0.16,
+      themeMode: "light",
+      displayFont: "grotesk",
+      cornerRadius: "organic",
+      surfaceMood: "neutral",
+      slogan: "Papas al horno hechas con amor",
+      logoUrl: "https://example.com/mispapas-logo.webp",
+      bannerUrl: "https://example.com/mispapas-cover.webp",
+      seasonalTheme: "NAVIDAD",
+    });
+    vi.mocked(api.post).mockResolvedValue({
+      userId: "u2",
+      fullName: "Cocinero",
+      role: "KITCHEN",
+      twoFactorRequired: false,
+    });
+
+    render(<QueryClientProvider client={client}><LoginView /></QueryClientProvider>);
+
+    expect(await screen.findByText("Portal privado del equipo")).toBeTruthy();
+    expect(screen.getAllByText(/Mis Papas Gourmet/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Papas al horno hechas con amor/i)).toBeTruthy();
+    expect(screen.getByRole("region", { name: /Ambiente estacional: Navidad/i })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "chef@mispapas.com" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "Clave-Valida-2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ingresar" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/api/v1/auth/login", {
+        slug: "mispapas",
+        email: "chef@mispapas.com",
+        password: "Clave-Valida-2026",
+      }),
+    );
+  });
 });

@@ -2,6 +2,7 @@ package com.callejon9.order.web.dto;
 
 import com.callejon9.catalog.web.dto.CategoryResponse;
 import com.callejon9.catalog.web.dto.ProductResponse;
+import java.math.BigDecimal;
 import java.util.List;
 
 public record PublicCatalogResponse(
@@ -32,7 +33,19 @@ public record PublicCatalogResponse(
         String googleMapsUrl,
         String phoneNumber,
         List<Integer> activeTables,
-        String timezone) {
+        String timezone,
+        String googleReviewsUrl,
+        String currencyCode,
+        String tipPresets,
+        String seasonalTheme,
+        boolean pickupEnabled,
+        boolean deliveryEnabled,
+        BigDecimal deliveryFee,
+        boolean bilingualMenuEnabled,
+        boolean reservationsEnabled,
+        boolean loyaltyEnabled,
+        int loyaltyStampsTarget,
+        String loyaltyRewardTitle) {
 
     public PublicCatalogResponse(
             String restaurantName,
@@ -67,6 +80,18 @@ public record PublicCatalogResponse(
                 null,
                 null,
                 List.of(),
-                "America/Mexico_City");
+                "America/Mexico_City",
+                null,
+                "MXN",
+                "10,15,20",
+                null,
+                true,
+                false,
+                BigDecimal.ZERO,
+                false,
+                true,
+                true,
+                6,
+                "Postre o bebida de cortesía");
     }
 }

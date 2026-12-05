@@ -1,5 +1,6 @@
 package com.callejon9.auth.web.dto;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /** Identidad del usuario autenticado y de su restaurante, resuelta a partir de la cookie httpOnly. */
@@ -30,5 +31,19 @@ public record MeResponse(
         String taxId,
         String promoBannerText,
         String instagramHandle,
-        String whatsappNumber) {
+        String whatsappNumber,
+        int kitchenWarningMinutes,
+        int kitchenCriticalMinutes,
+        boolean kitchenSoundEnabled,
+        boolean waiterSoundEnabled,
+        String googleReviewsUrl,
+        String currencyCode,
+        String tipPresets,
+        String seasonalTheme,
+        boolean pickupEnabled,
+        boolean deliveryEnabled,
+        BigDecimal deliveryFee,
+        boolean bilingualMenuEnabled,
+        boolean autoDeductInventory,
+        boolean reservationsEnabled) {
 }

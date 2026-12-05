@@ -2,6 +2,7 @@ package com.callejon9.sale.web;
 
 import com.callejon9.sale.service.CheckoutService;
 import com.callejon9.sale.web.dto.CheckoutRequest;
+import com.callejon9.sale.web.dto.SplitItemsCheckoutRequest;
 import com.callejon9.ticket.web.dto.TicketResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -35,6 +36,25 @@ public class CheckoutController {
             Authentication authentication) {
         var ticket = checkoutService.checkout(
                 id, request, cashierIdOf(authentication));
+        return TicketResponse.from(ticket);
+    }
+
+    @PostMapping("/{id}/checkout-items")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('CASHIER','ADMIN')")
+    public TicketResponse checkoutItems(
+            @PathVariable UUID id,
+            @Valid @RequestBody SplitItemsCheckoutRequest request,
+            Authentication authentication) {
+        var ticket = checkoutService.checkoutByItems(
+                id,
+                request.items(),
+                request.tipPercent(),
+                request.payments(),
+                cashierIdOf(authentication),
+                null,
+                request.couponCode(),
+                request.loyaltyPhone());
         return TicketResponse.from(ticket);
     }
 
