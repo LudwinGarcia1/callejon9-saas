@@ -1,385 +1,368 @@
 /**
- * Mapeo visual inteligente de imágenes gastronómicas optimizadas.
- * Permite que los platillos del menú digital QR cuenten con fotografías apetitosas
- * de alta definición servidas localmente sin latencia y con soporte offline.
+ * Imagen automática de un platillo cuando el restaurante no subió una propia.
  *
- * Solo decide lo visual (imagen, emoji, color) y sugiere notas a partir del
- * nombre. No inventa etiquetas («Recién hecho», «Horneado hoy») ni tiempos de
- * preparación: el nombre no dice cómo ni cuándo se prepara un platillo, y el
- * comensal los tomaría como una promesa del restaurante.
+ * La imagen subida por el administrador siempre gana (ver `product-image.ts`).
+ * Esta es la alternativa, y prefiere no mostrar foto antes que mostrar la
+ * equivocada: unos chilaquiles con la foto de un cupcake es peor que la
+ * imagen genérica.
+ *
+ * Cómo decide:
+ * 1. Busca palabras completas (con su plural) en el nombre, no fragmentos:
+ *    «gin» ya no coincide dentro de «original» ni «agua» dentro de «aguacate».
+ * 2. En el nombre manda la primera coincidencia, que en español suele ser el
+ *    platillo: «Tacos de carne asada» son tacos, «Café con leche» es café. Si
+ *    dos grupos empatan en la misma posición, gana la frase más larga
+ *    («coctel de camarón» frente a «coctel»).
+ * 3. Si el nombre no dice nada, usa la descripción solo cuando apunta a un
+ *    único grupo; si menciona varios («carne asada con papas»), es ambiguo.
+ * 4. Si tampoco, usa la categoría («Bebidas», «Tacos»).
+ * 5. Una bebida en una categoría de postres, o al revés, se descarta.
+ * 6. Los grupos sin foto fiel usan la imagen genérica: así no se reutiliza
+ *    una foto de otra comida.
+ *
+ * Solo decide lo visual (imagen y emoji) y sugiere notas. No inventa
+ * etiquetas («Recién hecho») ni tiempos de preparación: el nombre no dice
+ * cómo ni cuándo se prepara un platillo, y el comensal los tomaría como una
+ * promesa del restaurante.
  */
 
 export interface FoodVisual {
   image: string;
   emoji: string;
-  gradient: string;
   suggestedNotes?: string[];
 }
 
-function normalize(text: string): string {
-  return text
+/** Ilustración neutra de un plato: se usa cuando no hay una foto que corresponda. */
+export const GENERIC_FOOD_IMAGE = "/images/food/generic.svg";
+
+type FoodKind = "drink" | "dessert" | "food";
+
+interface FoodGroup {
+  id: string;
+  kind: FoodKind;
+  /** Foto que muestra de verdad esta comida, o null si no hay una fiel. */
+  image: string | null;
+  emoji: string;
+  suggestedNotes: string[];
+  /** Palabras o frases ya normalizadas (sin acentos, en minúsculas). */
+  keywords: string[];
+}
+
+const GROUPS: FoodGroup[] = [
+  {
+    id: "cafe",
+    kind: "drink",
+    image: "/images/food/cafe.jpg",
+    emoji: "☕",
+    suggestedNotes: ["Sin azúcar", "Leche deslactosada", "Leche de almendra", "Poco caliente", "Extra caliente", "Con canela"],
+    keywords: ["cafe", "capuchino", "cappuccino", "latte", "espresso", "expreso", "americano", "moka", "mocha",
+      "frappe", "te", "chai", "infusion", "chocolate caliente", "bebida caliente"],
+  },
+  {
+    id: "papas",
+    kind: "food",
+    image: "/images/food/papas.jpg",
+    emoji: "🍟",
+    suggestedNotes: ["Salsa de queso aparte", "Bien doradas", "Poca sal", "Ketchup extra"],
+    keywords: ["papa", "patata", "french fries", "papas a la francesa"],
+  },
+  {
+    id: "leche",
+    kind: "drink",
+    image: "/images/food/leche.jpg",
+    emoji: "🥛",
+    suggestedNotes: ["Bien fría", "Tibia", "Deslactosada", "Con chocolate"],
+    keywords: ["leche", "vaso de leche", "milk"],
+  },
+  {
+    id: "burger",
+    kind: "food",
+    image: "/images/food/burger.jpg",
+    emoji: "🍔",
+    suggestedNotes: ["Sin cebolla", "Sin pepinillos", "Salsa aparte", "Carne bien cocida", "Sin mostaza"],
+    keywords: ["hamburguesa", "burger", "cheeseburger"],
+  },
+  {
+    id: "tacos",
+    kind: "food",
+    image: "/images/food/tacos.jpg",
+    emoji: "🌮",
+    suggestedNotes: ["Sin cebolla", "Sin cilantro", "Salsa aparte", "Con limón"],
+    keywords: ["taco", "taquito", "gringa", "al pastor", "orden de pastor"],
+  },
+  {
+    id: "desayuno",
+    kind: "food",
+    image: null,
+    emoji: "🍳",
+    suggestedNotes: ["Salsa verde", "Salsa roja", "Sin crema", "Huevos bien cocidos"],
+    keywords: ["chilaquil", "chilaquiles", "huevo", "omelet", "omelette", "desayuno", "mollete", "hot cake",
+      "hotcake", "pancake", "waffle", "enchilada", "enfrijolada", "molletes"],
+  },
+  {
+    id: "alitas",
+    kind: "food",
+    image: "/images/food/alitas.jpg",
+    emoji: "🍗",
+    suggestedNotes: ["Salsa BBQ", "Salsa búfalo", "Aderezo ranch aparte", "Bien doradas"],
+    keywords: ["alita", "wing", "boneless", "tender", "nugget"],
+  },
+  {
+    id: "carne",
+    kind: "food",
+    image: "/images/food/carne.jpg",
+    emoji: "🥩",
+    suggestedNotes: ["Término medio", "Tres cuartos", "Bien cocido", "Tortillas de maíz", "Con cebollitas"],
+    keywords: ["arrachera", "carne", "carne asada", "corte", "ribeye", "rib eye", "sirloin", "bistec", "filete",
+      "costilla", "t-bone", "tomahawk", "parrillada"],
+  },
+  {
+    id: "pasta",
+    kind: "food",
+    image: null,
+    emoji: "🍝",
+    suggestedNotes: ["Queso parmesano extra", "Sin perejil"],
+    keywords: ["pasta", "espagueti", "spaghetti", "lasana", "lasagna", "fettuccine", "fetuccini", "alfredo",
+      "raviol", "ravioles", "macarron", "macarrones", "penne"],
+  },
+  {
+    id: "sopa",
+    kind: "food",
+    image: "/images/food/sopa.jpg",
+    emoji: "🍲",
+    suggestedNotes: ["Bien caliente", "Sin crema", "Limón aparte", "Tortillas calientes"],
+    keywords: ["sopa", "caldo", "consome", "pozole", "crema de", "ramen", "menudo"],
+  },
+  {
+    id: "mariscos",
+    kind: "food",
+    image: "/images/food/mariscos.jpg",
+    emoji: "🦐",
+    suggestedNotes: ["Salsa aparte", "Con aguacate extra", "Poco picante", "Con tostadas"],
+    keywords: ["marisco", "mariscos", "camaron", "camarones", "pescado", "ceviche", "aguachile", "atun",
+      "salmon", "pulpo", "coctel de camaron", "coctel de camarones", "coctel de mariscos", "coctel de pulpo",
+      "filete de pescado", "filete de salmon", "filete de atun"],
+  },
+  {
+    id: "guacamole",
+    kind: "food",
+    image: null,
+    emoji: "🥑",
+    suggestedNotes: ["Sin cebolla", "Con jalapeños aparte", "Totopos extra"],
+    keywords: ["guacamole", "totopo", "nacho"],
+  },
+  {
+    id: "queso",
+    kind: "food",
+    image: null,
+    emoji: "🧀",
+    suggestedNotes: ["Tortillas de harina", "Tortillas de maíz", "Con chorizo", "Bien derretido"],
+    keywords: ["queso fundido", "quesadilla", "chistorra", "provoleta"],
+  },
+  {
+    id: "pizza",
+    kind: "food",
+    image: "/images/food/pizza.jpg",
+    emoji: "🍕",
+    suggestedNotes: ["Bien dorada", "Orilla delgada", "Chile quebrado aparte", "Extra queso"],
+    keywords: ["pizza", "calzone"],
+  },
+  {
+    id: "pan",
+    kind: "dessert",
+    image: "/images/food/pan.jpg",
+    emoji: "🥐",
+    suggestedNotes: ["Calientito", "Con cajeta", "Con chocolate"],
+    keywords: ["pan", "croissant", "cuernito", "dona", "churro", "concha", "bolillo", "baguette"],
+  },
+  {
+    id: "postre",
+    kind: "dessert",
+    image: null,
+    emoji: "🍰",
+    suggestedNotes: ["Cuchara extra", "Sin canela", "Bien frío"],
+    keywords: ["postre", "flan", "pastel", "helado", "tarta", "brownie", "pay", "cheesecake", "gelatina",
+      "cupcake", "galleta", "crepa", "arroz con leche", "nieve", "pastelito"],
+  },
+  {
+    id: "cerveza",
+    kind: "drink",
+    image: "/images/food/cerveza.jpg",
+    emoji: "🍺",
+    suggestedNotes: ["Vaso escarchado", "Con limón y sal", "Bien fría"],
+    keywords: ["cerveza", "beer", "ipa", "michelada", "chela", "corona", "victoria", "modelo", "tecate",
+      "indio", "heineken", "stout", "lager"],
+  },
+  {
+    id: "coctel",
+    kind: "drink",
+    image: "/images/food/coctel.jpg",
+    emoji: "🍸",
+    suggestedNotes: ["Escarchado con sal", "Poco dulce", "Hielo frappé"],
+    keywords: ["coctel", "cocktail", "margarita", "tequila", "mezcal", "mojito", "gin", "vodka", "ron",
+      "whisky", "whiskey", "paloma", "pina colada", "carajillo", "aperol", "spritz"],
+  },
+  {
+    id: "ensalada",
+    kind: "food",
+    image: "/images/food/ensalada.jpg",
+    emoji: "🥗",
+    suggestedNotes: ["Aderezo aparte", "Sin crutones", "Sin cebolla", "Extra aderezo"],
+    keywords: ["ensalada", "salad", "bowl de verduras"],
+  },
+  {
+    id: "bebida",
+    kind: "drink",
+    image: "/images/food/bebida.jpg",
+    emoji: "🥤",
+    suggestedNotes: ["Sin hielo", "Poco hielo", "Vaso con limón"],
+    keywords: ["bebida", "agua", "agua mineral", "refresco", "soda", "jugo", "horchata", "jamaica",
+      "limonada", "naranjada", "coca", "coca cola", "sprite", "licuado", "smoothie", "malteada"],
+  },
+];
+
+const GENERIC_VISUAL: FoodVisual = {
+  image: GENERIC_FOOD_IMAGE,
+  emoji: "🍽️",
+  suggestedNotes: ["Sin cebolla", "Salsa aparte", "Bien cocido"],
+};
+
+/** Palabras de categorías que dicen qué tipo de producto contienen. */
+const CATEGORY_KINDS: { kind: FoodKind; keywords: string[] }[] = [
+  {
+    kind: "drink",
+    keywords: ["bebida", "refresco", "cafe", "bar", "cerveza", "coctel", "cocteleria", "licor",
+      "vino", "jugo", "agua", "mixologia"],
+  },
+  {
+    kind: "dessert",
+    keywords: ["postre", "dulce", "reposteria", "panaderia", "pasteleria", "helado", "nieve"],
+  },
+];
+
+function normalize(text: string | null | undefined): string {
+  return (text ?? "")
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9ñ\s-]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
-export function getFoodVisual(name: string, categoryName: string = ""): FoodVisual {
-  const normName = normalize(name);
-  const normCat = normalize(categoryName);
-  const combined = `${normName} ${normCat}`;
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-  // 1. Café y bebidas calientes (MÁXIMA PRIORIDAD para bebidas)
-  if (
-    combined.includes("cafe") ||
-    combined.includes("cappuccino") ||
-    combined.includes("capuchino") ||
-    combined.includes("latte") ||
-    combined.includes("espresso") ||
-    combined.includes("expreso") ||
-    combined.includes("americano") ||
-    combined.includes("moka") ||
-    combined.includes("mocha") ||
-    combined.includes("infusion") ||
-    combined.includes("te ") ||
-    normName === "te" ||
-    combined.includes("chocolate caliente") ||
-    combined.includes("bebida caliente") ||
-    combined.includes("caliente")
-  ) {
-    return {
-      image: "/images/food/cafe.jpg",
-      emoji: "☕",
-      gradient: "from-amber-700/30 to-yellow-800/10",
-      suggestedNotes: [
-        "Sin azúcar",
-        "Leche deslactosada",
-        "Leche de almendra",
-        "Poco caliente",
-        "Extra caliente",
-        "Con canela",
-      ],
-    };
+const keywordPatterns = new Map<string, RegExp>();
+
+/** Palabra o frase completa, con plural opcional («taco», «tacos», «papas»). */
+function keywordPattern(keyword: string): RegExp {
+  let pattern = keywordPatterns.get(keyword);
+  if (!pattern) {
+    pattern = new RegExp(`(?:^|[^a-z0-9ñ])(${escapeRegExp(keyword)}(?:s|es)?)(?![a-z0-9ñ])`);
+    keywordPatterns.set(keyword, pattern);
   }
+  return pattern;
+}
 
-  // 2. Papas fritas / botanas
-  if (
-    combined.includes("papa") ||
-    combined.includes("patata") ||
-    combined.includes("french fry") ||
-    combined.includes("fritas")
-  ) {
-    return {
-      image: "/images/food/papas.jpg",
-      emoji: "🍟",
-      gradient: "from-amber-600/30 to-yellow-600/10",
-      suggestedNotes: ["Salsa de queso aparte", "Bien doradas", "Poca sal", "Ketchup extra"],
-    };
+interface Match {
+  group: FoodGroup;
+  position: number;
+  length: number;
+}
+
+/** La coincidencia más temprana de cada grupo en el texto. */
+function findMatches(text: string): Match[] {
+  if (!text) return [];
+  const matches: Match[] = [];
+  for (const group of GROUPS) {
+    let best: Match | null = null;
+    for (const keyword of group.keywords) {
+      const found = keywordPattern(keyword).exec(text);
+      if (!found) continue;
+      const position = found.index + found[0].length - found[1].length;
+      const length = found[1].length;
+      if (!best || position < best.position || (position === best.position && length > best.length)) {
+        best = { group, position, length };
+      }
+    }
+    if (best) matches.push(best);
   }
+  return matches;
+}
 
-  // 3. Leche y lácteos
-  if (combined.includes("leche") || combined.includes("milk") || combined.includes("lacteo")) {
-    return {
-      image: "/images/food/leche.jpg",
-      emoji: "🥛",
-      gradient: "from-blue-600/30 to-sky-600/10",
-      suggestedNotes: ["Bien fría", "Tibia", "Deslactosada", "Con chocolate"],
-    };
+/** En el nombre: la primera coincidencia; ante un empate exacto, ninguna. */
+function pickFromName(matches: Match[]): FoodGroup | null {
+  if (matches.length === 0) return null;
+  const sorted = [...matches].sort((a, b) => a.position - b.position || b.length - a.length);
+  const [first, second] = sorted;
+  if (second && second.position === first.position && second.length === first.length) {
+    return null;
   }
+  return first.group;
+}
 
-  // 4. Hamburguesas
-  if (combined.includes("burger") || combined.includes("hamburguesa")) {
-    return {
-      image: "/images/food/burger.jpg",
-      emoji: "🍔",
-      gradient: "from-amber-600/30 to-orange-600/10",
-      suggestedNotes: [
-        "Sin cebolla",
-        "Sin pepinillos",
-        "Salsa aparte",
-        "Carne bien cocida",
-        "Sin mostaza",
-      ],
-    };
+/** En la descripción o la categoría: solo si todas apuntan al mismo grupo. */
+function pickIfUnique(matches: Match[]): FoodGroup | null {
+  return matches.length === 1 ? matches[0].group : null;
+}
+
+/**
+ * Si la categoría es solo de bebidas o solo de postres. Una categoría mixta
+ * («Café y pan») o de comida no descarta nada: un café en «Desayunos» es
+ * normal.
+ */
+function categoryKind(category: string): FoodKind | null {
+  if (!category) return null;
+  const kinds = new Set<FoodKind>();
+  for (const { kind, keywords } of CATEGORY_KINDS) {
+    if (keywords.some((keyword) => keywordPattern(keyword).test(category))) {
+      kinds.add(kind);
+    }
   }
-
-  // 5. Tacos y antojitos mexicanos
-  if (
-    combined.includes("taco") ||
-    combined.includes("taquito") ||
-    combined.includes("pastor") ||
-    combined.includes("carnita") ||
-    combined.includes("suadero") ||
-    combined.includes("gringa")
-  ) {
-    return {
-      image: "/images/food/tacos.jpg",
-      emoji: "🌮",
-      gradient: "from-amber-600/30 to-red-600/10",
-      suggestedNotes: ["Sin cebolla", "Sin cilantro", "Salsa aparte", "Copia doble", "Con limón"],
-    };
+  for (const { group } of findMatches(category)) {
+    if (group.kind !== "food") kinds.add(group.kind);
   }
+  return kinds.size === 1 ? [...kinds][0] : null;
+}
 
-  // 6. Chilaquiles y desayunos
-  if (
-    combined.includes("chilaquil") ||
-    combined.includes("huevo") ||
-    combined.includes("omelet") ||
-    combined.includes("desayuno") ||
-    combined.includes("pancake") ||
-    combined.includes("hot cake") ||
-    combined.includes("waffle")
-  ) {
-    return {
-      image: "/images/food/chilaquiles.jpg",
-      emoji: "🍳",
-      gradient: "from-orange-600/30 to-amber-600/10",
-      suggestedNotes: ["Salsa verde", "Salsa roja", "Sin crema", "Huevos estrellados bien cocidos"],
-    };
-  }
-
-  // 7. Alitas, boneless y tenders
-  if (
-    combined.includes("alita") ||
-    combined.includes("wing") ||
-    combined.includes("boneless") ||
-    combined.includes("tender") ||
-    combined.includes("nugget")
-  ) {
-    return {
-      image: "/images/food/alitas.jpg",
-      emoji: "🍗",
-      gradient: "from-red-600/30 to-orange-600/10",
-      suggestedNotes: ["Salsa BBQ", "Salsa Búfalo", "Aderezo ranch aparte", "Bien doradas"],
-    };
-  }
-
-  // 8. Carnes, arrachera y cortes
-  if (
-    combined.includes("arrachera") ||
-    combined.includes("carne") ||
-    combined.includes("corte") ||
-    combined.includes("asada") ||
-    combined.includes("ribeye") ||
-    combined.includes("sirloin") ||
-    combined.includes("bistec") ||
-    combined.includes("filete")
-  ) {
-    return {
-      image: "/images/food/carne.jpg",
-      emoji: "🥩",
-      gradient: "from-red-600/30 to-amber-700/10",
-      suggestedNotes: ["Término medio", "Tres cuartos", "Bien cocido", "Tortillas de maíz", "Con cebollitas"],
-    };
-  }
-
-  // 9. Pastas y cocina italiana
-  if (
-    combined.includes("pasta") ||
-    combined.includes("espagueti") ||
-    combined.includes("spaghetti") ||
-    combined.includes("lasana") ||
-    combined.includes("lasagna") ||
-    combined.includes("fettuccine") ||
-    combined.includes("alfredo")
-  ) {
-    return {
-      image: "/images/food/pasta.jpg",
-      emoji: "🍝",
-      gradient: "from-amber-600/30 to-red-600/10",
-      suggestedNotes: ["Queso parmesano extra", "Sin perejil", "Pan con ajo"],
-    };
-  }
-
-  // 10. Sopas, caldos y consomés
-  if (
-    combined.includes("sopa") ||
-    combined.includes("caldo") ||
-    combined.includes("consome") ||
-    combined.includes("pozole") ||
-    combined.includes("crema de") ||
-    combined.includes("ramen")
-  ) {
-    return {
-      image: "/images/food/sopa.jpg",
-      emoji: "🍲",
-      gradient: "from-orange-600/30 to-yellow-600/10",
-      suggestedNotes: ["Bien caliente", "Sin crema", "Limón aparte", "Tortillas calientes"],
-    };
-  }
-
-  // 11. Mariscos y pescados
-  if (
-    combined.includes("marisco") ||
-    combined.includes("camaron") ||
-    combined.includes("pescado") ||
-    combined.includes("ceviche") ||
-    combined.includes("atun") ||
-    combined.includes("salmon") ||
-    combined.includes("pulpo")
-  ) {
-    return {
-      image: "/images/food/mariscos.jpg",
-      emoji: "🦐",
-      gradient: "from-cyan-600/30 to-blue-600/10",
-      suggestedNotes: ["Salsa aparte", "Con aguacate extra", "Poco picante", "Con tostadas"],
-    };
-  }
-
-  // 12. Guacamole, totopos y nachos
-  if (
-    combined.includes("guacamole") ||
-    combined.includes("totopo") ||
-    combined.includes("nacho") ||
-    combined.includes("aguacate")
-  ) {
-    return {
-      image: "/images/food/guacamole.jpg",
-      emoji: "🥑",
-      gradient: "from-emerald-600/30 to-teal-600/10",
-      suggestedNotes: ["Sin cebolla", "Con jalapeños aparte", "Totopos extra"],
-    };
-  }
-
-  // 13. Queso fundido y chistorra
-  if (
-    combined.includes("queso") ||
-    combined.includes("fundido") ||
-    combined.includes("chistorra") ||
-    combined.includes("quesadilla")
-  ) {
-    return {
-      image: "/images/food/queso_fundido.jpg",
-      emoji: "🧀",
-      gradient: "from-amber-500/30 to-yellow-600/10",
-      suggestedNotes: ["Tortillas de harina", "Tortillas de maíz", "Con chorizo", "Bien derretido"],
-    };
-  }
-
-  // 14. Pizzas
-  if (combined.includes("pizza") || combined.includes("calzone")) {
-    return {
-      image: "/images/food/pizza.jpg",
-      emoji: "🍕",
-      gradient: "from-orange-600/30 to-amber-600/10",
-      suggestedNotes: ["Bien dorada", "Orilla delgada", "Chile quebrado aparte", "Extra queso"],
-    };
-  }
-
-  // 15. Pan dulce y repostería
-  if (
-    combined.includes("pan ") ||
-    combined.includes("croissant") ||
-    combined.includes("dona") ||
-    combined.includes("churro") ||
-    combined.includes("concha")
-  ) {
-    return {
-      image: "/images/food/pan.jpg",
-      emoji: "🥐",
-      gradient: "from-amber-600/30 to-yellow-700/10",
-      suggestedNotes: ["Calientito", "Con cajeta", "Con chocolate"],
-    };
-  }
-
-  // 16. Postres y dulces
-  if (
-    combined.includes("postre") ||
-    combined.includes("flan") ||
-    combined.includes("pastel") ||
-    combined.includes("helado") ||
-    combined.includes("tarta") ||
-    combined.includes("brownie")
-  ) {
-    return {
-      image: "/images/food/postre.jpg",
-      emoji: "🍰",
-      gradient: "from-pink-600/30 to-rose-600/10",
-      suggestedNotes: ["Cuchara extra", "Sin canela", "Bien frío"],
-    };
-  }
-
-  // 17. Cervezas
-  if (
-    combined.includes("cerveza") ||
-    combined.includes("beer") ||
-    combined.includes("ipa") ||
-    combined.includes("corona") ||
-    combined.includes("victoria") ||
-    combined.includes("modelo") ||
-    combined.includes("michelada")
-  ) {
-    return {
-      image: "/images/food/cerveza.jpg",
-      emoji: "🍺",
-      gradient: "from-amber-500/30 to-yellow-500/10",
-      suggestedNotes: ["Vaso escarchado", "Con limón y sal", "Bien fría", "Michelada cubana"],
-    };
-  }
-
-  // 18. Cócteles y licores
-  if (
-    combined.includes("coctel") ||
-    combined.includes("cocktail") ||
-    combined.includes("margarita") ||
-    combined.includes("tequila") ||
-    combined.includes("mezcal") ||
-    combined.includes("mojito") ||
-    combined.includes("gin") ||
-    combined.includes("vodka")
-  ) {
-    return {
-      image: "/images/food/coctel.jpg",
-      emoji: "🍸",
-      gradient: "from-purple-600/30 to-indigo-600/10",
-      suggestedNotes: ["Escarchado con sal", "Poco dulce", "Hielo frappé"],
-    };
-  }
-
-  // 19. Ensaladas y verdes
-  if (
-    combined.includes("ensalada") ||
-    combined.includes("salad") ||
-    combined.includes("lechuga") ||
-    combined.includes("vegetal") ||
-    combined.includes("cesar")
-  ) {
-    return {
-      image: "/images/food/ensalada.jpg",
-      emoji: "🥗",
-      gradient: "from-emerald-600/30 to-green-600/10",
-      suggestedNotes: ["Aderezo aparte", "Sin crutones", "Sin cebolla", "Extra aderezo"],
-    };
-  }
-
-  // 20. Bebidas y refrescos fríos
-  if (
-    combined.includes("bebida") ||
-    combined.includes("agua") ||
-    combined.includes("refresco") ||
-    combined.includes("soda") ||
-    combined.includes("jugo") ||
-    combined.includes("horchata") ||
-    combined.includes("jamaica") ||
-    combined.includes("limonada") ||
-    combined.includes("coca") ||
-    combined.includes("sprite")
-  ) {
-    return {
-      image: "/images/food/bebida.jpg",
-      emoji: "🥤",
-      gradient: "from-blue-600/30 to-cyan-600/10",
-      suggestedNotes: ["Sin hielo", "Poco hielo", "Popote biodegradable", "Vaso con limón"],
-    };
-  }
-
-  // Fallback gourmet
+function toVisual(group: FoodGroup): FoodVisual {
   return {
-    image: "/images/food/default.jpg",
-    emoji: "🍽️",
-    gradient: "from-neutral-700/30 to-neutral-800/10",
-    suggestedNotes: ["Sin cebolla", "Salsa aparte", "Bien cocido"],
+    image: group.image ?? GENERIC_FOOD_IMAGE,
+    emoji: group.emoji,
+    suggestedNotes: group.suggestedNotes,
   };
+}
+
+/** Grupo de comida del platillo, o null si no hay uno claro. Exportado para pruebas. */
+export function classifyFood(name: string, categoryName = "", description = ""): string | null {
+  return resolveGroup(name, categoryName, description)?.id ?? null;
+}
+
+function resolveGroup(name: string, categoryName: string, description: string): FoodGroup | null {
+  const normName = normalize(name);
+  const normCategory = normalize(categoryName);
+  const normDescription = normalize(description);
+
+  const group =
+    pickFromName(findMatches(normName)) ??
+    pickIfUnique(findMatches(normDescription)) ??
+    pickIfUnique(findMatches(normCategory));
+  if (!group) return null;
+
+  const kind = categoryKind(normCategory);
+  if (kind && kind !== group.kind) {
+    // Una bebida en «Postres» o un platillo en «Bebidas»: algo no cuadra y
+    // es mejor la imagen genérica que una foto de otra cosa.
+    return null;
+  }
+  return group;
+}
+
+export function getFoodVisual(name: string, categoryName = "", description = ""): FoodVisual {
+  const group = resolveGroup(name, categoryName ?? "", description ?? "");
+  return group ? toVisual(group) : GENERIC_VISUAL;
 }
 
 export function getCategoryEmoji(categoryName: string): string {
