@@ -46,6 +46,20 @@ export function storePreference(preference: ThemePreference): void {
 }
 
 /**
+ * Modo que propone `auto`. Oscuro si lo pide el sistema operativo, si la
+ * pantalla es una estacion de turno largo (caja y cocina) o si el restaurante
+ * eligio el modo oscuro. Claro solo cuando nada de eso aplica: quien trabaja
+ * con el sistema en oscuro no debe ver Administracion o Mesas en claro.
+ */
+export function autoThemeMode(options: {
+  prefersDark: boolean;
+  darkStation: boolean;
+  restaurantDark: boolean;
+}): "light" | "dark" {
+  return options.prefersDark || options.darkStation || options.restaurantDark ? "dark" : "light";
+}
+
+/**
  * Modo efectivo de una pantalla: la preferencia explicita gana; con `auto`
  * decide el sistema.
  */
