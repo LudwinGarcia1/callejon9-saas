@@ -10,6 +10,11 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '30'))
     }
 
+    parameters {
+        booleanParam(name: 'E2E_INDUCE_FAILURE', defaultValue: false,
+            description: 'CAL-28: forzar un fallo de Selenium después de validar el inicio de sesión.')
+    }
+
     environment {
         CI = 'true'
         COREPACK_ENABLE_STRICT = '0'
@@ -146,6 +151,23 @@ pipeline {
                     echo "[CI] Construyendo y verificando imagenes minimas de produccion (CAL-17)..."
                     VERIFY_TAG="verify-$(printf '%s' "$BUILD_TAG" | tr -c 'A-Za-z0-9_.-' '-')" bash scripts/verify-images.sh
                 '''
+            }
+        }
+        stage('Selenium E2E · CAL-28') {
+            steps {
+                withEnv(["E2E_INDUCE_FAILURE=${params.E2E_INDUCE_FAILURE ?: false}"]) {
+                    sh '''
+                        set -eu
+                        export VERIFY_TAG="verify-$(printf '%s' "$BUILD_TAG" | tr -c 'A-Za-z0-9_.-' '-')"
+                        bash ci/selenium/run.sh
+                    '''
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'artifacts/selenium/**', allowEmptyArchive: true
+                    junit testResults: 'artifacts/selenium/junit.xml', allowEmptyResults: true
+                }
             }
         }
     }
