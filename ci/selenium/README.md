@@ -4,6 +4,8 @@ El Jenkinsfile principal ejecuta el recorrido después de construir las imágene
 
 Selenium inicia sesión en la web, comprueba el rechazo a un rol incorrecto, abre una mesa, agrega un producto, envía la comanda, marca el producto listo en Cocina y completa el cobro en efectivo hasta que aparece el ticket. Durante el recorrido, otro restaurante inicia sesión con el mismo rol de mesero e intenta leer y enviar a Cocina la comanda ajena. El caso exige un rechazo y comprueba que la comanda original siga intacta. Los selectores usan IDs del formulario, texto y atributos accesibles. Las esperas se basan en condiciones visibles o en el estado de la API.
 
+Si el agente existente todavía no incluye Compose v2, instala el paquete docker-compose-plugin desde el repositorio de Docker configurado por infra/jenkins/provision.sh y comprueba docker compose version como jenkins-agent.
+
 ## Evidencia de cierre en Jenkins
 
 1. Ejecutar en Jenkins la rama que se quiere validar con `E2E_INDUCE_FAILURE=false`. Registrar URL del build, SHA y resultado `SUCCESS`. En **Test Result** deben aparecer los ocho pasos en verde.

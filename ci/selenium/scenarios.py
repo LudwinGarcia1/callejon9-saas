@@ -93,7 +93,7 @@ class Flow:
         return self.wait.until(EC.visibility_of_element_located(selector), f"Elemento: {selector}")
 
     def text(self, label):
-        return self.visible((By.XPATH, f"//*[normalize-space(text())='{label}']"))
+        return self.visible((By.XPATH, f"//*[normalize-space(.)='{label}']"))
 
     def path(self):
         return urlsplit(self.browser.current_url).path
@@ -217,8 +217,8 @@ def main():
         except Exception as error:
             details = traceback.format_exc()
             ET.SubElement(case, "failure", message=str(error), type=type(error).__name__).text = details
+            print(details, file=sys.stderr, flush=True)
             capture(browser, name)
-            print(details, file=sys.stderr)
             raise
         finally:
             case.set("time", f"{time.monotonic() - step_started:.3f}")
