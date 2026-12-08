@@ -20,5 +20,5 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-"${compose[@]}" up -d --wait --wait-timeout 180 db backend frontend browser
+"${compose[@]}" up -d --wait --wait-timeout 240 db backend frontend browser
 "${compose[@]}" run --rm --no-deps runner

@@ -25,6 +25,8 @@ services:
       JWT_SECRET: ci-only-secret-at-least-32-bytes-long!!
       AUTH_COOKIE_SECURE: "false"
       APP_ALLOWED_ORIGINS: http://frontend:3000
+    healthcheck:
+      start_period: 120s
     depends_on:
       db:
         condition: service_healthy
