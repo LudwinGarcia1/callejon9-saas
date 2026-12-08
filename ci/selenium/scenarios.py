@@ -19,6 +19,7 @@ from selenium.common.exceptions import (
     WebDriverException,
 )
 from selenium.webdriver.common.by import By
+from selenium.webdriver.remote.command import Command
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
@@ -211,8 +212,9 @@ def capture(browser, step):
     except WebDriverException as error:
         print(f"No se pudo capturar la pantalla: {type(error).__name__}", file=sys.stderr)
     try:
+        entries = browser.execute(Command.GET_LOG, {"type": "browser"})["value"]
         (OUTPUT / "navegador.json").write_text(
-            json.dumps(browser.get_log("browser"), ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8"
         )
     except WebDriverException as error:
         print(f"No se pudo recuperar la consola: {type(error).__name__}", file=sys.stderr)
