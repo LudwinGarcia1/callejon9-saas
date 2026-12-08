@@ -120,7 +120,7 @@ export function LoginView() {
           {/* noValidate: los mensajes los da validateLogin, no el navegador,
               para que sean los mismos en cualquier dispositivo. */}
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-            {expired && (
+            {expired && !isUnauthorized && (
               <Alert>
                 <AlertTitle>Sesión expirada</AlertTitle>
                 <AlertDescription>Tu sesión expiró por inactividad.</AlertDescription>

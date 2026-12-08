@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginView } from "@/app/login/login-view";
+import { Providers } from "@/app/providers";
 import { api, ApiError } from "@/lib/api";
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), params: new URLSearchParams("slug=pruebas") }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), params: new URLSearchParams("slug=pruebas") }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: nav.push, replace: vi.fn() }),
+  useRouter: () => ({ push: nav.push, replace: nav.replace }),
+  usePathname: () => window.location.pathname,
   useSearchParams: () => nav.params,
 }));
 vi.mock("@/lib/api", async (original) => ({
@@ -15,19 +16,17 @@ vi.mock("@/lib/api", async (original) => ({
   api: { get: vi.fn(), post: vi.fn() },
 }));
 
-let client: QueryClient;
 beforeEach(() => {
   vi.resetAllMocks();
   nav.params = new URLSearchParams("slug=pruebas");
-  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  window.history.replaceState(null, "", "/login?slug=pruebas");
 });
 afterEach(() => {
   cleanup();
-  client.clear();
 });
 
 function mount() {
-  render(<QueryClientProvider client={client}><LoginView /></QueryClientProvider>);
+  render(<Providers><LoginView /></Providers>);
   return {
     slug: screen.getByLabelText("Restaurante") as HTMLInputElement,
     email: screen.getByLabelText("Correo") as HTMLInputElement,
@@ -42,19 +41,32 @@ function fill(form: ReturnType<typeof mount>, password = "Clave-Erronea-2026") {
 }
 
 describe("formulario de login", () => {
-  it("tras un 401 borra la contraseña, conserva restaurante y correo y muestra el mensaje único", async () => {
+  it.each([false, true])("tras un 401 borra la contraseña, conserva restaurante y correo y muestra el mensaje único (aviso previo: %s)", async (expired) => {
+    if (expired) {
+      nav.params.set("expired", "1");
+      window.history.replaceState(null, "", "/login?slug=pruebas&expired=1");
+    }
     vi.mocked(api.post).mockRejectedValue(new ApiError({}, 401));
     const form = mount();
+    expect(form.slug.value).toBe("pruebas");
+    fireEvent.change(form.slug, { target: { value: "otro-restaurante" } });
+    if (expired) {
+      expect(screen.getByText("Sesión expirada")).toBeTruthy();
+    }
     fill(form);
 
     form.submit();
 
     expect(await screen.findByText("Restaurante, correo o contraseña incorrectos.")).toBeTruthy();
     expect(form.password.value).toBe("");
-    expect(form.slug.value).toBe("pruebas");
+    expect(form.slug.value).toBe("otro-restaurante");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.queryByText("Sesión expirada")).toBeNull();
+    expect(nav.replace).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?" + nav.params.toString());
     expect(form.email.value).toBe("mesero@pruebas.com");
     expect(api.post).toHaveBeenCalledWith("/api/v1/auth/login",
-      { slug: "pruebas", email: "mesero@pruebas.com", password: "Clave-Erronea-2026" });
+      { slug: "otro-restaurante", email: "mesero@pruebas.com", password: "Clave-Erronea-2026" });
   });
 
   it("tras un 429 también borra la contraseña y muestra el aviso de bloqueo del servidor", async () => {
