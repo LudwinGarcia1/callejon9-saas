@@ -13,7 +13,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from selenium import webdriver
-from selenium.common.exceptions import WebDriverException
+from selenium.common.exceptions import (
+    ElementClickInterceptedException,
+    StaleElementReferenceException,
+    WebDriverException,
+)
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -85,9 +89,21 @@ class Flow:
     def go(self, path):
         self.browser.get(BASE + path)
 
+    def click(self, locator, description):
+        def click_when_unobstructed(driver):
+            try:
+                element = EC.element_to_be_clickable(locator)(driver)
+                if not element:
+                    return False
+                element.click()
+                return True
+            except (ElementClickInterceptedException, StaleElementReferenceException):
+                return False
+
+        self.wait.until(click_when_unobstructed, description)
+
     def button(self, label):
-        locator = (By.XPATH, f"//button[normalize-space(.)='{label}']")
-        self.wait.until(EC.element_to_be_clickable(locator), f"Botón: {label}").click()
+        self.click((By.XPATH, f"//button[normalize-space(.)='{label}']"), f"Botón: {label}")
 
     def visible(self, selector):
         return self.wait.until(EC.visibility_of_element_located(selector), f"Elemento: {selector}")
@@ -123,14 +139,14 @@ class Flow:
 
     def order(self):
         table = (By.XPATH, "//*[@role='button'][.//p[normalize-space(.)='41']]")
-        self.wait.until(EC.element_to_be_clickable(table), "Mesa 41").click()
+        self.click(table, "Mesa 41")
         self.text("Abrir mesa 41")
         self.button("Abrir orden")
         self.wait.until(lambda _: self.path().startswith("/waiter/order/"), "Detalle de la comanda")
         self.order_url = self.path()
         self.order_api = "/api/v1/orders/" + self.order_url.rsplit("/", 1)[-1]
         add_product = (By.CSS_SELECTOR, f'button[aria-label="Agregar {PRODUCT}"]')
-        self.wait.until(EC.element_to_be_clickable(add_product), PRODUCT).click()
+        self.click(add_product, PRODUCT)
         self.button("Agregar a la orden")
         self.wait_order("NEW", item_count=1)
         self.folio = self.browser_api(self.order_api)["body"]["folio"]
@@ -177,7 +193,7 @@ class Flow:
         order = (By.XPATH, f"//button[@aria-pressed][.//span[contains(normalize-space(.), '{self.folio}')]]")
         row = self.wait.until(EC.element_to_be_clickable(order), self.folio)
         assert "lista" in row.text.casefold(), f"La orden no llegó lista a Caja: {row.text}"
-        row.click()
+        self.click(order, self.folio)
         self.button("Pago único exacto")
         self.button("Confirmar cobro")
         self.text("Total cobrado")
