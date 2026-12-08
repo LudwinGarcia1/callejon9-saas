@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginView } from "@/app/login/login-view";
 import { Providers } from "@/app/providers";
@@ -16,17 +17,22 @@ vi.mock("@/lib/api", async (original) => ({
   api: { get: vi.fn(), post: vi.fn() },
 }));
 
+let client: QueryClient;
 beforeEach(() => {
   vi.resetAllMocks();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   nav.params = new URLSearchParams("slug=pruebas");
   window.history.replaceState(null, "", "/login?slug=pruebas");
 });
 afterEach(() => {
   cleanup();
+  client.clear();
 });
 
-function mount() {
-  render(<Providers><LoginView /></Providers>);
+function mount(useAppProviders = false) {
+  render(useAppProviders
+    ? <Providers><LoginView /></Providers>
+    : <QueryClientProvider client={client}><LoginView /></QueryClientProvider>);
   return {
     slug: screen.getByLabelText("Restaurante") as HTMLInputElement,
     email: screen.getByLabelText("Correo") as HTMLInputElement,
@@ -47,7 +53,7 @@ describe("formulario de login", () => {
       window.history.replaceState(null, "", "/login?slug=pruebas&expired=1");
     }
     vi.mocked(api.post).mockRejectedValue(new ApiError({}, 401));
-    const form = mount();
+    const form = mount(true);
     expect(form.slug.value).toBe("pruebas");
     fireEvent.change(form.slug, { target: { value: "otro-restaurante" } });
     if (expired) {
