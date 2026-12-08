@@ -184,7 +184,8 @@ class Flow:
         self.button("Enviar a cocina")
         self.wait_order("SENT")
         self.login("cocina", "/kitchen")
-        self.text(PRODUCT)
+        card = f"//article[contains(normalize-space(.), '{self.folio}')]"
+        self.visible((By.XPATH, f"{card}[contains(normalize-space(.), '{PRODUCT}')]"))
         self.button("Marcar como En preparación")
         self.button("Marcar como Listo")
 
