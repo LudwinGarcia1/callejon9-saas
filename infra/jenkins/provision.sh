@@ -82,7 +82,7 @@ install_packages() {
     "https://pkgs.tailscale.com/stable/ubuntu $codename main"
 
   "${APT_GET[@]}" update
-  "${APT_GET[@]}" install docker-ce docker-ce-cli containerd.io docker-buildx-plugin \
+  "${APT_GET[@]}" install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
     temurin-21-jdk nodejs tailscale
 
   # pnpm comes from corepack, so the version is the one pinned in frontend/package.json.
